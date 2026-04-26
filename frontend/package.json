@@ -38,8 +38,8 @@
   },
   "build": {
     "extends": null,
-    "appId": "com.sidanit.restaurantpos",
-    "productName": "Restaurant POS",
+    "appId": "com.sidanit.sidanlodge",
+    "productName": "SIDAN Lodge, Bar and Restaurant",
     "afterPack": "scripts/afterPack.js",
     "files": [
       "electron/**/*"
@@ -72,7 +72,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Restaurant POS"
+      "shortcutName": "SIDAN Lodge, Bar and Restaurant"
     },
     "publish": {
       "provider": "github",

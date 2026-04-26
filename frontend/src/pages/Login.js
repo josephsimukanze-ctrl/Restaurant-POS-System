@@ -37,7 +37,7 @@ export default function Login() {
     <div style={{ minHeight: '100vh', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: '#fff', borderRadius: 12, padding: '40px 36px', width: 360, boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1e293b', margin: 0 }}>Restaurant POS</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 700, color: '#1e293b', margin: 0 }}>SIDAN Lodge, Bar and Restaurant</h1>
           <p style={{ color: '#64748b', fontSize: 14, marginTop: 6 }}>Sign in to your account</p>
         </div>
 

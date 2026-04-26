@@ -65,7 +65,7 @@ export default function Layout({ children }) {
       {/* Sidebar */}
       <aside style={{ width: collapsed ? 56 : 220, background: '#1e293b', color: '#fff', display: 'flex', flexDirection: 'column', transition: 'width 0.2s', overflow: 'hidden' }}>
         <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #334155' }}>
-          {!collapsed && <span style={{ fontWeight: 700, fontSize: 15 }}>Restaurant POS</span>}
+          {!collapsed && <span style={{ fontWeight: 700, fontSize: 13 }}>SIDAN Lodge & Restaurant</span>}
           <button onClick={() => setCollapsed(p => !p)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 20 }}>
             {collapsed ? <MdMenu /> : <MdClose />}
           </button>

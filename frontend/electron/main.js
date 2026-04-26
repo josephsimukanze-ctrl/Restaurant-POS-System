@@ -133,7 +133,7 @@ function createWindow() {
     width: 1400, height: 900,
     minWidth: 1200, minHeight: 700,
     center: true, show: false,
-    title: 'Restaurant POS',
+    title: 'SIDAN Lodge, Bar and Restaurant',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -226,7 +226,7 @@ app.whenReady().then(async () => {
     const { response } = await dialog.showMessageBox({
       type: 'info',
       title: 'Update Available',
-      message: `Version ${updateResult.info.version} of Restaurant POS is available.\nDo you want to download and install it now?`,
+      message: `Version ${updateResult.info.version} of SIDAN Lodge, Bar and Restaurant is available.\nDo you want to download and install it now?`,
       buttons: ['Install Now', 'Skip for Now'],
       defaultId: 0, cancelId: 1,
     });
