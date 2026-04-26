@@ -1,0 +1,276 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdExpandMore, MdExpandLess } from 'react-icons/md';
+
+const API = process.env.REACT_APP_API_URL || '/api';
+
+const EMPTY_ITEM = { name: '', category_id: '', price: '', routes_to: 'kitchen', description: '', status: 'Active' };
+const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
+
+function BomEditor({ menuItemId, ingredients }) {
+  const [bom, setBom] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    axios.get(`${API}/bom/${menuItemId}`).then(r => setBom(r.data)).catch(() => {});
+  }, [menuItemId]);
+
+  const addRow = () => setBom(p => [...p, { ingredient_id: '', quantity: '' }]);
+  const removeRow = i => setBom(p => p.filter((_, idx) => idx !== i));
+  const update = (i, k, v) => setBom(p => p.map((r, idx) => idx === i ? { ...r, [k]: v } : r));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await axios.post(`${API}/bom/${menuItemId}`, { bom: bom.filter(r => r.ingredient_id && r.quantity) });
+      alert('BOM saved');
+    } catch (err) { alert(err.response?.data?.error || 'Error'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Bill of Materials (Recipe)</div>
+      {bom.map((row, i) => (
+        <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+          <select value={row.ingredient_id} onChange={e => update(i, 'ingredient_id', e.target.value)} style={{ flex: 2, padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13 }}>
+            <option value="">Select ingredient</option>
+            {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
+          </select>
+          <input type="number" min="0" step="0.001" value={row.quantity} onChange={e => update(i, 'quantity', e.target.value)} placeholder="Qty" style={{ flex: 1, padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none' }} />
+          <button onClick={() => removeRow(i)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18 }}><MdDelete /></button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 13, cursor: 'pointer', color: '#374151' }}><MdAdd /> Add Ingredient</button>
+        <button onClick={save} disabled={saving} style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save BOM'}</button>
+      </div>
+    </div>
+  );
+}
+
+function ModifierEditor({ menuItemId }) {
+  const [modifiers, setModifiers] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    axios.get(`${API}/menu-items`).then(r => {
+      const item = r.data.find(i => i.id === menuItemId);
+      if (item) setModifiers(item.modifiers || []);
+    }).catch(() => {});
+  }, [menuItemId]);
+
+  const addMod = () => setModifiers(p => [...p, { name: '', type: 'single', required: false, options: [] }]);
+  const removeMod = i => setModifiers(p => p.filter((_, idx) => idx !== i));
+  const updateMod = (i, k, v) => setModifiers(p => p.map((m, idx) => idx === i ? { ...m, [k]: v } : m));
+  const addOpt = i => setModifiers(p => p.map((m, idx) => idx === i ? { ...m, options: [...(m.options||[]), { name: '', extra_price: 0 }] } : m));
+  const removeOpt = (mi, oi) => setModifiers(p => p.map((m, idx) => idx === mi ? { ...m, options: m.options.filter((_, j) => j !== oi) } : m));
+  const updateOpt = (mi, oi, k, v) => setModifiers(p => p.map((m, idx) => idx === mi ? { ...m, options: m.options.map((o, j) => j === oi ? { ...o, [k]: v } : o) } : m));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await axios.post(`${API}/modifiers/menu-item/${menuItemId}`, { modifiers });
+      alert('Modifiers saved');
+    } catch (err) { alert(err.response?.data?.error || 'Error'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Modifiers</div>
+      {modifiers.map((mod, mi) => (
+        <div key={mi} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 12, marginBottom: 10 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10, alignItems: 'center' }}>
+            <input value={mod.name} onChange={e => updateMod(mi, 'name', e.target.value)} placeholder="Group name (e.g. Spice Level)" style={{ flex: 2, padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none' }} />
+            <select value={mod.type} onChange={e => updateMod(mi, 'type', e.target.value)} style={{ flex: 1, padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13 }}>
+              <option value="single">Single choice</option>
+              <option value="multiple">Multiple choice</option>
+            </select>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, whiteSpace: 'nowrap' }}>
+              <input type="checkbox" checked={mod.required} onChange={e => updateMod(mi, 'required', e.target.checked)} /> Required
+            </label>
+            <button onClick={() => removeMod(mi)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18 }}><MdDelete /></button>
+          </div>
+          {(mod.options || []).map((opt, oi) => (
+            <div key={oi} style={{ display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center', paddingLeft: 12 }}>
+              <input value={opt.name} onChange={e => updateOpt(mi, oi, 'name', e.target.value)} placeholder="Option (e.g. Extra Spicy)" style={{ flex: 2, padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none' }} />
+              <input type="number" min="0" step="0.01" value={opt.extra_price} onChange={e => updateOpt(mi, oi, 'extra_price', e.target.value)} placeholder="+$0.00" style={{ flex: 1, padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none' }} />
+              <button onClick={() => removeOpt(mi, oi)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 16 }}><MdClose /></button>
+            </div>
+          ))}
+          <button onClick={() => addOpt(mi)} style={{ marginLeft: 12, background: 'none', border: 'none', color: '#3b82f6', fontSize: 12, cursor: 'pointer' }}>+ Add option</button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button onClick={addMod} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 13, cursor: 'pointer', color: '#374151' }}><MdAdd /> Add Modifier Group</button>
+        <button onClick={save} disabled={saving} style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Modifiers'}</button>
+      </div>
+    </div>
+  );
+}
+
+export default function MenuItems() {
+  const [rows, setRows]             = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [ingredients, setIngredients] = useState([]);
+  const [search, setSearch]         = useState('');
+  const [showModal, setShowModal]   = useState(false);
+  const [editing, setEditing]       = useState(null);
+  const [form, setForm]             = useState(EMPTY_ITEM);
+  const [expanded, setExpanded]     = useState(null);
+  const [activeTab, setActiveTab]   = useState('bom');
+  const [loading, setLoading]       = useState(false);
+
+  const load = () => axios.get(`${API}/menu-items`).then(r => setRows(r.data)).catch(() => {});
+
+  useEffect(() => {
+    load();
+    axios.get(`${API}/menu-categories`).then(r => setCategories(r.data)).catch(() => {});
+    axios.get(`${API}/ingredients`).then(r => setIngredients(r.data)).catch(() => {});
+  }, []);
+
+  const openAdd  = () => { setForm(EMPTY_ITEM); setEditing(null); setShowModal(true); };
+  const openEdit = (row) => { setForm({ name: row.name, category_id: row.category_id || '', price: row.price, routes_to: row.routes_to, description: row.description || '', status: row.status }); setEditing(row.id); setShowModal(true); };
+
+  const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
+
+  const save = async () => {
+    if (!form.name.trim() || !form.price) return;
+    setLoading(true);
+    try {
+      if (editing) await axios.put(`${API}/menu-items/${editing}`, form);
+      else         await axios.post(`${API}/menu-items`, form);
+      setShowModal(false);
+      load();
+    } catch (err) { alert(err.response?.data?.error || 'Error saving');
+    } finally { setLoading(false); }
+  };
+
+  const remove = async (id, name) => {
+    if (!window.confirm(`Delete "${name}"?`)) return;
+    try { await axios.delete(`${API}/menu-items/${id}`); load(); }
+    catch (err) { alert(err.response?.data?.error || 'Error deleting'); }
+  };
+
+  const toggleExpand = (id) => {
+    setExpanded(p => p === id ? null : id);
+    setActiveTab('bom');
+  };
+
+  const filtered = rows.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
+
+  const routesBadge = { kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' }, both: { bg: '#dbeafe', color: '#1d4ed8' } };
+
+  return (
+    <div style={{ padding: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Menu Items</h2>
+        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <MdAdd /> Add Menu Item
+        </button>
+      </div>
+
+      <div style={{ position: 'relative', marginBottom: 20, maxWidth: 320 }}>
+        <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu items..." style={{ ...inputStyle, paddingLeft: 36 }} />
+      </div>
+
+      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        {filtered.length === 0 && <p style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No menu items found</p>}
+        {filtered.map(row => {
+          const rb = routesBadge[row.routes_to] || routesBadge.kitchen;
+          const isOpen = expanded === row.id;
+          return (
+            <div key={row.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 16px', gap: 12 }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 14 }}>{row.name}</div>
+                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{row.category_name || 'Uncategorized'}</div>
+                </div>
+                <span style={{ background: rb.bg, color: rb.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{row.routes_to}</span>
+                <span style={{ fontWeight: 700, color: '#1e293b', fontSize: 15, minWidth: 70, textAlign: 'right' }}>${parseFloat(row.price || 0).toFixed(2)}</span>
+                <span style={{ background: row.status === 'Active' ? '#dcfce7' : '#f1f5f9', color: row.status === 'Active' ? '#16a34a' : '#64748b', padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600 }}>{row.status}</span>
+                <button onClick={() => openEdit(row)} style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', fontSize: 18 }}><MdEdit /></button>
+                <button onClick={() => remove(row.id, row.name)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18 }}><MdDelete /></button>
+                <button onClick={() => toggleExpand(row.id)} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}>
+                  {isOpen ? <MdExpandLess /> : <MdExpandMore />}
+                </button>
+              </div>
+
+              {isOpen && (
+                <div style={{ padding: '0 16px 20px', background: '#fafafa', borderTop: '1px solid #f1f5f9' }}>
+                  <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: '1px solid #e2e8f0', marginTop: 12 }}>
+                    {['bom','modifiers'].map(tab => (
+                      <button key={tab} onClick={() => setActiveTab(tab)} style={{ padding: '8px 20px', background: 'none', border: 'none', borderBottom: activeTab === tab ? '2px solid #3b82f6' : '2px solid transparent', color: activeTab === tab ? '#3b82f6' : '#64748b', fontWeight: activeTab === tab ? 700 : 400, fontSize: 13, cursor: 'pointer', textTransform: 'capitalize' }}>
+                        {tab === 'bom' ? 'Recipe / BOM' : 'Modifiers'}
+                      </button>
+                    ))}
+                  </div>
+                  {activeTab === 'bom'       && <BomEditor menuItemId={row.id} ingredients={ingredients} />}
+                  {activeTab === 'modifiers' && <ModifierEditor menuItemId={row.id} />}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal */}
+      {showModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 480, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>{editing ? 'Edit Menu Item' : 'Add Menu Item'}</h3>
+              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ gridColumn: '1/-1' }}>
+                <label style={labelStyle}>Name *</label>
+                <input autoFocus style={inputStyle} {...f('name')} placeholder="e.g. Grilled Fish" />
+              </div>
+              <div>
+                <label style={labelStyle}>Category</label>
+                <select style={inputStyle} {...f('category_id')}>
+                  <option value="">— None —</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Price *</label>
+                <input type="number" min="0" step="0.01" style={inputStyle} {...f('price')} placeholder="0.00" />
+              </div>
+              <div>
+                <label style={labelStyle}>Routes To</label>
+                <select style={inputStyle} {...f('routes_to')}>
+                  <option value="kitchen">Kitchen</option>
+                  <option value="bar">Bar</option>
+                  <option value="both">Both</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Status</label>
+                <select style={inputStyle} {...f('status')}>
+                  <option>Active</option>
+                  <option>Inactive</option>
+                </select>
+              </div>
+              <div style={{ gridColumn: '1/-1' }}>
+                <label style={labelStyle}>Description</label>
+                <input style={inputStyle} {...f('description')} placeholder="Optional" />
+              </div>
+            </div>
+            <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 14, marginBottom: 0 }}>After saving, expand the item to set up BOM (recipe) and modifiers.</p>
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button onClick={save} disabled={loading} style={{ flex: 1, padding: '11px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                {loading ? 'Saving...' : editing ? 'Update' : 'Add Item'}
+              </button>
+              <button onClick={() => setShowModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

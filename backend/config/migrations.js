@@ -1,0 +1,431 @@
+const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+
+function initTenantDb(db) {
+  db.exec(`
+    -- ── Users ──────────────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS users (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      first_name  TEXT NOT NULL,
+      last_name   TEXT NOT NULL,
+      email       TEXT UNIQUE NOT NULL,
+      password    TEXT NOT NULL,
+      phone       TEXT,
+      role        TEXT NOT NULL DEFAULT 'Cashier',
+      permissions TEXT DEFAULT '[]',
+      status      TEXT NOT NULL DEFAULT 'Active',
+      last_login  TEXT,
+      sync_id     TEXT UNIQUE,
+      device_id   TEXT,
+      synced      INTEGER DEFAULT 0,
+      deleted_at  TEXT,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Settings ───────────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_config (
+      key   TEXT PRIMARY KEY,
+      value TEXT
+    );
+
+    -- ── Suppliers ──────────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS suppliers (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      name           TEXT NOT NULL,
+      phone          TEXT,
+      email          TEXT,
+      address        TEXT,
+      contact_person TEXT,
+      outstanding    REAL DEFAULT 0,
+      status         TEXT NOT NULL DEFAULT 'Active',
+      sync_id        TEXT UNIQUE,
+      synced         INTEGER DEFAULT 0,
+      deleted_at     TEXT,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Ingredient Categories ──────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS ingredient_categories (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      description TEXT,
+      color       TEXT DEFAULT '#6B7280',
+      status      TEXT NOT NULL DEFAULT 'Active',
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Menu Categories ────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS menu_categories (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      description TEXT,
+      color       TEXT DEFAULT '#6B7280',
+      icon        TEXT,
+      status      TEXT NOT NULL DEFAULT 'Active',
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Ingredients ────────────────────────────────────────────────────────────
+    -- location: store | kitchen | bar (default location this ingredient is managed from)
+    CREATE TABLE IF NOT EXISTS ingredients (
+      id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                    TEXT NOT NULL,
+      category_id             INTEGER REFERENCES ingredient_categories(id) ON DELETE SET NULL,
+      unit                    TEXT NOT NULL DEFAULT 'kg',
+      location                TEXT NOT NULL DEFAULT 'store',
+      avg_cost                REAL NOT NULL DEFAULT 0,
+      store_stock             REAL NOT NULL DEFAULT 0,
+      kitchen_stock           REAL NOT NULL DEFAULT 0,
+      bar_stock               REAL NOT NULL DEFAULT 0,
+      opening_balance_store   REAL NOT NULL DEFAULT 0,
+      opening_balance_kitchen REAL NOT NULL DEFAULT 0,
+      opening_balance_bar     REAL NOT NULL DEFAULT 0,
+      reorder_level           REAL NOT NULL DEFAULT 0,
+      status                  TEXT NOT NULL DEFAULT 'Active',
+      sync_id                 TEXT UNIQUE,
+      synced                  INTEGER DEFAULT 0,
+      deleted_at              TEXT,
+      created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at              TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Menu Items ─────────────────────────────────────────────────────────────
+    -- routes_to: kitchen | bar | both
+    CREATE TABLE IF NOT EXISTS menu_items (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      name             TEXT NOT NULL,
+      category_id      INTEGER REFERENCES menu_categories(id) ON DELETE SET NULL,
+      price            REAL NOT NULL DEFAULT 0,
+      routes_to        TEXT NOT NULL DEFAULT 'kitchen',
+      description      TEXT,
+      image_url        TEXT,
+      status           TEXT NOT NULL DEFAULT 'Active',
+      sync_id          TEXT UNIQUE,
+      synced           INTEGER DEFAULT 0,
+      deleted_at       TEXT,
+      created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Modifiers ──────────────────────────────────────────────────────────────
+    -- type: single (radio) | multiple (checkbox)
+    CREATE TABLE IF NOT EXISTS modifiers (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      menu_item_id INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+      name         TEXT NOT NULL,
+      type         TEXT NOT NULL DEFAULT 'single',
+      required     INTEGER NOT NULL DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS modifier_options (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      modifier_id INTEGER NOT NULL REFERENCES modifiers(id) ON DELETE CASCADE,
+      name        TEXT NOT NULL,
+      extra_price REAL NOT NULL DEFAULT 0,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Bill of Materials ──────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS bom (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      menu_item_id   INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+      ingredient_id  INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+      quantity       REAL NOT NULL DEFAULT 0,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(menu_item_id, ingredient_id)
+    );
+
+    -- ── Tables (Restaurant Floor Plan) ─────────────────────────────────────────
+    -- status: available | occupied | reserved
+    CREATE TABLE IF NOT EXISTS restaurant_tables (
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      number   TEXT NOT NULL UNIQUE,
+      name     TEXT,
+      capacity INTEGER NOT NULL DEFAULT 4,
+      x_pos    REAL DEFAULT 0,
+      y_pos    REAL DEFAULT 0,
+      width    REAL DEFAULT 80,
+      height   REAL DEFAULT 80,
+      shape    TEXT DEFAULT 'square',
+      status   TEXT NOT NULL DEFAULT 'available',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Room Types ─────────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS room_types (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      name           TEXT NOT NULL,
+      rate_per_night REAL NOT NULL DEFAULT 0,
+      description    TEXT,
+      status         TEXT NOT NULL DEFAULT 'Active',
+      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Rooms ──────────────────────────────────────────────────────────────────
+    -- status: available | occupied | maintenance
+    CREATE TABLE IF NOT EXISTS rooms (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      number       TEXT NOT NULL UNIQUE,
+      room_type_id INTEGER REFERENCES room_types(id) ON DELETE SET NULL,
+      floor        INTEGER DEFAULT 1,
+      status       TEXT NOT NULL DEFAULT 'available',
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── GRN ────────────────────────────────────────────────────────────────────
+    -- payment_type: cash | credit
+    CREATE TABLE IF NOT EXISTS grn (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      grn_number   TEXT UNIQUE NOT NULL,
+      supplier_id  INTEGER REFERENCES suppliers(id) ON DELETE SET NULL,
+      date         TEXT NOT NULL DEFAULT (date('now')),
+      total_amount REAL NOT NULL DEFAULT 0,
+      payment_type TEXT NOT NULL DEFAULT 'cash',
+      notes        TEXT,
+      status       TEXT NOT NULL DEFAULT 'posted',
+      created_by   INTEGER REFERENCES users(id),
+      sync_id      TEXT UNIQUE,
+      synced       INTEGER DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS grn_items (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      grn_id        INTEGER NOT NULL REFERENCES grn(id) ON DELETE CASCADE,
+      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+      qty           REAL NOT NULL DEFAULT 0,
+      unit_cost     REAL NOT NULL DEFAULT 0,
+      total_cost    REAL NOT NULL DEFAULT 0,
+      sync_id       TEXT UNIQUE,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── SIV ────────────────────────────────────────────────────────────────────
+    -- to_location: kitchen | bar
+    CREATE TABLE IF NOT EXISTS siv (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      siv_number    TEXT UNIQUE NOT NULL,
+      from_location TEXT NOT NULL DEFAULT 'store',
+      to_location   TEXT NOT NULL,
+      date          TEXT NOT NULL DEFAULT (date('now')),
+      notes         TEXT,
+      status        TEXT NOT NULL DEFAULT 'posted',
+      created_by    INTEGER REFERENCES users(id),
+      sync_id       TEXT UNIQUE,
+      synced        INTEGER DEFAULT 0,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS siv_items (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      siv_id        INTEGER NOT NULL REFERENCES siv(id) ON DELETE CASCADE,
+      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+      qty           REAL NOT NULL DEFAULT 0,
+      sync_id       TEXT UNIQUE,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Bookings (Lodge) ───────────────────────────────────────────────────────
+    -- status: checked_in | checked_out | cancelled
+    CREATE TABLE IF NOT EXISTS bookings (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_number   TEXT UNIQUE NOT NULL,
+      room_id          INTEGER NOT NULL REFERENCES rooms(id),
+      guest_name       TEXT NOT NULL,
+      guest_phone      TEXT,
+      guest_id_number  TEXT,
+      check_in_date    TEXT NOT NULL,
+      check_out_date   TEXT NOT NULL,
+      num_nights       INTEGER NOT NULL DEFAULT 1,
+      rate_per_night   REAL NOT NULL DEFAULT 0,
+      room_charge      REAL NOT NULL DEFAULT 0,
+      status           TEXT NOT NULL DEFAULT 'checked_in',
+      notes            TEXT,
+      created_by       INTEGER REFERENCES users(id),
+      sync_id          TEXT UNIQUE,
+      synced           INTEGER DEFAULT 0,
+      created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Orders ─────────────────────────────────────────────────────────────────
+    -- type: table | room_service
+    -- status: open | closed | cancelled
+    CREATE TABLE IF NOT EXISTS orders (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_number TEXT UNIQUE NOT NULL,
+      type         TEXT NOT NULL DEFAULT 'table',
+      table_id     INTEGER REFERENCES restaurant_tables(id) ON DELETE SET NULL,
+      booking_id   INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+      status       TEXT NOT NULL DEFAULT 'open',
+      subtotal     REAL NOT NULL DEFAULT 0,
+      total_amount REAL NOT NULL DEFAULT 0,
+      notes        TEXT,
+      created_by   INTEGER REFERENCES users(id),
+      sync_id      TEXT UNIQUE,
+      synced       INTEGER DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Order Items ────────────────────────────────────────────────────────────
+    -- status: pending | in_kitchen | in_bar | ready | served
+    CREATE TABLE IF NOT EXISTS order_items (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id          INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      menu_item_id      INTEGER NOT NULL REFERENCES menu_items(id),
+      qty               INTEGER NOT NULL DEFAULT 1,
+      unit_price        REAL NOT NULL DEFAULT 0,
+      modifier_price    REAL NOT NULL DEFAULT 0,
+      line_total        REAL NOT NULL DEFAULT 0,
+      modifier_summary  TEXT,
+      status            TEXT NOT NULL DEFAULT 'pending',
+      notes             TEXT,
+      sync_id           TEXT UNIQUE,
+      created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS order_item_modifiers (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_item_id      INTEGER NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
+      modifier_option_id INTEGER NOT NULL REFERENCES modifier_options(id),
+      extra_price        REAL NOT NULL DEFAULT 0,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── BOM Log (auto-logged per order item when order is placed) ──────────────
+    CREATE TABLE IF NOT EXISTS bom_log (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_item_id INTEGER NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
+      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+      location      TEXT NOT NULL,
+      qty_used      REAL NOT NULL DEFAULT 0,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Payments (table bills) ─────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS payments (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_number TEXT UNIQUE NOT NULL,
+      order_id       INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+      booking_id     INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+      amount         REAL NOT NULL DEFAULT 0,
+      method         TEXT NOT NULL DEFAULT 'Cash',
+      notes          TEXT,
+      created_by     INTEGER REFERENCES users(id),
+      sync_id        TEXT UNIQUE,
+      synced         INTEGER DEFAULT 0,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Stock Movements ────────────────────────────────────────────────────────
+    -- movement_type: grn | siv_out | siv_in | bom_deduction | opening_balance | adjustment
+    CREATE TABLE IF NOT EXISTS stock_movements (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      ingredient_id  INTEGER NOT NULL REFERENCES ingredients(id),
+      location       TEXT NOT NULL,
+      movement_type  TEXT NOT NULL,
+      qty            REAL NOT NULL DEFAULT 0,
+      reference_id   INTEGER,
+      reference_type TEXT,
+      notes          TEXT,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Stock Counts (End of Day Physical Count) ───────────────────────────────
+    CREATE TABLE IF NOT EXISTS stock_counts (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      count_date TEXT NOT NULL DEFAULT (date('now')),
+      location   TEXT NOT NULL,
+      status     TEXT NOT NULL DEFAULT 'draft',
+      created_by INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS stock_count_items (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      count_id     INTEGER NOT NULL REFERENCES stock_counts(id) ON DELETE CASCADE,
+      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+      system_qty   REAL NOT NULL DEFAULT 0,
+      physical_qty REAL NOT NULL DEFAULT 0,
+      variance     REAL NOT NULL DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Account Payables ───────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS account_payables (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      grn_id      INTEGER NOT NULL REFERENCES grn(id) ON DELETE CASCADE,
+      supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+      amount      REAL NOT NULL DEFAULT 0,
+      paid_amount REAL NOT NULL DEFAULT 0,
+      balance     REAL NOT NULL DEFAULT 0,
+      due_date    TEXT,
+      status      TEXT NOT NULL DEFAULT 'unpaid',
+      created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ap_payments (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      ap_id       INTEGER NOT NULL REFERENCES account_payables(id) ON DELETE CASCADE,
+      amount      REAL NOT NULL DEFAULT 0,
+      payment_date TEXT NOT NULL DEFAULT (date('now')),
+      notes       TEXT,
+      created_by  INTEGER REFERENCES users(id),
+      sync_id     TEXT UNIQUE,
+      synced      INTEGER DEFAULT 0,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Payment Vouchers ───────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS payment_vouchers (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      pv_number    TEXT UNIQUE NOT NULL,
+      payee        TEXT NOT NULL,
+      amount       REAL NOT NULL DEFAULT 0,
+      reason       TEXT,
+      payment_date TEXT NOT NULL DEFAULT (date('now')),
+      created_by   INTEGER REFERENCES users(id),
+      sync_id      TEXT UNIQUE,
+      synced       INTEGER DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- ── Cash Receipts ──────────────────────────────────────────────────────────
+    CREATE TABLE IF NOT EXISTS cash_receipts (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      cr_number    TEXT UNIQUE NOT NULL,
+      source       TEXT NOT NULL,
+      amount       REAL NOT NULL DEFAULT 0,
+      notes        TEXT,
+      receipt_date TEXT NOT NULL DEFAULT (date('now')),
+      created_by   INTEGER REFERENCES users(id),
+      sync_id      TEXT UNIQUE,
+      synced       INTEGER DEFAULT 0,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // ── Seed default admin if no users exist ──────────────────────────────────
+  const count = db.prepare('SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL').get();
+  if (count.n === 0) {
+    const hash = bcrypt.hashSync('admin123', 10);
+    db.prepare(
+      `INSERT OR IGNORE INTO users (first_name, last_name, email, password, role, permissions, sync_id)
+       VALUES ('Admin', 'User', 'admin@restaurant.com', ?, 'Administrator', '[]', ?)`
+    ).run(hash, crypto.randomUUID());
+    console.log('[init] Default admin created: admin@restaurant.com / admin123');
+  }
+}
+
+module.exports = { initTenantDb };

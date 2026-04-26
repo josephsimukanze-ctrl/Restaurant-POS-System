@@ -1,0 +1,152 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Layout from './components/Layout';
+
+// Auth pages
+import Login from './pages/Login';
+import Setup from './pages/Setup';
+
+// Main pages
+import Dashboard from './pages/Dashboard';
+
+// POS
+import FloorPlan from './pages/pos/FloorPlan';
+import OrderTaking from './pages/pos/OrderTaking';
+import Billing from './pages/pos/Billing';
+import Payment from './pages/pos/Payment';
+
+// Kitchen
+import KitchenScreen from './pages/kitchen/KitchenScreen';
+import KitchenConsumption from './pages/kitchen/KitchenConsumption';
+import KitchenStockCount from './pages/kitchen/KitchenStockCount';
+
+// Bar
+import BarScreen from './pages/bar/BarScreen';
+import BarConsumption from './pages/bar/BarConsumption';
+import BarStockCount from './pages/bar/BarStockCount';
+
+// Stock
+import StoreInventory from './pages/stock/StoreInventory';
+import KitchenInventory from './pages/stock/KitchenInventory';
+import BarInventory from './pages/stock/BarInventory';
+import GRN from './pages/stock/GRN';
+import SIV from './pages/stock/SIV';
+
+// Lodge
+import FrontDesk from './pages/lodge/FrontDesk';
+import CheckIn from './pages/lodge/CheckIn';
+import CheckOut from './pages/lodge/CheckOut';
+import RoomBill from './pages/lodge/RoomBill';
+
+// Setup
+import Ingredients from './pages/setup/Ingredients';
+import MenuItems from './pages/setup/MenuItems';
+import RoomTypes from './pages/setup/RoomTypes';
+import Tables from './pages/setup/Tables';
+import Users from './pages/setup/Users';
+import Suppliers from './pages/setup/Suppliers';
+import Categories from './pages/setup/Categories';
+
+// Accounting
+import AccountPayables from './pages/accounting/AccountPayables';
+import PaymentVouchers from './pages/accounting/PaymentVouchers';
+import CashReceipts from './pages/accounting/CashReceipts';
+import CashBook from './pages/accounting/CashBook';
+
+// Reports
+import SalesReport from './pages/reports/SalesReport';
+import ProfitReport from './pages/reports/ProfitReport';
+import RoomRevenue from './pages/reports/RoomRevenue';
+import StockReport from './pages/reports/StockReport';
+
+const PrivateRoute = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <div style={{ padding: 40 }}>Loading...</div>;
+  return isAuthenticated ? children : <Navigate to="/login" />;
+};
+
+function AppRoutes() {
+  const { user } = useAuth();
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/setup" element={<Setup />} />
+        <Route path="*" element={<Navigate to="/login" />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Layout>
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+
+        {/* POS */}
+        <Route path="/pos" element={<FloorPlan />} />
+        <Route path="/pos/order/:tableId" element={<OrderTaking />} />
+        <Route path="/pos/billing/:orderId" element={<Billing />} />
+        <Route path="/pos/payment/:orderId" element={<Payment />} />
+
+        {/* Kitchen */}
+        <Route path="/kitchen" element={<KitchenScreen />} />
+        <Route path="/kitchen/consumption" element={<KitchenConsumption />} />
+        <Route path="/kitchen/stock-count" element={<KitchenStockCount />} />
+
+        {/* Bar */}
+        <Route path="/bar" element={<BarScreen />} />
+        <Route path="/bar/consumption" element={<BarConsumption />} />
+        <Route path="/bar/stock-count" element={<BarStockCount />} />
+
+        {/* Stock */}
+        <Route path="/stock/store" element={<StoreInventory />} />
+        <Route path="/stock/kitchen" element={<KitchenInventory />} />
+        <Route path="/stock/bar" element={<BarInventory />} />
+        <Route path="/stock/grn" element={<GRN />} />
+        <Route path="/stock/siv" element={<SIV />} />
+
+        {/* Lodge */}
+        <Route path="/lodge" element={<FrontDesk />} />
+        <Route path="/lodge/check-in" element={<CheckIn />} />
+        <Route path="/lodge/check-out/:bookingId" element={<CheckOut />} />
+        <Route path="/lodge/bill/:bookingId" element={<RoomBill />} />
+
+        {/* Setup */}
+        <Route path="/setup/ingredients" element={<Ingredients />} />
+        <Route path="/setup/menu-items" element={<MenuItems />} />
+        <Route path="/setup/room-types" element={<RoomTypes />} />
+        <Route path="/setup/tables" element={<Tables />} />
+        <Route path="/setup/users" element={<Users />} />
+        <Route path="/setup/suppliers" element={<Suppliers />} />
+        <Route path="/setup/categories" element={<Categories />} />
+
+        {/* Accounting */}
+        <Route path="/accounting/payables" element={<AccountPayables />} />
+        <Route path="/accounting/vouchers" element={<PaymentVouchers />} />
+        <Route path="/accounting/receipts" element={<CashReceipts />} />
+        <Route path="/accounting/cash-book" element={<CashBook />} />
+
+        {/* Reports */}
+        <Route path="/reports/sales" element={<SalesReport />} />
+        <Route path="/reports/profit" element={<ProfitReport />} />
+        <Route path="/reports/rooms" element={<RoomRevenue />} />
+        <Route path="/reports/stock" element={<StockReport />} />
+
+        <Route path="*" element={<Navigate to="/dashboard" />} />
+      </Routes>
+    </Layout>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <AppRoutes />
+      </Router>
+    </AuthProvider>
+  );
+}

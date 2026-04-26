@@ -1,0 +1,245 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { MdAdd, MdDelete, MdClose, MdSave, MdExpandMore, MdExpandLess } from 'react-icons/md';
+
+const API = process.env.REACT_APP_API_URL || '/api';
+
+const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none', boxSizing: 'border-box' };
+const labelStyle = { fontSize: 11, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 3 };
+
+const DEST_COLORS = { kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' } };
+
+function SIVForm({ ingredients, onSaved, onCancel }) {
+  const [toLocation, setToLocation] = useState('kitchen');
+  const [date, setDate]   = useState(new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState('');
+  const [items, setItems] = useState([{ ingredient_id: '', qty: '', available: null }]);
+  const [saving, setSaving] = useState(false);
+
+  const updateItem = (i, k, v) => {
+    setItems(prev => prev.map((row, idx) => {
+      if (idx !== i) return row;
+      const updated = { ...row, [k]: v };
+      if (k === 'ingredient_id') {
+        const ing = ingredients.find(ing => ing.id === parseInt(v));
+        updated.available = ing ? parseFloat(ing.store_stock || 0) : null;
+        updated.unit = ing ? ing.unit : '';
+      }
+      return updated;
+    }));
+  };
+
+  const addRow    = () => setItems(p => [...p, { ingredient_id: '', qty: '', available: null }]);
+  const removeRow = i  => setItems(p => p.filter((_, idx) => idx !== i));
+
+  const save = async () => {
+    const validItems = items.filter(r => r.ingredient_id && r.qty);
+    if (validItems.length === 0) { alert('Add at least one item'); return; }
+    const overQty = validItems.find(r => parseFloat(r.qty) > (r.available || 0));
+    if (overQty) { alert(`Quantity exceeds store stock for one or more items`); return; }
+    setSaving(true);
+    try {
+      await axios.post(`${API}/siv`, { to_location: toLocation, date, notes, items: validItems });
+      onSaved();
+    } catch (err) { alert(err.response?.data?.error || 'Error saving SIV');
+    } finally { setSaving(false); }
+  };
+
+  const dc = DEST_COLORS[toLocation];
+
+  return (
+    <div style={{ background: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', marginBottom: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h3 style={{ margin: 0, fontSize: 16 }}>New SIV — Store → ?</h3>
+        <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+      </div>
+
+      {/* Header */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
+        <div>
+          <label style={labelStyle}>Issue To *</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {['kitchen', 'bar'].map(loc => {
+              const c = DEST_COLORS[loc];
+              return (
+                <button key={loc} onClick={() => setToLocation(loc)}
+                  style={{ flex: 1, padding: '9px', border: toLocation === loc ? `2px solid ${c.color}` : '1px solid #d1d5db', borderRadius: 8, background: toLocation === loc ? c.bg : '#fff', color: toLocation === loc ? c.color : '#374151', fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>
+                  {loc}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <label style={labelStyle}>Date *</label>
+          <input type="date" style={inputStyle} value={date} onChange={e => setDate(e.target.value)} />
+        </div>
+        <div>
+          <label style={labelStyle}>Notes</label>
+          <input style={inputStyle} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" />
+        </div>
+      </div>
+
+      {/* Flow indicator */}
+      <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+        <span style={{ fontWeight: 700, color: '#6366f1' }}>Store</span>
+        <span style={{ color: '#94a3b8' }}>→</span>
+        <span style={{ fontWeight: 700, color: dc.color, background: dc.bg, padding: '2px 10px', borderRadius: 10, textTransform: 'capitalize' }}>{toLocation}</span>
+        <span style={{ color: '#64748b', marginLeft: 8 }}>Stock will move from Store to {toLocation.charAt(0).toUpperCase() + toLocation.slice(1)}</span>
+      </div>
+
+      {/* Items */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 12 }}>
+        <thead>
+          <tr style={{ background: '#f8fafc' }}>
+            {['Ingredient *', 'Store Available', 'Qty to Issue *', 'Unit', ''].map(h => (
+              <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((row, i) => {
+            const isOver = row.available !== null && parseFloat(row.qty || 0) > row.available;
+            return (
+              <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                <td style={{ padding: '6px 4px' }}>
+                  <select value={row.ingredient_id} onChange={e => updateItem(i, 'ingredient_id', e.target.value)} style={{ ...inputStyle, minWidth: 160 }}>
+                    <option value="">— Select —</option>
+                    {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
+                  </select>
+                </td>
+                <td style={{ padding: '6px 10px', fontSize: 13, color: row.available <= 0 ? '#ef4444' : '#374151', fontWeight: 500 }}>
+                  {row.available !== null ? `${row.available.toFixed(3)} ${row.unit || ''}` : '—'}
+                </td>
+                <td style={{ padding: '6px 4px' }}>
+                  <input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i, 'qty', e.target.value)} placeholder="0"
+                    style={{ ...inputStyle, width: 100, borderColor: isOver ? '#ef4444' : '#d1d5db' }} />
+                  {isOver && <div style={{ fontSize: 10, color: '#ef4444', marginTop: 2 }}>Exceeds available stock</div>}
+                </td>
+                <td style={{ padding: '6px 10px', fontSize: 13, color: '#64748b' }}>{row.unit || '—'}</td>
+                <td style={{ padding: '6px 4px' }}>
+                  <button onClick={() => removeRow(i)} disabled={items.length === 1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18 }}><MdDelete /></button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', color: '#374151', marginBottom: 20 }}>
+        <MdAdd /> Add Row
+      </button>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+        <button onClick={onCancel} style={{ padding: '10px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+        <button onClick={save} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', background: dc.color, color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+          <MdSave /> {saving ? 'Issuing...' : `Issue to ${toLocation.charAt(0).toUpperCase() + toLocation.slice(1)}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function SIV() {
+  const [sivs, setSivs]           = useState([]);
+  const [ingredients, setIngredients] = useState([]);
+  const [showForm, setShowForm]   = useState(false);
+  const [expanded, setExpanded]   = useState(null);
+  const [details, setDetails]     = useState({});
+  const [loading, setLoading]     = useState(true);
+
+  const loadSivs = () => {
+    setLoading(true);
+    axios.get(`${API}/siv`).then(r => setSivs(r.data)).catch(() => {}).finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSivs();
+    axios.get(`${API}/ingredients`).then(r => setIngredients(r.data)).catch(() => {});
+  }, []);
+
+  const toggleExpand = async (id) => {
+    if (expanded === id) { setExpanded(null); return; }
+    setExpanded(id);
+    if (!details[id]) {
+      const r = await axios.get(`${API}/siv/${id}`).catch(() => ({ data: null }));
+      if (r.data) setDetails(p => ({ ...p, [id]: r.data }));
+    }
+  };
+
+  return (
+    <div style={{ padding: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Store Issue Vouchers (SIV)</h2>
+        {!showForm && (
+          <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <MdAdd /> New SIV
+          </button>
+        )}
+      </div>
+
+      {showForm && (
+        <SIVForm
+          ingredients={ingredients}
+          onSaved={() => { setShowForm(false); loadSivs(); }}
+          onCancel={() => setShowForm(false)}
+        />
+      )}
+
+      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        {loading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
+        {!loading && sivs.length === 0 && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No SIVs yet</div>}
+        {sivs.map((siv, idx) => {
+          const isOpen = expanded === siv.id;
+          const det    = details[siv.id];
+          const dc     = DEST_COLORS[siv.to_location] || DEST_COLORS.kitchen;
+          return (
+            <div key={siv.id} style={{ borderBottom: idx < sivs.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
+              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 16, cursor: 'pointer' }} onClick={() => toggleExpand(siv.id)}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#1e293b' }}>{siv.siv_number}</div>
+                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{siv.date}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                  <span style={{ color: '#6366f1', fontWeight: 600 }}>Store</span>
+                  <span style={{ color: '#94a3b8' }}>→</span>
+                  <span style={{ background: dc.bg, color: dc.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{siv.to_location}</span>
+                </div>
+                {siv.notes && <span style={{ fontSize: 12, color: '#94a3b8' }}>{siv.notes}</span>}
+                <button style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}>
+                  {isOpen ? <MdExpandLess /> : <MdExpandMore />}
+                </button>
+              </div>
+
+              {isOpen && (
+                <div style={{ padding: '0 20px 16px', background: '#fafafa', borderTop: '1px solid #f1f5f9' }}>
+                  {!det && <div style={{ padding: '16px 0', color: '#94a3b8', fontSize: 13 }}>Loading...</div>}
+                  {det && (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 12 }}>
+                      <thead>
+                        <tr>
+                          {['Ingredient', 'Unit', 'Qty Issued'].map(h => (
+                            <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(det.items || []).map(item => (
+                          <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '8px 12px', fontSize: 13, fontWeight: 600, color: '#1e293b' }}>{item.ingredient_name}</td>
+                            <td style={{ padding: '8px 12px', fontSize: 13, color: '#64748b' }}>{item.unit}</td>
+                            <td style={{ padding: '8px 12px', fontSize: 14, fontWeight: 700, color: dc.color }}>{parseFloat(item.qty).toFixed(3)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

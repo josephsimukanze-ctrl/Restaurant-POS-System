@@ -1,0 +1,29 @@
+const jwt = require('jsonwebtoken');
+
+const auth = (req, res, next) => {
+  try {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ error: 'Access denied. No token provided.' });
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'restaurant-pos-secret-2026');
+    req.user = decoded;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Invalid token.' });
+  }
+};
+
+const adminOnly = (req, res, next) => {
+  if (req.user.role !== 'Administrator') {
+    return res.status(403).json({ error: 'Admin access required.' });
+  }
+  next();
+};
+
+const managerOnly = (req, res, next) => {
+  if (!['Administrator', 'Manager'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Manager access required.' });
+  }
+  next();
+};
+
+module.exports = { auth, adminOnly, managerOnly };
