@@ -76,7 +76,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "sidanit",
+      "owner": "siraksol94-creator",
       "repo": "restaurant-pos"
     }
   },
