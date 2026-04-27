@@ -168,6 +168,10 @@ function checkForUpdate() {
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = false;
       autoUpdater.logger = null;
+      autoUpdater.setFeedURL({
+        provider: 'generic',
+        url: 'https://lodge.sidanitsolutions.com/api/updates',
+      });
 
       const timer = setTimeout(() => { log('update check timed out'); resolve('timeout'); }, 10000);
 

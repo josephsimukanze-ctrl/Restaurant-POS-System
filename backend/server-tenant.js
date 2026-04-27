@@ -74,9 +74,10 @@ app.use('/api/cash-book',             require('./routes/cashBook'));
 // Reports
 app.use('/api/reports',               require('./routes/reports'));
 
-// Admin & Sync
+// Admin, Sync & Updates
 app.use('/api/admin',                 require('./routes/admin'));
 app.use('/api/sync',                  require('./routes/sync'));
+app.use('/api/updates',               require('./routes/updates'));
 
 // Global error handler
 app.use((err, req, res, next) => {
