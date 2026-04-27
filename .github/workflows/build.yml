@@ -1,35 +1,103 @@
-name: Build & Publish Electron App
+name: Deploy
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
 
 jobs:
-  build-electron:
-    runs-on: windows-latest
-
+  deploy-backend:
+    name: Deploy Backend to VPS
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Copy backend files to VPS
+        uses: appleboy/scp-action@v0.1.7
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: ${{ secrets.VPS_PORT }}
+          source: "backend"
+          target: "/var/www/restaurant-pos/"
+          rm: false
+          overwrite: true
 
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install
+      - name: Install dependencies & restart PM2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            cd /var/www/restaurant-pos/backend
+            npm install --production
+            pm2 describe restaurant-tenant > /dev/null 2>&1 && pm2 restart restaurant-tenant || pm2 start server-tenant.js --name restaurant-tenant
+            pm2 save
+
+  deploy-web:
+    name: Build & Deploy Web Frontend
+    runs-on: ubuntu-latest
+    needs: deploy-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
       - name: Install frontend dependencies
-        working-directory: frontend
         run: npm install
+        working-directory: frontend
 
-      - name: Build & Publish Electron app
+      - name: Build web frontend
+        run: npm run build:web
+        working-directory: frontend
+
+      - name: Copy web build to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: ${{ secrets.VPS_PORT }}
+          source: "frontend/build"
+          target: "/var/www/restaurant-pos/frontend/"
+          rm: true
+          overwrite: true
+
+      - name: Reload nginx
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: ${{ secrets.VPS_PORT }}
+          script: nginx -s reload
+
+  build-electron:
+    name: Build & Publish Electron App
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install backend dependencies
+        run: npm install --production
+        working-directory: backend
+
+      - name: Install frontend dependencies
+        run: npm install
+        working-directory: frontend
+
+      - name: Build & Publish
+        run: npm run dist:publish
         working-directory: frontend
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: npm run dist:publish
