@@ -73,9 +73,9 @@ export default function Layout({ children }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
-  const [expanded, setExpanded]   = useState({});
+  const [expanded, setExpanded]   = useState('');
 
-  const toggle = (label) => setExpanded(p => ({ ...p, [label]: !p[label] }));
+  const toggle = (label) => setExpanded(p => p === label ? '' : label);
 
   return (
     <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif' }}>
@@ -103,7 +103,7 @@ export default function Layout({ children }) {
                 <span style={{ fontSize: 20, flexShrink: 0 }}>{item.icon}</span>
                 {!collapsed && <span style={{ flex: 1 }}>{item.label}</span>}
               </div>
-              {!collapsed && item.children && expanded[item.label] && (
+              {!collapsed && item.children && expanded === item.label && (
                 <div style={{ paddingLeft: 20 }}>
                   {item.children.map(child => (
                     <Link key={child.path} to={child.path} style={{

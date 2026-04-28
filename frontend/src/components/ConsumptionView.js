@@ -126,6 +126,8 @@ export default function ConsumptionView({ location, endpoint, color }) {
                               {o.table_number ? `Table ${o.table_number}` : o.guest_name ? `Room — ${o.guest_name}` : ''}
                               {' · '}
                               <span style={{ color: '#64748b' }}>{o.item_name} × {o.order_qty}</span>
+                              {' · '}
+                              <span style={{ color: '#94a3b8', fontSize: 12 }}>{o.time_used}</span>
                             </span>
                             <span style={{ fontWeight: 700, color, minWidth: 80, textAlign: 'right' }}>
                               {parseFloat(o.qty_used).toFixed(3)} {row.unit}

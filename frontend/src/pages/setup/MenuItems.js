@@ -180,13 +180,17 @@ export default function MenuItems() {
       <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
         {filtered.length === 0 && <p style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No menu items found</p>}
         {filtered.map(row => {
-          const rb = routesBadge[row.routes_to] || routesBadge.kitchen;
+          const rb     = routesBadge[row.routes_to] || routesBadge.kitchen;
           const isOpen = expanded === row.id;
+          const noBOM  = !row.bom || row.bom.length === 0;
           return (
-            <div key={row.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+            <div key={row.id} style={{ borderBottom: '1px solid #f1f5f9', background: noBOM ? '#fffbeb' : 'transparent' }}>
               <div style={{ display: 'flex', alignItems: 'center', padding: '14px 16px', gap: 12 }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 14 }}>{row.name}</div>
+                  <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 14 }}>
+                    {row.name}
+                    {noBOM && <span style={{ marginLeft: 8, fontSize: 11, background: '#fef3c7', color: '#b45309', padding: '2px 8px', borderRadius: 8, fontWeight: 700 }}>⚠ No BOM</span>}
+                  </div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{row.category_name || 'Uncategorized'}</div>
                 </div>
                 <span style={{ background: rb.bg, color: rb.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{row.routes_to}</span>

@@ -33,6 +33,20 @@ router.post('/', auth, (req, res) => {
     const { type, table_id, booking_id, items, notes } = req.body;
     const io = req.app.get('io');
 
+    // Validate BOM exists for all items before placing order
+    const missingBOM = [];
+    for (const item of items) {
+      const menuItem = db.prepare('SELECT * FROM menu_items WHERE id=?').get(item.menu_item_id);
+      if (!menuItem) continue;
+      const bomCount = db.prepare('SELECT COUNT(*) as n FROM bom WHERE menu_item_id=?').get(item.menu_item_id);
+      if (bomCount.n === 0) missingBOM.push(menuItem.name);
+    }
+    if (missingBOM.length > 0) {
+      return res.status(400).json({
+        error: `The following items have no recipe (BOM) set up: ${missingBOM.join(', ')}. Please ask the manager to add BOM before ordering.`
+      });
+    }
+
     const orderId = db.transaction(() => {
       const orderNumber = 'ORD-' + Date.now();
       let subtotal = 0;

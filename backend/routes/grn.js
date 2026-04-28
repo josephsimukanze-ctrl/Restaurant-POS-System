@@ -6,8 +6,11 @@ const { randomUUID } = require('crypto');
 router.get('/', auth, (req, res) => {
   try {
     const rows = db.prepare(`
-      SELECT g.*, s.name as supplier_name
-      FROM grn g LEFT JOIN suppliers s ON s.id = g.supplier_id
+      SELECT g.*, s.name as supplier_name,
+             ap.id as ap_id, ap.paid_amount, ap.balance, ap.status as ap_status
+      FROM grn g
+      LEFT JOIN suppliers s ON s.id = g.supplier_id
+      LEFT JOIN account_payables ap ON ap.grn_id = g.id
       ORDER BY g.created_at DESC
     `).all();
     res.json(rows);
@@ -29,16 +32,16 @@ router.get('/:id', auth, (req, res) => {
 
 router.post('/', auth, (req, res) => {
   try {
-    const { supplier_id, date, payment_type, notes, items } = req.body;
+    const { supplier_id, date, notes, items } = req.body;
 
     db.transaction(() => {
       const totalAmount = items.reduce((sum, i) => sum + parseFloat(i.total_cost || 0), 0);
       const grnNumber = 'GRN-' + Date.now();
 
       const grnInfo = db.prepare(`
-        INSERT INTO grn (grn_number, supplier_id, date, total_amount, payment_type, notes, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?,?)
-      `).run(grnNumber, supplier_id || null, date, totalAmount, payment_type || 'cash', notes || '', req.user.id, randomUUID());
+        INSERT INTO grn (grn_number, supplier_id, date, total_amount, notes, created_by, sync_id)
+        VALUES (?,?,?,?,?,?,?)
+      `).run(grnNumber, supplier_id || null, date, totalAmount, notes || '', req.user.id, randomUUID());
 
       const grnId = grnInfo.lastInsertRowid;
 
@@ -60,8 +63,8 @@ router.post('/', auth, (req, res) => {
         db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, grnId, 'grn');
       }
 
-      // Create AP if credit
-      if (payment_type === 'credit' && supplier_id) {
+      // Always create AP entry — every GRN is a payable
+      if (supplier_id) {
         db.prepare(`
           INSERT INTO account_payables (grn_id, supplier_id, amount, paid_amount, balance, status)
           VALUES (?,?,?,0,?,'unpaid')
@@ -71,6 +74,34 @@ router.post('/', auth, (req, res) => {
     })();
 
     res.status(201).json({ message: 'GRN posted' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Pay directly from GRN
+router.post('/:id/pay', auth, (req, res) => {
+  try {
+    const { amount, payment_date, notes } = req.body;
+    const paid = parseFloat(amount);
+
+    const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
+    if (!grn) return res.status(404).json({ error: 'GRN not found' });
+
+    const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
+    if (!ap) return res.status(404).json({ error: 'No AP found for this GRN' });
+    if (ap.status === 'paid') return res.status(400).json({ error: 'Already fully paid' });
+
+    db.transaction(() => {
+      db.prepare('INSERT INTO ap_payments (ap_id, amount, payment_date, notes, created_by, sync_id) VALUES (?,?,?,?,?,?)').run(ap.id, paid, payment_date || new Date().toISOString().slice(0,10), notes || '', req.user.id, randomUUID());
+
+      const newPaid    = (ap.paid_amount || 0) + paid;
+      const newBalance = ap.amount - newPaid;
+      const status     = newBalance <= 0 ? 'paid' : 'partial';
+
+      db.prepare("UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?").run(newPaid, Math.max(0, newBalance), status, ap.id);
+      db.prepare("UPDATE suppliers SET outstanding = outstanding - ?, updated_at=datetime('now') WHERE id=?").run(paid, ap.supplier_id);
+    })();
+
+    res.json({ message: 'Payment recorded' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

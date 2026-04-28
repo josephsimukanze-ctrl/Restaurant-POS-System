@@ -1,13 +1,103 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdRefresh, MdSearch, MdWarning } from 'react-icons/md';
+import { MdRefresh, MdSearch, MdWarning, MdClose } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
+const MOVEMENT_LABELS = {
+  grn:              { label: 'GRN',              color: '#10b981' },
+  siv_in:           { label: 'SIV In',           color: '#3b82f6' },
+  siv_out:          { label: 'SIV Out',          color: '#f97316' },
+  bom_deduction:    { label: 'BOM Deduction',    color: '#ef4444' },
+  opening_balance:  { label: 'Opening Balance',  color: '#8b5cf6' },
+  adjustment:       { label: 'Adjustment',       color: '#64748b' },
+};
+
+function BinCardModal({ ingredient, location, color, onClose }) {
+  const [movements, setMovements] = useState([]);
+  const [loading, setLoading]     = useState(true);
+
+  useEffect(() => {
+    axios.get(`${API}/inventory/${ingredient.id}/movements`)
+      .then(r => setMovements(r.data.filter(m => m.location === location)))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [ingredient.id, location]);
+
+  const stockField = location + '_stock';
+  let runningBalance = 0;
+  const movementsWithBalance = [...movements].reverse().map(m => {
+    runningBalance += m.qty;
+    return { ...m, balance: runningBalance };
+  }).reverse();
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: '#fff', borderRadius: 12, width: 700, maxHeight: '80vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        {/* Header */}
+        <div style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 17, color: '#1e293b' }}>Bin Card — {ingredient.name}</h3>
+            <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
+              {location.charAt(0).toUpperCase() + location.slice(1)} · Unit: {ingredient.unit} · Current Stock: <span style={{ fontWeight: 700, color }}>{parseFloat(ingredient[stockField] || 0).toFixed(3)}</span>
+            </div>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+        </div>
+
+        {/* Table */}
+        <div style={{ overflowY: 'auto', flex: 1 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 1 }}>
+              <tr>
+                {['Date & Time', 'Type', 'Reference', 'Qty In', 'Qty Out', 'Balance'].map(h => (
+                  <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
+              {!loading && movementsWithBalance.length === 0 && <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No movements found</td></tr>}
+              {movementsWithBalance.map((m, i) => {
+                const ml = MOVEMENT_LABELS[m.movement_type] || { label: m.movement_type, color: '#64748b' };
+                const isIn  = m.qty > 0;
+                const isOut = m.qty < 0;
+                return (
+                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748b' }}>
+                      {new Date(m.created_at).toLocaleString()}
+                    </td>
+                    <td style={{ padding: '10px 16px' }}>
+                      <span style={{ background: ml.color + '18', color: ml.color, padding: '2px 8px', borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{ml.label}</span>
+                    </td>
+                    <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748b' }}>
+                      {m.reference_type ? `${m.reference_type} #${m.reference_id}` : m.notes || '—'}
+                    </td>
+                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#10b981' }}>
+                      {isIn ? `+${m.qty.toFixed(3)}` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#ef4444' }}>
+                      {isOut ? `${m.qty.toFixed(3)}` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 700, color }}>
+                      {m.balance.toFixed(3)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function InventoryView({ location, color, title }) {
-  const [rows, setRows]     = useState([]);
-  const [search, setSearch] = useState('');
+  const [rows, setRows]       = useState([]);
+  const [search, setSearch]   = useState('');
   const [loading, setLoading] = useState(true);
+  const [binCard, setBinCard] = useState(null);
 
   const stockField = location + '_stock';
 
@@ -26,9 +116,9 @@ export default function InventoryView({ location, color, title }) {
     (r.category_name || '').toLowerCase().includes(search.toLowerCase())
   );
 
-  const totalItems  = rows.length;
-  const lowStock    = rows.filter(r => r.reorder_level > 0 && r[stockField] <= r.reorder_level);
-  const outOfStock  = rows.filter(r => r[stockField] <= 0);
+  const totalItems = rows.length;
+  const lowStock   = rows.filter(r => r.reorder_level > 0 && r[stockField] <= r.reorder_level);
+  const outOfStock = rows.filter(r => r[stockField] <= 0);
 
   const inputStyle = { padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none' };
 
@@ -74,6 +164,8 @@ export default function InventoryView({ location, color, title }) {
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ingredients..." style={{ ...inputStyle, paddingLeft: 36, width: '100%', boxSizing: 'border-box' }} />
       </div>
 
+      <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>Double-click any ingredient to view its bin card (stock movement history).</p>
+
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -88,13 +180,16 @@ export default function InventoryView({ location, color, title }) {
             {loading && <tr><td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
             {!loading && filtered.length === 0 && <tr><td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No ingredients found</td></tr>}
             {filtered.map(row => {
-              const stock     = parseFloat(row[stockField] || 0);
-              const avgCost   = parseFloat(row.avg_cost || 0);
-              const value     = stock * avgCost;
-              const isOut     = stock <= 0;
-              const isLow     = !isOut && row.reorder_level > 0 && stock <= row.reorder_level;
+              const stock   = parseFloat(row[stockField] || 0);
+              const avgCost = parseFloat(row.avg_cost || 0);
+              const value   = stock * avgCost;
+              const isOut   = stock <= 0;
+              const isLow   = !isOut && row.reorder_level > 0 && stock <= row.reorder_level;
               return (
-                <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9', background: isOut ? '#fff1f2' : isLow ? '#fff7ed' : 'transparent' }}>
+                <tr key={row.id}
+                  onDoubleClick={() => setBinCard(row)}
+                  title="Double-click to view bin card"
+                  style={{ borderBottom: '1px solid #f1f5f9', background: isOut ? '#fff1f2' : isLow ? '#fff7ed' : 'transparent', cursor: 'pointer' }}>
                   <td style={{ padding: '12px 16px', fontWeight: 600, color: '#1e293b', fontSize: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {row.name}
@@ -132,6 +227,15 @@ export default function InventoryView({ location, color, title }) {
           )}
         </table>
       </div>
+
+      {binCard && (
+        <BinCardModal
+          ingredient={binCard}
+          location={location}
+          color={color}
+          onClose={() => setBinCard(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdDelete, MdClose, MdSave, MdExpandMore, MdExpandLess } from 'react-icons/md';
+import { MdAdd, MdDelete, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPayment } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
 const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: 13, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 11, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 3 };
 
-const EMPTY_FORM = { supplier_id: '', date: new Date().toISOString().slice(0, 10), payment_type: 'cash', notes: '' };
+const EMPTY_FORM = { supplier_id: '', date: new Date().toISOString().slice(0, 10), notes: '' };
+
+const AP_STATUS_STYLE = {
+  unpaid:  { bg: '#fee2e2', color: '#dc2626' },
+  partial: { bg: '#fef3c7', color: '#b45309' },
+  paid:    { bg: '#dcfce7', color: '#15803d' },
+};
 
 function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
   const [form, setForm]   = useState(EMPTY_FORM);
@@ -66,13 +72,6 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
           <input type="date" style={inputStyle} {...f('date')} />
         </div>
         <div>
-          <label style={labelStyle}>Payment Type</label>
-          <select style={inputStyle} {...f('payment_type')}>
-            <option value="cash">Cash</option>
-            <option value="credit">Credit (AP)</option>
-          </select>
-        </div>
-        <div>
           <label style={labelStyle}>Notes</label>
           <input style={inputStyle} {...f('notes')} placeholder="Optional" />
         </div>
@@ -123,7 +122,7 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
         <div>
           <span style={{ fontSize: 13, color: '#64748b' }}>Grand Total: </span>
           <span style={{ fontSize: 20, fontWeight: 800, color: '#1e293b' }}>${grandTotal.toFixed(2)}</span>
-          {form.payment_type === 'credit' && <span style={{ marginLeft: 10, fontSize: 12, color: '#f97316', fontWeight: 600 }}>→ Will create AP entry</span>}
+          <span style={{ marginLeft: 10, fontSize: 12, color: '#f97316', fontWeight: 600 }}>→ AP entry will be created</span>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onCancel} style={{ padding: '10px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
@@ -136,13 +135,79 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
   );
 }
 
+function PayModal({ grn, onPaid, onCancel }) {
+  const [amount, setAmount]   = useState(parseFloat(grn.balance || grn.total_amount).toFixed(2));
+  const [date, setDate]       = useState(new Date().toISOString().slice(0, 10));
+  const [notes, setNotes]     = useState('');
+  const [saving, setSaving]   = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await axios.post(`${API}/grn/${grn.id}/pay`, { amount: parseFloat(amount), payment_date: date, notes });
+      onPaid();
+    } catch (err) { alert(err.response?.data?.error || 'Error');
+    } finally { setSaving(false); }
+  };
+
+  const balance = parseFloat(grn.balance || grn.total_amount || 0);
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 400, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <h3 style={{ margin: 0 }}>Pay GRN — {grn.grn_number}</h3>
+          <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+        </div>
+
+        <div style={{ background: '#f8fafc', borderRadius: 8, padding: '12px 16px', marginBottom: 20 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#1e293b' }}>{grn.supplier_name || 'No supplier'}</div>
+          <div style={{ display: 'flex', gap: 24, marginTop: 8 }}>
+            <div><div style={{ fontSize: 11, color: '#94a3b8' }}>Total</div><div style={{ fontWeight: 700 }}>${parseFloat(grn.total_amount).toFixed(2)}</div></div>
+            <div><div style={{ fontSize: 11, color: '#94a3b8' }}>Paid</div><div style={{ fontWeight: 700, color: '#15803d' }}>${parseFloat(grn.paid_amount || 0).toFixed(2)}</div></div>
+            <div><div style={{ fontSize: 11, color: '#94a3b8' }}>Balance</div><div style={{ fontWeight: 700, color: '#dc2626' }}>${balance.toFixed(2)}</div></div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Amount *</label>
+            <input type="number" min="0" step="0.01" max={balance}
+              value={amount} onChange={e => setAmount(e.target.value)}
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          </div>
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Payment Date *</label>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)}
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          </div>
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Notes</label>
+            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional"
+              style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+          <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+            {saving ? 'Paying...' : 'Confirm Payment'}
+          </button>
+          <button onClick={onCancel} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function GRN() {
-  const [grns, setGrns]         = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
+  const [grns, setGrns]             = useState([]);
+  const [suppliers, setSuppliers]   = useState([]);
   const [ingredients, setIngredients] = useState([]);
-  const [showForm, setShowForm] = useState(false);
-  const [expanded, setExpanded] = useState(null);
-  const [loading, setLoading]   = useState(true);
+  const [showForm, setShowForm]     = useState(false);
+  const [expanded, setExpanded]     = useState(null);
+  const [payModal, setPayModal]     = useState(null);
+  const [details, setDetails]       = useState({});
+  const [loading, setLoading]       = useState(true);
 
   const loadGrns = () => {
     setLoading(true);
@@ -155,7 +220,6 @@ export default function GRN() {
     axios.get(`${API}/ingredients`).then(r => setIngredients(r.data)).catch(() => {});
   }, []);
 
-  const [details, setDetails] = useState({});
   const toggleExpand = async (id) => {
     if (expanded === id) { setExpanded(null); return; }
     setExpanded(id);
@@ -190,23 +254,47 @@ export default function GRN() {
         {loading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
         {!loading && grns.length === 0 && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No GRNs yet</div>}
         {grns.map((grn, idx) => {
-          const isOpen = expanded === grn.id;
-          const det    = details[grn.id];
+          const isOpen  = expanded === grn.id;
+          const det     = details[grn.id];
+          const apSt    = AP_STATUS_STYLE[grn.ap_status] || AP_STATUS_STYLE.unpaid;
+          const isPaid  = grn.ap_status === 'paid';
           return (
             <div key={grn.id} style={{ borderBottom: idx < grns.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-              {/* Summary row */}
-              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 16, cursor: 'pointer' }} onClick={() => toggleExpand(grn.id)}>
-                <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 12 }}>
+                {/* Clickable area */}
+                <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => toggleExpand(grn.id)}>
                   <div style={{ fontWeight: 700, fontSize: 14, color: '#1e293b' }}>{grn.grn_number}</div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{grn.supplier_name || 'No supplier'} · {grn.date}</div>
                 </div>
-                <span style={{ background: grn.payment_type === 'credit' ? '#fef3c7' : '#dcfce7', color: grn.payment_type === 'credit' ? '#b45309' : '#15803d', padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>
-                  {grn.payment_type}
-                </span>
+
+                {/* AP Status badge */}
+                {grn.ap_id && (
+                  <span style={{ background: apSt.bg, color: apSt.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700, textTransform: 'capitalize' }}>
+                    {grn.ap_status}
+                  </span>
+                )}
+
+                {/* Balance */}
+                {grn.ap_id && !isPaid && (
+                  <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>
+                    Bal: ${parseFloat(grn.balance || 0).toFixed(2)}
+                  </span>
+                )}
+
+                {/* Total */}
                 <div style={{ fontWeight: 800, fontSize: 16, color: '#1e293b', minWidth: 90, textAlign: 'right' }}>
                   ${parseFloat(grn.total_amount || 0).toFixed(2)}
                 </div>
-                <button style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}>
+
+                {/* Pay button */}
+                {grn.ap_id && !isPaid && (
+                  <button onClick={e => { e.stopPropagation(); setPayModal(grn); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                    <MdPayment size={15} /> Pay
+                  </button>
+                )}
+
+                <button onClick={() => toggleExpand(grn.id)} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}>
                   {isOpen ? <MdExpandLess /> : <MdExpandMore />}
                 </button>
               </div>
@@ -244,6 +332,14 @@ export default function GRN() {
           );
         })}
       </div>
+
+      {payModal && (
+        <PayModal
+          grn={payModal}
+          onPaid={() => { setPayModal(null); loadGrns(); }}
+          onCancel={() => setPayModal(null)}
+        />
+      )}
     </div>
   );
 }

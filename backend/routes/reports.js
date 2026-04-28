@@ -47,14 +47,14 @@ router.get('/room-revenue', auth, (req, res) => {
   try {
     const { from, to } = req.query;
     const rows = db.prepare(`
-      SELECT b.check_out_date as date, r.number as room_number,
+      SELECT b.check_in_date as date, r.number as room_number,
              rt.name as room_type, b.guest_name, b.num_nights,
              b.rate_per_night, b.room_charge, b.status
       FROM bookings b
       JOIN rooms r ON r.id=b.room_id
       LEFT JOIN room_types rt ON rt.id=r.room_type_id
       WHERE (? IS NULL OR b.check_in_date >= ?)
-      AND (? IS NULL OR b.check_out_date <= ?)
+      AND (? IS NULL OR b.check_in_date <= ?)
       ORDER BY b.created_at DESC
     `).all(from || null, from || null, to || null, to || null);
     res.json(rows);
