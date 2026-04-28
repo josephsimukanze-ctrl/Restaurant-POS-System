@@ -10,9 +10,26 @@ import {
 const navItems = [
   { label: 'Dashboard',   path: '/dashboard',          icon: <MdDashboard /> },
   { label: 'POS',         path: '/pos',                icon: <MdTableRestaurant /> },
-  { label: 'Kitchen',     path: '/kitchen',            icon: <MdKitchen /> },
-  { label: 'Bar',         path: '/bar',                icon: <MdLocalBar /> },
-  { label: 'Lodge',       path: '/lodge',              icon: <MdHotel /> },
+  { label: 'Kitchen',     path: '/kitchen',            icon: <MdKitchen />,
+    children: [
+      { label: 'Kitchen Screen',     path: '/kitchen' },
+      { label: 'Consumption',        path: '/kitchen/consumption' },
+      { label: 'Stock Count',        path: '/kitchen/stock-count' },
+    ]
+  },
+  { label: 'Bar',         path: '/bar',                icon: <MdLocalBar />,
+    children: [
+      { label: 'Bar Screen',         path: '/bar' },
+      { label: 'Consumption',        path: '/bar/consumption' },
+      { label: 'Stock Count',        path: '/bar/stock-count' },
+    ]
+  },
+  { label: 'Lodge',       path: '/lodge',              icon: <MdHotel />,
+    children: [
+      { label: 'Front Desk',         path: '/lodge' },
+      { label: 'Check In',           path: '/lodge/check-in' },
+    ]
+  },
   { label: 'Stock',       path: '/stock/store',        icon: <MdWarehouse />,
     children: [
       { label: 'Store Inventory',   path: '/stock/store' },
