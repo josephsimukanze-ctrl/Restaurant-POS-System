@@ -4,88 +4,149 @@ import { MdRefresh, MdSearch, MdWarning, MdClose } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
-const MOVEMENT_LABELS = {
-  grn:              { label: 'GRN',              color: '#10b981' },
-  siv_in:           { label: 'SIV In',           color: '#3b82f6' },
-  siv_out:          { label: 'SIV Out',          color: '#f97316' },
-  bom_deduction:    { label: 'BOM Deduction',    color: '#ef4444' },
-  opening_balance:  { label: 'Opening Balance',  color: '#8b5cf6' },
-  adjustment:       { label: 'Adjustment',       color: '#64748b' },
+const MOVEMENT_META = {
+  grn:             { label: 'GRN',             color: '#10b981', bg: '#dcfce7' },
+  siv_in:          { label: 'SIV In',          color: '#3b82f6', bg: '#dbeafe' },
+  siv_out:         { label: 'SIV Out',         color: '#f97316', bg: '#ffedd5' },
+  bom_deduction:   { label: 'BOM',             color: '#ef4444', bg: '#fee2e2' },
+  opening_balance: { label: 'Opening Bal.',    color: '#8b5cf6', bg: '#ede9fe' },
+  adjustment:      { label: 'Adjustment',      color: '#64748b', bg: '#f1f5f9' },
 };
+
+function refLabel(m) {
+  if (m.reference_label) {
+    if (m.reference_type === 'order_item') {
+      const dest = m.table_number
+        ? `Table ${m.table_number}`
+        : m.guest_name
+        ? `Room · ${m.guest_name}`
+        : '';
+      const item = m.menu_item_name ? ` · ${m.menu_item_name}` : '';
+      return m.reference_label + (dest ? ` · ${dest}` : '') + item;
+    }
+    return m.reference_label;
+  }
+  return m.notes || '—';
+}
 
 function BinCardModal({ ingredient, location, color, onClose }) {
   const [movements, setMovements] = useState([]);
   const [loading, setLoading]     = useState(true);
 
   useEffect(() => {
-    axios.get(`${API}/inventory/${ingredient.id}/movements`)
-      .then(r => setMovements(r.data.filter(m => m.location === location)))
+    axios.get(`${API}/inventory/${ingredient.id}/movements?location=${location}`)
+      .then(r => setMovements(r.data))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [ingredient.id, location]);
 
   const stockField = location + '_stock';
-  let runningBalance = 0;
-  const movementsWithBalance = [...movements].reverse().map(m => {
-    runningBalance += m.qty;
-    return { ...m, balance: runningBalance };
-  }).reverse();
+
+  // Running balance — movements come ASC from backend
+  let running = 0;
+  const rows = movements.map(m => {
+    running += m.qty;
+    return { ...m, balance: running };
+  });
+
+  const totalIn  = movements.filter(m => m.qty > 0).reduce((s, m) => s + m.qty, 0);
+  const totalOut = movements.filter(m => m.qty < 0).reduce((s, m) => s + Math.abs(m.qty), 0);
+  const locLabel = location.charAt(0).toUpperCase() + location.slice(1);
+  const currentStock = parseFloat(ingredient[stockField] || 0);
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ background: '#fff', borderRadius: 12, width: 700, maxHeight: '80vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
+      <div style={{ background: '#fff', borderRadius: 14, width: '90vw', maxWidth: 920, maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 80px rgba(0,0,0,0.25)' }}>
+
         {/* Header */}
-        <div style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 17, color: '#1e293b' }}>Bin Card — {ingredient.name}</h3>
-            <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
-              {location.charAt(0).toUpperCase() + location.slice(1)} · Unit: {ingredient.unit} · Current Stock: <span style={{ fontWeight: 700, color }}>{parseFloat(ingredient[stockField] || 0).toFixed(3)}</span>
+        <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>Bin Card · {locLabel}</div>
+              <h2 style={{ margin: 0, fontSize: 20, color: '#0f172a', fontWeight: 800 }}>{ingredient.name}</h2>
+              <div style={{ fontSize: 13, color: '#64748b', marginTop: 3 }}>Unit: <b>{ingredient.unit}</b> · Category: <b>{ingredient.category_name || '—'}</b></div>
             </div>
+            <button onClick={onClose} style={{ background: '#f1f5f9', border: 'none', borderRadius: 8, width: 36, height: 36, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 20 }}><MdClose /></button>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+
+          {/* Summary strip */}
+          <div style={{ display: 'flex', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+            {[
+              { label: 'Total Received',   value: totalIn.toFixed(3),        c: '#10b981' },
+              { label: 'Total Issued',     value: totalOut.toFixed(3),       c: '#ef4444' },
+              { label: 'Current Stock',    value: currentStock.toFixed(3),   c: color     },
+              { label: 'Movements',        value: movements.length,          c: '#64748b' },
+            ].map(s => (
+              <div key={s.label} style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 16px', minWidth: 120, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: s.c }}>{s.value}</div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Table */}
         <div style={{ overflowY: 'auto', flex: 1 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 1 }}>
-              <tr>
-                {['Date & Time', 'Type', 'Reference', 'Qty In', 'Qty Out', 'Balance'].map(h => (
-                  <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+              <tr style={{ background: '#1e293b' }}>
+                {['#', 'Date & Time', 'Type', 'Reference / Details', 'In', 'Out', 'Balance'].map((h, i) => (
+                  <th key={h} style={{ padding: '11px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-              {!loading && movementsWithBalance.length === 0 && <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No movements found</td></tr>}
-              {movementsWithBalance.map((m, i) => {
-                const ml = MOVEMENT_LABELS[m.movement_type] || { label: m.movement_type, color: '#64748b' };
-                const isIn  = m.qty > 0;
-                const isOut = m.qty < 0;
+              {loading && (
+                <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>Loading movements...</td></tr>
+              )}
+              {!loading && rows.length === 0 && (
+                <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>No stock movements found for this location.</td></tr>
+              )}
+              {rows.map((m, i) => {
+                const meta   = MOVEMENT_META[m.movement_type] || { label: m.movement_type, color: '#64748b', bg: '#f1f5f9' };
+                const isIn   = m.qty > 0;
+                const isEven = i % 2 === 0;
                 return (
-                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748b' }}>
-                      {new Date(m.created_at).toLocaleString()}
+                  <tr key={m.id} style={{ background: isEven ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 14px', color: '#94a3b8', fontSize: 11, fontWeight: 600 }}>{i + 1}</td>
+                    <td style={{ padding: '10px 14px', color: '#475569', whiteSpace: 'nowrap' }}>
+                      <div>{new Date(m.created_at).toLocaleDateString()}</div>
+                      <div style={{ fontSize: 11, color: '#94a3b8' }}>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                     </td>
-                    <td style={{ padding: '10px 16px' }}>
-                      <span style={{ background: ml.color + '18', color: ml.color, padding: '2px 8px', borderRadius: 8, fontSize: 12, fontWeight: 600 }}>{ml.label}</span>
+                    <td style={{ padding: '10px 14px' }}>
+                      <span style={{ background: meta.bg, color: meta.color, padding: '3px 9px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{meta.label}</span>
                     </td>
-                    <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748b' }}>
-                      {m.reference_type ? `${m.reference_type} #${m.reference_id}` : m.notes || '—'}
+                    <td style={{ padding: '10px 14px', color: '#374151', maxWidth: 280 }}>
+                      <div style={{ fontWeight: 600, color: '#1e293b' }}>{refLabel(m)}</div>
+                      {m.notes && m.reference_type !== 'opening_balance' && (
+                        <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{m.notes}</div>
+                      )}
                     </td>
-                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#10b981' }}>
-                      {isIn ? `+${m.qty.toFixed(3)}` : '—'}
+                    <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: '#10b981', fontSize: 14 }}>
+                      {isIn ? `+${m.qty.toFixed(3)}` : ''}
                     </td>
-                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#ef4444' }}>
-                      {isOut ? `${m.qty.toFixed(3)}` : '—'}
+                    <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: '#ef4444', fontSize: 14 }}>
+                      {!isIn ? Math.abs(m.qty).toFixed(3) : ''}
                     </td>
-                    <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 700, color }}>
+                    <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: m.balance < 0 ? '#ef4444' : color, fontSize: 14 }}>
                       {m.balance.toFixed(3)}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
+            {rows.length > 0 && (
+              <tfoot>
+                <tr style={{ background: '#1e293b', borderTop: '2px solid #334155' }}>
+                  <td colSpan={4} style={{ padding: '12px 14px', fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>
+                    Totals · {rows.length} movement{rows.length !== 1 ? 's' : ''}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981', fontSize: 14 }}>+{totalIn.toFixed(3)}</td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#ef4444', fontSize: 14 }}>{totalOut.toFixed(3)}</td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color, fontSize: 14 }}>{currentStock.toFixed(3)}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>

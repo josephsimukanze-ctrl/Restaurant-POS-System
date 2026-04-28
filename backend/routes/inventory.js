@@ -22,11 +22,36 @@ router.get('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Stock movements for an ingredient
+// Stock movements for an ingredient (bin card)
 router.get('/:id/movements', auth, (req, res) => {
   try {
-    const rows = db.prepare('SELECT * FROM stock_movements WHERE ingredient_id=? ORDER BY created_at DESC LIMIT 100').all(req.params.id);
-    res.json(rows);
+    const { location } = req.query;
+    let sql = `
+      SELECT sm.*,
+        CASE sm.reference_type
+          WHEN 'grn'         THEN g.grn_number
+          WHEN 'siv'         THEN s.siv_number
+          WHEN 'order_item'  THEN o.order_number
+          WHEN 'stock_count' THEN 'Count #' || sm.reference_id
+          ELSE sm.notes
+        END as reference_label,
+        mi.name as menu_item_name,
+        t.number as table_number,
+        b.guest_name
+      FROM stock_movements sm
+      LEFT JOIN grn g            ON sm.reference_type = 'grn'        AND g.id = sm.reference_id
+      LEFT JOIN siv s            ON sm.reference_type = 'siv'        AND s.id = sm.reference_id
+      LEFT JOIN order_items oi   ON sm.reference_type = 'order_item' AND oi.id = sm.reference_id
+      LEFT JOIN orders o         ON oi.order_id = o.id
+      LEFT JOIN menu_items mi    ON oi.menu_item_id = mi.id
+      LEFT JOIN restaurant_tables t ON o.table_id = t.id
+      LEFT JOIN bookings b       ON o.booking_id = b.id
+      WHERE sm.ingredient_id = ?
+    `;
+    const params = [req.params.id];
+    if (location) { sql += ' AND sm.location = ?'; params.push(location); }
+    sql += ' ORDER BY sm.created_at ASC LIMIT 500';
+    res.json(db.prepare(sql).all(...params));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

@@ -65,7 +65,7 @@ router.get('/consumption/breakdown', auth, (req, res) => {
     const rows = db.prepare(`
       SELECT o.order_number, t.number as table_number, b.guest_name,
              mi.name as item_name, oi.qty as order_qty,
-             bl.qty_used, strftime('%H:%M', bl.created_at) as time_used, bl.created_at
+             bl.qty_used, bl.created_at
       FROM bom_log bl
       JOIN order_items oi ON oi.id = bl.order_item_id
       JOIN orders o ON o.id = oi.order_id

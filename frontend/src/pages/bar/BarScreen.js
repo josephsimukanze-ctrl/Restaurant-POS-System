@@ -17,7 +17,7 @@ function urgencyColor(createdAt) {
   const mins = (Date.now() - new Date(createdAt).getTime()) / 60000;
   if (mins > 15) return '#ef4444';
   if (mins > 8)  return '#f59e0b';
-  return '#f97316';
+  return '#10b981';
 }
 
 export default function BarScreen() {
@@ -62,80 +62,84 @@ export default function BarScreen() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#1c0a00', color: '#fff', padding: 20 }}>
+    <div style={{ minHeight: '100vh', background: '#0f172a', color: '#fff', padding: 20 }}>
+      {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <MdLocalBar style={{ fontSize: 32, color: '#f97316' }} />
+          <MdLocalBar style={{ fontSize: 32, color: '#f59e0b' }} />
           <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>Bar Screen</h1>
-            <div style={{ fontSize: 12, color: '#78350f' }}>{lastUpdate ? `Updated ${elapsed(lastUpdate)}` : 'Loading...'}</div>
+            <h1 style={{ margin: 0, fontSize: 22, color: '#fff' }}>Bar Screen</h1>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{lastUpdate ? `Updated ${elapsed(lastUpdate)}` : 'Loading...'}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <div style={{ background: '#27100a', borderRadius: 10, padding: '8px 16px', fontSize: 14, color: '#78350f' }}>{new Date().toLocaleTimeString()}</div>
-          <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#27100a', border: 'none', color: '#78350f', borderRadius: 8, padding: '8px 14px', cursor: 'pointer', fontSize: 14 }}>
+          <div style={{ background: '#1e293b', borderRadius: 10, padding: '8px 16px', fontSize: 14, color: '#94a3b8' }}>{new Date().toLocaleTimeString()}</div>
+          <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#1e293b', border: 'none', color: '#94a3b8', borderRadius: 8, padding: '8px 14px', cursor: 'pointer', fontSize: 14 }}>
             <MdRefresh /> Refresh
           </button>
         </div>
       </div>
 
+      {/* Stats */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Active Orders', value: orders.length,                                                                    color: '#f97316' },
+          { label: 'Active Orders', value: orders.length,                                                                    color: '#f59e0b' },
           { label: 'Total Drinks',  value: orders.reduce((s, o) => s + o.items.length, 0),                                   color: '#fb923c' },
           { label: 'Ready',         value: orders.reduce((s, o) => s + o.items.filter(i => i.status === 'ready').length, 0), color: '#10b981' },
         ].map(s => (
-          <div key={s.label} style={{ background: '#27100a', borderRadius: 10, padding: '12px 20px' }}>
+          <div key={s.label} style={{ background: '#1e293b', borderRadius: 10, padding: '12px 20px' }}>
             <div style={{ fontSize: 24, fontWeight: 800, color: s.color }}>{s.value}</div>
-            <div style={{ fontSize: 12, color: '#78350f' }}>{s.label}</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
           </div>
         ))}
       </div>
 
-      {loading && <div style={{ textAlign: 'center', color: '#78350f', padding: 40 }}>Loading orders...</div>}
+      {loading && <div style={{ textAlign: 'center', color: '#64748b', padding: 40 }}>Loading orders...</div>}
 
       {!loading && orders.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 60, color: '#3d1a00' }}>
-          <MdLocalBar style={{ fontSize: 64, marginBottom: 12 }} />
-          <div style={{ fontSize: 18, fontWeight: 600 }}>No active bar orders</div>
-          <div style={{ fontSize: 14, color: '#78350f', marginTop: 6 }}>New drink orders will appear here automatically</div>
+        <div style={{ textAlign: 'center', padding: 60, color: '#334155' }}>
+          <MdLocalBar style={{ fontSize: 64, marginBottom: 12, color: '#f59e0b' }} />
+          <div style={{ fontSize: 18, fontWeight: 600, color: '#64748b' }}>No active bar orders</div>
+          <div style={{ fontSize: 14, color: '#475569', marginTop: 6 }}>New drink orders will appear here automatically</div>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
         {orders.map(order => {
           const allReady = order.items.every(i => i.status === 'ready');
           const urgency  = urgencyColor(order.created_at);
           return (
-            <div key={order.id} style={{ background: '#27100a', borderRadius: 12, overflow: 'hidden', border: `2px solid ${allReady ? '#10b981' : urgency}` }}>
-              <div style={{ padding: '14px 16px', background: allReady ? '#064e3b' : '#1c0a00', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div key={order.id} style={{ background: '#1e293b', borderRadius: 12, overflow: 'hidden', border: `2px solid ${allReady ? '#10b981' : urgency}` }}>
+              {/* Card header */}
+              <div style={{ padding: '14px 16px', background: allReady ? '#064e3b' : '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 800 }}>{order.order_number}</div>
-                  <div style={{ fontSize: 13, color: '#78350f' }}>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#fff' }}>{order.order_number}</div>
+                  <div style={{ fontSize: 13, color: '#94a3b8' }}>
                     {order.table_number ? `Table ${order.table_number}` : order.guest_name ? `Room — ${order.guest_name}` : 'Order'}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: urgency }}>{elapsed(order.created_at)}</div>
-                  <div style={{ fontSize: 11, color: '#78350f' }}>{order.items.filter(i => i.status === 'ready').length}/{order.items.length} ready</div>
+                  <div style={{ fontSize: 11, color: '#64748b' }}>{order.items.filter(i => i.status === 'ready').length}/{order.items.length} ready</div>
                 </div>
               </div>
 
+              {/* Items */}
               <div style={{ padding: '12px 16px' }}>
                 {order.items.map(item => (
                   <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, opacity: item.status === 'ready' ? 0.5 : 1 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, background: '#1c0a00', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#f97316', flexShrink: 0 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#f59e0b', flexShrink: 0 }}>
                       {item.qty}×
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: item.status === 'ready' ? '#78350f' : '#fff', textDecoration: item.status === 'ready' ? 'line-through' : 'none' }}>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: item.status === 'ready' ? '#64748b' : '#fff', textDecoration: item.status === 'ready' ? 'line-through' : 'none' }}>
                         {item.item_name}
                       </div>
-                      {item.modifier_summary && <div style={{ fontSize: 12, color: '#f97316', marginTop: 1 }}>{item.modifier_summary}</div>}
-                      {item.notes && <div style={{ fontSize: 12, color: '#78350f', fontStyle: 'italic', marginTop: 1 }}>{item.notes}</div>}
+                      {item.modifier_summary && <div style={{ fontSize: 12, color: '#f59e0b', marginTop: 1 }}>{item.modifier_summary}</div>}
+                      {item.notes && <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic', marginTop: 1 }}>{item.notes}</div>}
                     </div>
                     {item.status !== 'ready' ? (
-                      <button onClick={() => markReady(item.id)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f97316', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <button onClick={() => markReady(item.id)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f59e0b', border: 'none', color: '#000', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <MdCheck size={20} />
                       </button>
                     ) : (
@@ -147,9 +151,10 @@ export default function BarScreen() {
                 ))}
               </div>
 
+              {/* Mark all ready */}
               {!allReady && (
                 <div style={{ padding: '0 16px 16px' }}>
-                  <button onClick={() => markAllReady(order)} style={{ width: '100%', padding: '10px', background: '#f97316', border: 'none', borderRadius: 8, color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <button onClick={() => markAllReady(order)} style={{ width: '100%', padding: '10px', background: '#f59e0b', border: 'none', borderRadius: 8, color: '#000', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                     <MdCheck /> Mark All Ready
                   </button>
                 </div>
