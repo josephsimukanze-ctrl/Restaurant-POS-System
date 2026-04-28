@@ -408,7 +408,14 @@ export default function OrderTaking() {
               </button>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button
-                  onClick={() => { setConfirmation(null); setExistingOrder({ id: confirmation.orderId, order_number: confirmation.orderNumber, total_amount: 0 }); }}
+                  onClick={() => {
+                    const oid = confirmation.orderId;
+                    setConfirmation(null);
+                    axios.get(`${API}/orders/${oid}`).then(r => {
+                      setExistingOrder(r.data);
+                      setExistingItems(r.data.items || []);
+                    }).catch(() => {});
+                  }}
                   style={{ flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                   + Add Items
                 </button>

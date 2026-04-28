@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { MdRefresh, MdTableRestaurant, MdAdd } from 'react-icons/md';
 
@@ -13,6 +13,7 @@ const STATUS_STYLE = {
 
 export default function FloorPlan() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [tables, setTables]   = useState([]);
   const [orders, setOrders]   = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,7 +31,7 @@ export default function FloorPlan() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [location.key]);
 
   // Map open orders to table ids
   const tableOrderMap = {};

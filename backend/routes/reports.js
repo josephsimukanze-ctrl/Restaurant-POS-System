@@ -64,8 +64,8 @@ router.get('/room-revenue', auth, (req, res) => {
 // Transactions list (individual closed/reversed orders)
 router.get('/transactions', auth, (req, res) => {
   try {
-    const { from, to } = req.query;
-    const rows = db.prepare(`
+    const { from, to, cashier_id, location } = req.query;
+    let sql = `
       SELECT o.id, o.order_number, o.type, o.status, o.subtotal, o.total_amount,
              o.created_at, o.notes,
              t.number as table_number,
@@ -80,9 +80,84 @@ router.get('/transactions', auth, (req, res) => {
       WHERE o.status IN ('closed','reversed')
       AND (? IS NULL OR date(o.created_at) >= ?)
       AND (? IS NULL OR date(o.created_at) <= ?)
-      GROUP BY o.id
-      ORDER BY o.created_at DESC
+    `;
+    const params = [from || null, from || null, to || null, to || null];
+
+    if (cashier_id) { sql += ' AND o.created_by = ?'; params.push(cashier_id); }
+    if (location === 'restaurant') { sql += " AND o.type = 'table'"; }
+    if (location === 'lodge')      { sql += " AND o.type = 'room_service'"; }
+    if (location === 'bar') {
+      sql += ` AND EXISTS (
+        SELECT 1 FROM order_items oi2
+        JOIN menu_items mi2 ON mi2.id = oi2.menu_item_id
+        WHERE oi2.order_id = o.id AND mi2.routes_to = 'bar'
+      )`;
+    }
+
+    sql += ' GROUP BY o.id ORDER BY o.created_at DESC';
+    res.json(db.prepare(sql).all(...params));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Cashiers who had sales in a period
+router.get('/cashiers', auth, (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const rows = db.prepare(`
+      SELECT DISTINCT u.id, u.first_name || ' ' || u.last_name as full_name
+      FROM orders o JOIN users u ON u.id = o.created_by
+      WHERE o.status IN ('closed','reversed')
+      AND (? IS NULL OR date(o.created_at) >= ?)
+      AND (? IS NULL OR date(o.created_at) <= ?)
+      ORDER BY full_name
     `).all(from || null, from || null, to || null, to || null);
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Sales by menu item
+router.get('/item-summary', auth, (req, res) => {
+  try {
+    const { from, to, location } = req.query;
+    let sql = `
+      SELECT mi.id, mi.name as item_name, mc.name as category_name, mi.routes_to,
+             SUM(oi.qty) as total_qty,
+             AVG(oi.unit_price + oi.modifier_price) as avg_price,
+             SUM(oi.line_total) as total_revenue
+      FROM order_items oi
+      JOIN menu_items mi    ON mi.id = oi.menu_item_id
+      LEFT JOIN menu_categories mc ON mc.id = mi.category_id
+      JOIN orders o         ON o.id = oi.order_id
+      WHERE o.status = 'closed'
+      AND (? IS NULL OR date(o.created_at) >= ?)
+      AND (? IS NULL OR date(o.created_at) <= ?)
+    `;
+    const params = [from || null, from || null, to || null, to || null];
+    if (location === 'restaurant') { sql += " AND o.type = 'table'"; }
+    if (location === 'lodge')      { sql += " AND o.type = 'room_service'"; }
+    if (location === 'bar')        { sql += " AND mi.routes_to = 'bar'"; }
+    sql += ' GROUP BY mi.id ORDER BY total_revenue DESC';
+    res.json(db.prepare(sql).all(...params));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Breakdown for a specific menu item
+router.get('/item-breakdown', auth, (req, res) => {
+  try {
+    const { menu_item_id, from, to } = req.query;
+    const rows = db.prepare(`
+      SELECT o.order_number, o.type, o.created_at,
+             t.number as table_number, b.guest_name,
+             oi.qty, oi.unit_price, oi.modifier_price, oi.line_total
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      LEFT JOIN restaurant_tables t ON t.id = o.table_id
+      LEFT JOIN bookings b ON b.id = o.booking_id
+      WHERE oi.menu_item_id = ? AND o.status = 'closed'
+      AND (? IS NULL OR date(o.created_at) >= ?)
+      AND (? IS NULL OR date(o.created_at) <= ?)
+      ORDER BY o.created_at DESC
+    `).all(menu_item_id, from || null, from || null, to || null, to || null);
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

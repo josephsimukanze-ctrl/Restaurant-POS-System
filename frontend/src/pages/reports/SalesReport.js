@@ -1,349 +1,498 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { MdRefresh, MdExpandMore, MdExpandLess } from 'react-icons/md';
+import { MdRefresh, MdClose, MdPrint } from 'react-icons/md';
 import { useAuth } from '../../context/AuthContext';
 
-const API = process.env.REACT_APP_API_URL || '/api';
-
+const API     = process.env.REACT_APP_API_URL || '/api';
 const todayStr = new Date().toISOString().slice(0, 10);
 
-function getDefaults() {
-  const to   = todayStr;
-  const from = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  return { from, to };
-}
+const fmt = (d) => new Date(d + 'Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const fmtTime = (d) => new Date(d + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-// ── Daily Summary Tab ──────────────────────────────────────────────────────────
-function DailySummaryTab() {
-  const [rows, setRows]       = useState([]);
-  const [range, setRange]     = useState(getDefaults());
-  const [loading, setLoading] = useState(true);
+const ITEM_STATUS = {
+  pending:    { bg: '#fef3c7', color: '#b45309' },
+  in_kitchen: { bg: '#dbeafe', color: '#1d4ed8' },
+  in_bar:     { bg: '#fef3c7', color: '#b45309' },
+  ready:      { bg: '#dcfce7', color: '#15803d' },
+  served:     { bg: '#f1f5f9', color: '#64748b' },
+};
 
-  const load = useCallback(() => {
-    setLoading(true);
-    axios.get(`${API}/reports/sales?from=${range.from}&to=${range.to}`)
-      .then(r => setRows(r.data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [range.from, range.to]);
-
-  useEffect(() => { load(); }, []);
-
-  const totalSales  = rows.reduce((s, r) => s + parseFloat(r.total_sales || 0), 0);
-  const totalOrders = rows.reduce((s, r) => s + parseInt(r.order_count || 0), 0);
-  const avgPerDay   = rows.length > 0 ? totalSales / rows.length : 0;
-  const bestDay     = rows.reduce((best, r) => parseFloat(r.total_sales) > parseFloat(best?.total_sales || 0) ? r : best, null);
-
-  const chartData = [...rows].reverse().map(r => ({
-    date:  new Date(r.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    sales: parseFloat(r.total_sales || 0),
-  }));
-
-  const inputStyle = { padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, outline: 'none' };
-
+// ── Gradient summary card ─────────────────────────────────────────────────────
+function StatCard({ label, value, sub, gradient, icon }) {
   return (
-    <>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 24, flexWrap: 'wrap' }}>
-        <input type="date" value={range.from} onChange={e => setRange(p => ({ ...p, from: e.target.value }))} style={inputStyle} />
-        <span style={{ color: '#64748b', fontSize: 13 }}>to</span>
-        <input type="date" value={range.to} onChange={e => setRange(p => ({ ...p, to: e.target.value }))} style={inputStyle} />
-        <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-          <MdRefresh /> Apply
-        </button>
+    <div style={{ borderRadius: 14, padding: '20px 22px', background: gradient, color: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.15)', display: 'flex', alignItems: 'center', gap: 16, position: 'relative', overflow: 'hidden', flex: 1, minWidth: 160 }}>
+      <div style={{ position: 'absolute', right: -12, top: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
+      <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{icon}</div>
+      <div>
+        <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{label}</div>
+        <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>{value}</div>
+        {sub && <div style={{ fontSize: 11, opacity: 0.7, marginTop: 3 }}>{sub}</div>}
       </div>
-
-      <div style={{ display: 'flex', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
-        {[
-          { label: 'Total Sales',   value: `$${totalSales.toFixed(2)}`,  color: '#3b82f6' },
-          { label: 'Total Orders',  value: totalOrders,                   color: '#6366f1' },
-          { label: 'Avg Per Day',   value: `$${avgPerDay.toFixed(2)}`,   color: '#10b981' },
-          { label: 'Days Recorded', value: rows.length,                   color: '#374151' },
-          { label: 'Best Day',      value: bestDay ? `$${parseFloat(bestDay.total_sales).toFixed(2)}` : '—', color: '#f59e0b' },
-        ].map(s => (
-          <div key={s.label} style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', minWidth: 130 }}>
-            <div style={{ fontSize: 22, fontWeight: 700, color: s.color }}>{s.value}</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{s.label}</div>
-            {s.label === 'Best Day' && bestDay && <div style={{ fontSize: 11, color: '#94a3b8' }}>{bestDay.date}</div>}
-          </div>
-        ))}
-      </div>
-
-      {chartData.length > 0 && (
-        <div style={{ background: '#fff', borderRadius: 12, padding: '20px 24px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', marginBottom: 24 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#374151', marginBottom: 16 }}>Daily Sales</div>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={chartData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => `$${v}`} />
-              <Tooltip formatter={(v) => [`$${parseFloat(v).toFixed(2)}`, 'Sales']} />
-              <Bar dataKey="sales" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: '#f8fafc' }}>
-              {['Date', 'Orders', 'Total Sales', 'Avg Order Value'].map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {loading && <tr><td colSpan={4} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={4} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No sales in this period</td></tr>}
-            {rows.map(row => {
-              const avg    = parseFloat(row.order_count) > 0 ? parseFloat(row.total_sales) / parseInt(row.order_count) : 0;
-              const isBest = bestDay?.date === row.date;
-              return (
-                <tr key={row.date} style={{ borderBottom: '1px solid #f1f5f9', background: isBest ? '#fefce8' : 'transparent' }}>
-                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600, color: '#1e293b' }}>
-                    {new Date(row.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                    {isBest && <span style={{ marginLeft: 8, fontSize: 10, background: '#fef3c7', color: '#b45309', padding: '2px 6px', borderRadius: 8, fontWeight: 700 }}>BEST</span>}
-                  </td>
-                  <td style={{ padding: '12px 16px', fontSize: 14, color: '#374151' }}>{row.order_count}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 15, fontWeight: 700, color: '#3b82f6' }}>${parseFloat(row.total_sales).toFixed(2)}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>${avg.toFixed(2)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          {rows.length > 0 && (
-            <tfoot>
-              <tr style={{ background: '#f8fafc', borderTop: '2px solid #e2e8f0' }}>
-                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: '#374151' }}>Total</td>
-                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13 }}>{totalOrders}</td>
-                <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 15, color: '#3b82f6' }}>${totalSales.toFixed(2)}</td>
-                <td style={{ padding: '12px 16px', fontWeight: 600, fontSize: 13 }}>${totalOrders > 0 ? (totalSales / totalOrders).toFixed(2) : '0.00'}</td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
-    </>
+    </div>
   );
 }
 
-// ── Transactions Tab ──────────────────────────────────────────────────────────
-function TransactionsTab() {
-  const { user } = useAuth();
-  const [rows, setRows]         = useState([]);
-  const [loading, setLoading]   = useState(false);
-  const [from, setFrom]         = useState(todayStr);
-  const [to, setTo]             = useState(todayStr);
-  const [expanded, setExpanded] = useState(null);
-  const [items, setItems]       = useState({});
-  const [reversing, setReversing] = useState(null);
+// ── View Order Modal ──────────────────────────────────────────────────────────
+function ViewModal({ orderId, onClose, onReverse, canReverse }) {
+  const [order, setOrder]       = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [reversing, setReversing] = useState(false);
 
-  const canReverse = user && (user.role === 'Administrator' || user.role === 'Manager');
-
-  const load = () => {
-    setLoading(true);
-    axios.get(`${API}/reports/transactions?from=${from}&to=${to}`)
-      .then(r => setRows(r.data))
+  useEffect(() => {
+    axios.get(`${API}/orders/${orderId}`)
+      .then(r => setOrder(r.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  };
+  }, [orderId]);
 
-  useEffect(() => { load(); }, []);
-
-  const toggleExpand = async (orderId) => {
-    if (expanded === orderId) { setExpanded(null); return; }
-    setExpanded(orderId);
-    if (!items[orderId]) {
-      try {
-        const r = await axios.get(`${API}/orders/${orderId}`);
-        setItems(p => ({ ...p, [orderId]: r.data.items || [] }));
-      } catch (_) {}
-    }
-  };
-
-  const handleReverse = async (order) => {
-    if (!window.confirm(`Reverse order ${order.order_number}? This will restore all stock deductions and remove the payment record.`)) return;
-    setReversing(order.id);
+  const handleReverse = async () => {
+    if (!window.confirm(`Reverse order ${order.order_number}? This will restore all stock and remove the payment record.`)) return;
+    setReversing(true);
     try {
-      await axios.post(`${API}/orders/${order.id}/reverse`);
-      load();
+      await axios.post(`${API}/orders/${orderId}/reverse`);
+      onReverse();
+      onClose();
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to reverse order.');
-    } finally {
-      setReversing(null);
-    }
+    } finally { setReversing(false); }
   };
 
-  const closedRows    = rows.filter(r => r.status === 'closed');
-  const totalRevenue  = closedRows.reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
-  const inputStyle    = { padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, outline: 'none' };
+  const printReceipt = () => {
+    if (!order) return;
+    const rows = (order.items || []).map(i => `
+      <tr><td colspan="3" style="font-weight:700;padding-top:6px">${i.item_name}</td></tr>
+      <tr><td style="padding-left:10px;color:#555">${i.qty}×</td><td style="text-align:right">$${parseFloat(i.unit_price).toFixed(2)}</td><td style="text-align:right;font-weight:700">$${parseFloat(i.line_total).toFixed(2)}</td></tr>
+      ${i.modifier_summary ? `<tr><td colspan="3" style="padding-left:10px;font-size:10px;color:#888">${i.modifier_summary}</td></tr>` : ''}
+    `).join('');
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+    <style>@page{size:80mm auto;margin:3mm}body{font-family:'Courier New',monospace;font-size:11px;width:74mm}table{width:100%;border-collapse:collapse}.c{text-align:center}.div{text-align:center;margin:4px 0;font-size:10px}</style>
+    </head><body>
+    <div class="c" style="font-size:14px;font-weight:800">SIDAN Lodge & Restaurant</div>
+    <div class="div">========================================</div>
+    <div class="c" style="font-size:12px;font-weight:700">RECEIPT</div>
+    <div class="div">========================================</div>
+    <table>
+      <tr><td>Order #</td><td style="text-align:right;font-weight:700">${order.order_number}</td></tr>
+      <tr><td>Date</td><td style="text-align:right">${fmt(order.created_at)}</td></tr>
+      <tr><td>Time</td><td style="text-align:right">${fmtTime(order.created_at)}</td></tr>
+      <tr><td>Location</td><td style="text-align:right">${order.table_number ? `Table ${order.table_number}` : order.guest_name ? `Room — ${order.guest_name}` : 'Order'}</td></tr>
+    </table>
+    <div class="div">----------------------------------------</div>
+    <table>${rows}</table>
+    <div class="div">----------------------------------------</div>
+    <table>
+      <tr style="font-size:14px;font-weight:800"><td>TOTAL</td><td style="text-align:right">$${parseFloat(order.total_amount).toFixed(2)}</td></tr>
+    </table>
+    <div class="div">========================================</div>
+    <div class="c">Thank you!</div>
+    </body></html>`;
+    const w = window.open('', '_blank', 'width=420,height=600');
+    if (!w) return;
+    w.document.write(html);
+    w.document.close();
+    setTimeout(() => w.print(), 250);
+  };
 
   return (
-    <>
-      {/* Filter bar */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
-        <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle} />
-        <span style={{ color: '#64748b', fontSize: 13 }}>to</span>
-        <input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle} />
-        <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-          <MdRefresh /> Apply
-        </button>
-      </div>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 14, width: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column' }}>
+        {loading ? (
+          <div style={{ padding: 48, textAlign: 'center', color: '#94a3b8' }}>Loading...</div>
+        ) : !order ? (
+          <div style={{ padding: 48, textAlign: 'center', color: '#ef4444' }}>Order not found</div>
+        ) : (
+          <>
+            <div style={{ padding: '28px 28px 20px', fontFamily: 'monospace' }}>
+              {/* Header */}
+              <div style={{ textAlign: 'center', marginBottom: 16 }}>
+                <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'sans-serif' }}>SIDAN Lodge & Restaurant</div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>Official Receipt</div>
+                {order.status === 'reversed' && (
+                  <div style={{ marginTop: 8, display: 'inline-block', background: '#fee2e2', color: '#dc2626', borderRadius: 20, padding: '3px 12px', fontSize: 11, fontWeight: 700 }}>✕ REVERSED</div>
+                )}
+              </div>
 
-      {/* Summary */}
-      <div style={{ display: 'flex', gap: 14, marginBottom: 20, flexWrap: 'wrap' }}>
-        {[
-          { label: 'Closed Orders',   value: closedRows.length,           color: '#3b82f6' },
-          { label: 'Total Revenue',   value: `$${totalRevenue.toFixed(2)}`, color: '#10b981' },
-          { label: 'Reversed Orders', value: rows.filter(r => r.status === 'reversed').length, color: '#ef4444' },
-        ].map(s => (
-          <div key={s.label} style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', minWidth: 140 }}>
-            <div style={{ fontSize: 22, fontWeight: 700, color: s.color }}>{s.value}</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{s.label}</div>
-          </div>
-        ))}
-      </div>
+              <div style={{ borderTop: '1px dashed #d1d5db', margin: '12px 0' }} />
 
-      {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr style={{ background: '#1e293b' }}>
-              {['Order #', 'Date & Time', 'Type', 'Table / Room', 'Items', 'Total', 'Status', 'Cashier', ''].map(h => (
-                <th key={h} style={{ padding: '11px 14px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {loading && <tr><td colSpan={9} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={9} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No transactions found for this period.</td></tr>}
-            {rows.map((row, i) => {
-              const isOpen     = expanded === row.id;
-              const isReversed = row.status === 'reversed';
-              const orderItems = items[row.id] || [];
-              return (
-                <React.Fragment key={row.id}>
-                  <tr
-                    onClick={() => toggleExpand(row.id)}
-                    style={{ background: isReversed ? '#fff1f2' : i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: isOpen ? 'none' : '1px solid #f1f5f9', cursor: 'pointer' }}
-                  >
-                    <td style={{ padding: '11px 14px', fontWeight: 700, color: '#1e293b' }}>{row.order_number}</td>
-                    <td style={{ padding: '11px 14px', color: '#475569', whiteSpace: 'nowrap' }}>
-                      <div>{new Date(row.created_at + 'Z').toLocaleDateString()}</div>
-                      <div style={{ fontSize: 11, color: '#94a3b8' }}>{new Date(row.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                    </td>
-                    <td style={{ padding: '11px 14px', color: '#64748b', textTransform: 'capitalize' }}>{row.type?.replace('_', ' ')}</td>
-                    <td style={{ padding: '11px 14px', color: '#374151' }}>
-                      {row.table_number ? `Table ${row.table_number}` : row.guest_name ? row.guest_name : '—'}
-                    </td>
-                    <td style={{ padding: '11px 14px', color: '#64748b' }}>{row.item_count}</td>
-                    <td style={{ padding: '11px 14px', fontWeight: 700, color: isReversed ? '#94a3b8' : '#10b981' }}>
-                      <span style={{ textDecoration: isReversed ? 'line-through' : 'none' }}>${parseFloat(row.total_amount || 0).toFixed(2)}</span>
-                    </td>
-                    <td style={{ padding: '11px 14px' }}>
-                      <span style={{
-                        background: isReversed ? '#fee2e2' : '#dcfce7',
-                        color:      isReversed ? '#dc2626' : '#16a34a',
-                        padding: '2px 9px', borderRadius: 20, fontSize: 11, fontWeight: 700
-                      }}>
-                        {isReversed ? 'Reversed' : 'Closed'}
+              {/* Order info */}
+              <div style={{ fontSize: 12, marginBottom: 12 }}>
+                {[
+                  ['Order #',   order.order_number],
+                  ['Date',      fmt(order.created_at)],
+                  ['Time',      fmtTime(order.created_at)],
+                  ['Location',  order.table_number ? `Table ${order.table_number}` : order.guest_name ? `Room — ${order.guest_name}` : '—'],
+                  ['Type',      order.type === 'room_service' ? 'Room Service' : 'Table Order'],
+                ].map(([l, v]) => (
+                  <div key={l} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: '#64748b' }}>{l}</span>
+                    <strong>{v}</strong>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ borderTop: '1px dashed #d1d5db', margin: '12px 0' }} />
+
+              {/* Items */}
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', fontSize: 11, color: '#64748b', marginBottom: 6, fontWeight: 600 }}>
+                  <span style={{ flex: 2 }}>ITEM</span>
+                  <span style={{ textAlign: 'center', width: 36 }}>QTY</span>
+                  <span style={{ textAlign: 'right', width: 60 }}>PRICE</span>
+                  <span style={{ textAlign: 'right', width: 64 }}>TOTAL</span>
+                </div>
+                {(order.items || []).map((item, i) => {
+                  const ss = ITEM_STATUS[item.status] || ITEM_STATUS.pending;
+                  return (
+                    <div key={i} style={{ marginBottom: 6 }}>
+                      <div style={{ display: 'flex', fontSize: 12, alignItems: 'center' }}>
+                        <span style={{ flex: 2, fontWeight: 600 }}>{item.item_name}</span>
+                        <span style={{ textAlign: 'center', width: 36 }}>{item.qty}</span>
+                        <span style={{ textAlign: 'right', width: 60 }}>${parseFloat(item.unit_price).toFixed(2)}</span>
+                        <span style={{ textAlign: 'right', width: 64, fontWeight: 700 }}>${parseFloat(item.line_total).toFixed(2)}</span>
+                      </div>
+                      {item.modifier_summary && <div style={{ fontSize: 10, color: '#f59e0b', paddingLeft: 0 }}>{item.modifier_summary}</div>}
+                      <span style={{ fontSize: 10, background: ss.bg, color: ss.color, padding: '1px 6px', borderRadius: 8, fontWeight: 600 }}>
+                        {item.status?.replace('_', ' ')}
                       </span>
-                    </td>
-                    <td style={{ padding: '11px 14px', color: '#64748b', fontSize: 12 }}>{row.cashier_name || '—'}</td>
-                    <td style={{ padding: '11px 14px', fontSize: 18, color: '#64748b' }}>
-                      {isOpen ? <MdExpandLess /> : <MdExpandMore />}
-                    </td>
-                  </tr>
+                    </div>
+                  );
+                })}
+              </div>
 
-                  {/* Expanded items */}
-                  {isOpen && (
-                    <tr>
-                      <td colSpan={9} style={{ padding: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                        <div style={{ padding: '12px 24px' }}>
-                          {orderItems.length === 0 && <div style={{ color: '#94a3b8', fontSize: 13, padding: '8px 0' }}>Loading items...</div>}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                            <thead>
-                              <tr>
-                                {['Item', 'Qty', 'Unit Price', 'Modifiers', 'Line Total'].map(h => (
-                                  <th key={h} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {orderItems.map(item => (
-                                <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                  <td style={{ padding: '7px 10px', fontWeight: 600, color: '#1e293b' }}>{item.item_name}</td>
-                                  <td style={{ padding: '7px 10px', color: '#374151' }}>{item.qty}</td>
-                                  <td style={{ padding: '7px 10px', color: '#374151' }}>${parseFloat(item.unit_price || 0).toFixed(2)}</td>
-                                  <td style={{ padding: '7px 10px', color: '#f59e0b', fontSize: 12 }}>{item.modifier_summary || '—'}</td>
-                                  <td style={{ padding: '7px 10px', fontWeight: 700, color: '#3b82f6' }}>${parseFloat(item.line_total || 0).toFixed(2)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                            <tfoot>
-                              <tr style={{ background: '#f1f5f9' }}>
-                                <td colSpan={4} style={{ padding: '8px 10px', fontWeight: 700, fontSize: 12, color: '#374151' }}>Order Total</td>
-                                <td style={{ padding: '8px 10px', fontWeight: 800, color: '#10b981' }}>${parseFloat(row.total_amount || 0).toFixed(2)}</td>
-                              </tr>
-                            </tfoot>
-                          </table>
+              <div style={{ borderTop: '1px dashed #d1d5db', margin: '12px 0' }} />
 
-                          {/* Reverse button */}
-                          {canReverse && !isReversed && (
-                            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleReverse(row); }}
-                                disabled={reversing === row.id}
-                                style={{ background: reversing === row.id ? '#94a3b8' : '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, cursor: reversing === row.id ? 'not-allowed' : 'pointer' }}
-                              >
-                                {reversing === row.id ? 'Reversing…' : 'Reverse Order'}
-                              </button>
-                            </div>
-                          )}
-                          {isReversed && (
-                            <div style={{ marginTop: 10, fontSize: 12, color: '#ef4444', fontWeight: 600, textAlign: 'right' }}>
-                              ✕ This order has been reversed
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+              {/* Total */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800 }}>
+                <span>TOTAL</span>
+                <span>${parseFloat(order.total_amount).toFixed(2)}</span>
+              </div>
+
+              <div style={{ borderTop: '1px dashed #d1d5db', margin: '16px 0 8px' }} />
+              <div style={{ textAlign: 'center', fontSize: 11, color: '#94a3b8' }}>Thank you for your visit!</div>
+            </div>
+
+            {/* Actions */}
+            <div style={{ display: 'flex', gap: 8, padding: '12px 24px 20px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', border: '1.5px solid #e2e8f0', borderRadius: 8, background: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
+                <MdClose size={14} /> Close
+              </button>
+              <button onClick={printReceipt} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', border: 'none', borderRadius: 8, background: '#1e293b', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
+                <MdPrint size={14} /> Print
+              </button>
+              {canReverse && order.status !== 'reversed' && (
+                <button onClick={handleReverse} disabled={reversing} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', border: 'none', borderRadius: 8, background: reversing ? '#94a3b8' : '#ef4444', color: '#fff', cursor: reversing ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}>
+                  {reversing ? 'Reversing…' : 'Reverse Order'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
-    </>
+    </div>
   );
 }
 
-// ── Main SalesReport Page ─────────────────────────────────────────────────────
-export default function SalesReport() {
-  const [tab, setTab] = useState('summary');
+// ── Item Breakdown Modal ──────────────────────────────────────────────────────
+function BreakdownModal({ item, from, to, onClose }) {
+  const [rows, setRows]       = useState([]);
+  const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    axios.get(`${API}/reports/item-breakdown?menu_item_id=${item.id}&from=${from}&to=${to}`)
+      .then(r => setRows(r.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [item.id, from, to]);
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: 640, maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 64px rgba(0,0,0,0.35)' }}>
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: '#1e293b' }}>{item.item_name}</div>
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{item.category_name || '—'} · {from === to ? from : `${from} → ${to}`}</div>
+          </div>
+          <button onClick={onClose} style={{ background: '#f1f5f9', border: 'none', borderRadius: 8, padding: '6px 14px', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>Close</button>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          {loading ? (
+            <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading...</div>
+          ) : rows.length === 0 ? (
+            <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>No sales in this period.</div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ background: '#f8fafc' }}>
+                  {['#', 'Date', 'Time', 'Order #', 'Location', 'Qty', 'Unit Price', 'Total'].map((h, i) => (
+                    <th key={h} style={{ padding: '10px 14px', textAlign: i >= 5 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9', background: i % 2 === 0 ? '#fff' : '#f8fafc' }}>
+                    <td style={{ padding: '9px 14px', color: '#94a3b8', fontSize: 11 }}>{i + 1}</td>
+                    <td style={{ padding: '9px 14px', color: '#475569' }}>{fmt(r.created_at)}</td>
+                    <td style={{ padding: '9px 14px', color: '#94a3b8', fontSize: 12 }}>{fmtTime(r.created_at)}</td>
+                    <td style={{ padding: '9px 14px', fontWeight: 700, color: '#3b82f6' }}>{r.order_number}</td>
+                    <td style={{ padding: '9px 14px', color: '#374151' }}>{r.table_number ? `Table ${r.table_number}` : r.guest_name ? `Room — ${r.guest_name}` : '—'}</td>
+                    <td style={{ padding: '9px 14px', textAlign: 'right', fontWeight: 600 }}>{r.qty}</td>
+                    <td style={{ padding: '9px 14px', textAlign: 'right', color: '#374151' }}>${parseFloat(r.unit_price).toFixed(2)}</td>
+                    <td style={{ padding: '9px 14px', textAlign: 'right', fontWeight: 700, color: '#10b981' }}>${parseFloat(r.line_total).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr style={{ background: '#1e293b' }}>
+                  <td colSpan={5} style={{ padding: '10px 14px', fontWeight: 700, color: '#94a3b8', fontSize: 12 }}>Total · {rows.length} order{rows.length !== 1 ? 's' : ''}</td>
+                  <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#fff' }}>{rows.reduce((s, r) => s + r.qty, 0)}</td>
+                  <td />
+                  <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981' }}>${rows.reduce((s, r) => s + parseFloat(r.line_total), 0).toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main SalesReport ──────────────────────────────────────────────────────────
+export default function SalesReport() {
+  const { user } = useAuth();
+  const canReverse = user && (user.role === 'Administrator' || user.role === 'Manager');
+
+  const [tab, setTab]         = useState('transactions');
+  const [from, setFrom]       = useState(todayStr);
+  const [to, setTo]           = useState(todayStr);
+  const [cashierId, setCashierId] = useState('all');
+  const [location, setLocation]   = useState('all');
+  const [cashiers, setCashiers]   = useState([]);
+
+  const [transactions, setTransactions] = useState([]);
+  const [txLoading, setTxLoading]       = useState(false);
+  const [itemSummary, setItemSummary]   = useState([]);
+  const [itemLoading, setItemLoading]   = useState(false);
+
+  const [viewId, setViewId]       = useState(null);
+  const [breakdown, setBreakdown] = useState(null);
+
+  const loadCashiers = useCallback(() => {
+    axios.get(`${API}/reports/cashiers?from=${from}&to=${to}`).then(r => setCashiers(r.data)).catch(() => {});
+  }, [from, to]);
+
+  const loadTransactions = useCallback(() => {
+    setTxLoading(true);
+    let url = `${API}/reports/transactions?from=${from}&to=${to}`;
+    if (cashierId !== 'all') url += `&cashier_id=${cashierId}`;
+    if (location  !== 'all') url += `&location=${location}`;
+    axios.get(url).then(r => setTransactions(r.data)).catch(() => {}).finally(() => setTxLoading(false));
+  }, [from, to, cashierId, location]);
+
+  const loadItemSummary = useCallback(() => {
+    setItemLoading(true);
+    let url = `${API}/reports/item-summary?from=${from}&to=${to}`;
+    if (location !== 'all') url += `&location=${location}`;
+    axios.get(url).then(r => setItemSummary(r.data)).catch(() => {}).finally(() => setItemLoading(false));
+  }, [from, to, location]);
+
+  const applyFilters = () => {
+    loadCashiers();
+    if (tab === 'transactions') loadTransactions();
+    else loadItemSummary();
+  };
+
+  useEffect(() => { loadCashiers(); loadTransactions(); }, []);
+
+  useEffect(() => {
+    if (tab === 'byItem' && itemSummary.length === 0) loadItemSummary();
+  }, [tab]);
+
+  const closed    = transactions.filter(r => r.status === 'closed');
+  const reversed  = transactions.filter(r => r.status === 'reversed');
+  const tableRev  = closed.filter(r => r.type === 'table').reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
+  const roomRev   = closed.filter(r => r.type === 'room_service').reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
+  const totalRev  = closed.reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
+
+  const inputStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', background: '#f8fafc', color: '#1e293b' };
   const tabStyle = (active) => ({
-    padding: '9px 20px', fontSize: 14, fontWeight: 600, cursor: 'pointer', border: 'none',
-    borderBottom: active ? '2px solid #3b82f6' : '2px solid transparent',
-    background: 'none', color: active ? '#3b82f6' : '#64748b',
+    padding: '10px 22px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14,
+    fontWeight: 700, color: active ? '#3b82f6' : '#64748b',
+    borderBottom: active ? '3px solid #3b82f6' : '3px solid transparent', marginBottom: -2,
   });
 
   return (
-    <div style={{ padding: 32 }}>
+    <div style={{ padding: 32, background: '#f8fafc', minHeight: '100vh' }}>
+
+      {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Sales Report</h2>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Sales Report</h2>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>
+        </div>
+      </div>
+
+      {/* Filter bar */}
+      <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '18px 20px', marginBottom: 24, display: 'flex', gap: 14, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>From</div>
+          <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle} />
+        </div>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>To</div>
+          <input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle} />
+        </div>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Location</div>
+          <select value={location} onChange={e => setLocation(e.target.value)} style={{ ...inputStyle, paddingRight: 28 }}>
+            <option value="all">All Locations</option>
+            <option value="restaurant">Restaurant (Table)</option>
+            <option value="bar">Bar</option>
+            <option value="lodge">Lodge (Room Service)</option>
+          </select>
+        </div>
+        {cashiers.length > 1 && (
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Cashier</div>
+            <select value={cashierId} onChange={e => setCashierId(e.target.value)} style={{ ...inputStyle, paddingRight: 28 }}>
+              <option value="all">All Cashiers</option>
+              {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+            </select>
+          </div>
+        )}
+        <button onClick={applyFilters} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+          <MdRefresh /> Apply
+        </button>
+        <button onClick={() => { setFrom(todayStr); setTo(todayStr); setCashierId('all'); setLocation('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+          Reset Today
+        </button>
+      </div>
+
+      {/* Summary cards */}
+      <div style={{ display: 'flex', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
+        <StatCard label="Total Orders"    value={closed.length}          sub={`${reversed.length} reversed`}         gradient="linear-gradient(135deg,#2563eb,#1d4ed8)" icon="🧾" />
+        <StatCard label="Total Revenue"   value={`$${totalRev.toFixed(2)}`} sub="closed orders only"                gradient="linear-gradient(135deg,#16a34a,#15803d)" icon="💰" />
+        <StatCard label="Table Revenue"   value={`$${tableRev.toFixed(2)}`} sub={`${closed.filter(r=>r.type==='table').length} orders`} gradient="linear-gradient(135deg,#d97706,#b45309)" icon="🍽️" />
+        <StatCard label="Room Revenue"    value={`$${roomRev.toFixed(2)}`}  sub={`${closed.filter(r=>r.type==='room_service').length} orders`} gradient="linear-gradient(135deg,#7c3aed,#6d28d9)" icon="🛏️" />
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0', marginBottom: 24 }}>
-        <button style={tabStyle(tab === 'summary')}      onClick={() => setTab('summary')}>Daily Summary</button>
+      <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
         <button style={tabStyle(tab === 'transactions')} onClick={() => setTab('transactions')}>Transactions</button>
+        <button style={tabStyle(tab === 'byItem')}       onClick={() => { setTab('byItem'); if (itemSummary.length === 0) loadItemSummary(); }}>By Item</button>
       </div>
 
-      {tab === 'summary'      && <DailySummaryTab />}
-      {tab === 'transactions' && <TransactionsTab />}
+      {/* ── Transactions Tab ── */}
+      {tab === 'transactions' && (
+        <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales Transactions</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{transactions.length} records · {closed.length} active</div>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: '#1e293b' }}>
+                {['Order #', 'Date', 'Time', 'Type', 'Table / Room', 'Items', 'Total', 'Cashier', 'Status', ''].map((h, i) => (
+                  <th key={h} style={{ padding: '11px 14px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {txLoading && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
+              {!txLoading && transactions.length === 0 && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No transactions found.</td></tr>}
+              {transactions.map((row, i) => {
+                const isRev = row.status === 'reversed';
+                return (
+                  <tr key={row.id} style={{ background: isRev ? '#fff1f2' : i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', opacity: isRev ? 0.7 : 1 }}>
+                    <td style={{ padding: '11px 14px', fontWeight: 700, color: '#1e293b' }}>{row.order_number}</td>
+                    <td style={{ padding: '11px 14px', color: '#475569', whiteSpace: 'nowrap' }}>{fmt(row.created_at)}</td>
+                    <td style={{ padding: '11px 14px', color: '#94a3b8', fontSize: 12 }}>{fmtTime(row.created_at)}</td>
+                    <td style={{ padding: '11px 14px', color: '#64748b' }}>{row.type === 'room_service' ? 'Room' : 'Table'}</td>
+                    <td style={{ padding: '11px 14px', color: '#374151' }}>{row.table_number ? `Table ${row.table_number}` : row.guest_name || '—'}</td>
+                    <td style={{ padding: '11px 14px', color: '#64748b' }}>{row.item_count}</td>
+                    <td style={{ padding: '11px 14px', fontWeight: 700, color: isRev ? '#94a3b8' : '#10b981' }}>
+                      <span style={{ textDecoration: isRev ? 'line-through' : 'none' }}>${parseFloat(row.total_amount || 0).toFixed(2)}</span>
+                    </td>
+                    <td style={{ padding: '11px 14px', color: '#64748b', fontSize: 12 }}>{row.cashier_name || '—'}</td>
+                    <td style={{ padding: '11px 14px' }}>
+                      <span style={{ background: isRev ? '#fee2e2' : '#dcfce7', color: isRev ? '#dc2626' : '#16a34a', padding: '2px 9px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
+                        {isRev ? 'Reversed' : 'Closed'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '11px 14px' }}>
+                      <button onClick={() => setViewId(row.id)} style={{ background: '#1e293b', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>View</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            {closed.length > 0 && (
+              <tfoot>
+                <tr style={{ background: '#f8fafc', borderTop: '2px solid #e2e8f0' }}>
+                  <td colSpan={6} style={{ padding: '12px 14px', fontWeight: 700, color: '#374151', fontSize: 13 }}>Total · {closed.length} orders</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 800, color: '#10b981', fontSize: 15 }}>${totalRev.toFixed(2)}</td>
+                  <td colSpan={3} />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+
+      {/* ── By Item Tab ── */}
+      {tab === 'byItem' && (
+        <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales by Item</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{itemSummary.length} menu items · Click a row to see breakdown</div>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: '#1e293b' }}>
+                {['#', 'Item', 'Category', 'Routes To', 'Qty Sold', 'Avg Price', 'Total Revenue'].map((h, i) => (
+                  <th key={h} style={{ padding: '11px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {itemLoading && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
+              {!itemLoading && itemSummary.length === 0 && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No items sold in this period.</td></tr>}
+              {itemSummary.map((item, i) => (
+                <tr key={item.id} onClick={() => setBreakdown(item)} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}
+                  onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}>
+                  <td style={{ padding: '11px 14px', color: '#94a3b8', fontSize: 11 }}>{i + 1}</td>
+                  <td style={{ padding: '11px 14px', fontWeight: 700, color: '#1e293b' }}>{item.item_name}</td>
+                  <td style={{ padding: '11px 14px', color: '#64748b' }}>{item.category_name || '—'}</td>
+                  <td style={{ padding: '11px 14px' }}>
+                    <span style={{ background: item.routes_to === 'bar' ? '#fef3c7' : '#dcfce7', color: item.routes_to === 'bar' ? '#b45309' : '#15803d', padding: '2px 9px', borderRadius: 20, fontSize: 11, fontWeight: 700, textTransform: 'capitalize' }}>
+                      {item.routes_to}
+                    </span>
+                  </td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700 }}>{parseFloat(item.total_qty).toFixed(0)}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', color: '#64748b' }}>${parseFloat(item.avg_price).toFixed(2)}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981' }}>${parseFloat(item.total_revenue).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+            {itemSummary.length > 0 && (
+              <tfoot>
+                <tr style={{ background: '#f8fafc', borderTop: '2px solid #e2e8f0' }}>
+                  <td colSpan={4} style={{ padding: '12px 14px', fontWeight: 700, color: '#374151', fontSize: 13 }}>Total · {itemSummary.length} items</td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>{itemSummary.reduce((s, r) => s + parseFloat(r.total_qty), 0).toFixed(0)}</td>
+                  <td />
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981', fontSize: 15 }}>${itemSummary.reduce((s, r) => s + parseFloat(r.total_revenue), 0).toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+
+      {/* Modals */}
+      {viewId    && <ViewModal orderId={viewId} onClose={() => setViewId(null)} onReverse={loadTransactions} canReverse={canReverse} />}
+      {breakdown && <BreakdownModal item={breakdown} from={from} to={to} onClose={() => setBreakdown(null)} />}
     </div>
   );
 }
