@@ -4,7 +4,7 @@ import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
-const EMPTY = { name: '', category_id: '', unit: 'kg', location: 'store', reorder_level: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: 'Active' };
+const EMPTY = { name: '', category_id: '', unit: 'kg', location: 'store', reorder_level: '', opening_cost_price: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: 'Active' };
 const UNITS = ['kg','g','L','ml','pcs','bottle','box','bag','bunch'];
 const LOCATIONS = ['store','kitchen','bar'];
 
@@ -95,7 +95,7 @@ export default function Ingredients() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Name','Category','Unit','Location','Store Stock','Kitchen Stock','Bar Stock','Reorder Level','Status',''].map(h => (
+              {['Name','Category','Unit','Location','Avg Cost','Store Stock','Kitchen Stock','Bar Stock','Reorder Level','Status',''].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
@@ -118,6 +118,7 @@ export default function Ingredients() {
                   <td style={{ padding: '12px 16px' }}>
                     <span style={{ background: loc.bg, color: loc.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{row.location}</span>
                   </td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>${(row.avg_cost || 0).toFixed(4)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{(row.store_stock || 0).toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{(row.kitchen_stock || 0).toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{(row.bar_stock || 0).toFixed(2)}</td>
@@ -180,8 +181,13 @@ export default function Ingredients() {
                 <>
                   <div style={{ gridColumn: '1/-1' }}>
                     <div style={{ height: 1, background: '#e2e8f0', margin: '4px 0 8px' }} />
-                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#374151' }}>Opening Balance</p>
-                    <p style={{ margin: '2px 0 0', fontSize: 12, color: '#94a3b8' }}>Stock already on hand before the system starts</p>
+                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#374151' }}>Opening Cost & Balance</p>
+                    <p style={{ margin: '2px 0 0', fontSize: 12, color: '#94a3b8' }}>Current cost price and stock on hand before the system starts</p>
+                  </div>
+                  <div style={{ gridColumn: '1/-1' }}>
+                    <label style={labelStyle}>Opening Cost Price (per unit) *</label>
+                    <input type="number" min="0" step="0.0001" style={inputStyle} {...f('opening_cost_price')} placeholder="e.g. 3.00" />
+                    <p style={{ margin: '4px 0 0', fontSize: 11, color: '#94a3b8' }}>This becomes the initial average cost. Updated automatically by GRN.</p>
                   </div>
                   <div>
                     <label style={labelStyle}>Store Opening Balance</label>

@@ -19,19 +19,23 @@ router.get('/', auth, (req, res) => {
 router.post('/', auth, (req, res) => {
   try {
     const { name, category_id, unit, location, reorder_level,
+            opening_cost_price,
             opening_balance_store, opening_balance_kitchen, opening_balance_bar } = req.body;
 
-    const obStore   = parseFloat(opening_balance_store   || 0);
-    const obKitchen = parseFloat(opening_balance_kitchen || 0);
-    const obBar     = parseFloat(opening_balance_bar     || 0);
+    const obStore    = parseFloat(opening_balance_store   || 0);
+    const obKitchen  = parseFloat(opening_balance_kitchen || 0);
+    const obBar      = parseFloat(opening_balance_bar     || 0);
+    const avgCost    = parseFloat(opening_cost_price      || 0);
 
     const info = db.prepare(`
       INSERT INTO ingredients (name, category_id, unit, location, reorder_level,
+        avg_cost,
         opening_balance_store, opening_balance_kitchen, opening_balance_bar,
         store_stock, kitchen_stock, bar_stock, sync_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(name, category_id || null, unit || 'kg', location || 'store',
            parseFloat(reorder_level || 0),
+           avgCost,
            obStore, obKitchen, obBar,
            obStore, obKitchen, obBar,
            randomUUID());
