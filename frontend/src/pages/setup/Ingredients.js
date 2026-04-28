@@ -4,20 +4,17 @@ import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
-const EMPTY = { name: '', category_id: '', unit: 'kg', location: 'store', reorder_level: '', opening_cost_price: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: 'Active' };
+const EMPTY = { name: '', category_id: '', unit: 'kg', reorder_level: '', opening_cost_price: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: 'Active' };
 const UNITS = ['kg','g','L','ml','pcs','bottle','box','bag','bunch'];
-const LOCATIONS = ['store','kitchen','bar'];
 
 const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
-const locationBadge = { store: { bg: '#dbeafe', color: '#1d4ed8' }, kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' } };
 
 export default function Ingredients() {
   const [rows, setRows]           = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch]       = useState('');
-  const [filterLoc, setFilterLoc] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing]     = useState(null);
   const [form, setForm]           = useState(EMPTY);
@@ -30,7 +27,7 @@ export default function Ingredients() {
 
   const openAdd  = () => { setForm(EMPTY); setEditing(null); setShowModal(true); };
   const openEdit = (row) => {
-    setForm({ name: row.name, category_id: row.category_id || '', unit: row.unit, location: row.location, reorder_level: row.reorder_level || '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: row.status });
+    setForm({ name: row.name, category_id: row.category_id || '', unit: row.unit, reorder_level: row.reorder_level || '', opening_cost_price: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: row.status });
     setEditing(row.id); setShowModal(true);
   };
 
@@ -55,17 +52,9 @@ export default function Ingredients() {
     catch (err) { alert(err.response?.data?.error || 'Error deleting'); }
   };
 
-  const filtered = rows.filter(r => {
-    const matchSearch = r.name.toLowerCase().includes(search.toLowerCase());
-    const matchLoc    = filterLoc ? r.location === filterLoc : true;
-    return matchSearch && matchLoc;
-  });
-
-  const stockForLocation = (row) => {
-    if (row.location === 'kitchen') return row.kitchen_stock;
-    if (row.location === 'bar')     return row.bar_stock;
-    return row.store_stock;
-  };
+  const filtered = rows.filter(r =>
+    r.name.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <div style={{ padding: 32 }}>
@@ -82,12 +71,6 @@ export default function Ingredients() {
           <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ingredients..." style={{ ...inputStyle, paddingLeft: 36 }} />
         </div>
-        <select value={filterLoc} onChange={e => setFilterLoc(e.target.value)} style={{ ...inputStyle, width: 160 }}>
-          <option value="">All Locations</option>
-          <option value="store">Store</option>
-          <option value="kitchen">Kitchen</option>
-          <option value="bar">Bar</option>
-        </select>
       </div>
 
       {/* Table */}
@@ -95,17 +78,16 @@ export default function Ingredients() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Name','Category','Unit','Location','Avg Cost','Store Stock','Kitchen Stock','Bar Stock','Reorder Level','Status',''].map(h => (
+              {['Name','Category','Unit','Avg Cost','Store Stock','Kitchen Stock','Bar Stock','Reorder Level','Status',''].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
-              <tr><td colSpan={10} style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No ingredients found</td></tr>
+              <tr><td colSpan={9} style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No ingredients found</td></tr>
             )}
             {filtered.map(row => {
-              const loc = locationBadge[row.location] || locationBadge.store;
               const lowStock = row.reorder_level > 0 && row.store_stock <= row.reorder_level;
               return (
                 <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9', background: lowStock ? '#fff7ed' : 'transparent' }}>
@@ -115,9 +97,6 @@ export default function Ingredients() {
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{row.category_name || '—'}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{row.unit}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ background: loc.bg, color: loc.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{row.location}</span>
-                  </td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>${(row.avg_cost || 0).toFixed(4)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{(row.store_stock || 0).toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: '#374151' }}>{(row.kitchen_stock || 0).toFixed(2)}</td>
@@ -164,12 +143,6 @@ export default function Ingredients() {
                 <label style={labelStyle}>Unit</label>
                 <select style={inputStyle} {...f('unit')}>
                   {UNITS.map(u => <option key={u}>{u}</option>)}
-                </select>
-              </div>
-              <div>
-                <label style={labelStyle}>Primary Location</label>
-                <select style={inputStyle} {...f('location')}>
-                  {LOCATIONS.map(l => <option key={l} value={l} style={{ textTransform: 'capitalize' }}>{l.charAt(0).toUpperCase()+l.slice(1)}</option>)}
                 </select>
               </div>
               <div>

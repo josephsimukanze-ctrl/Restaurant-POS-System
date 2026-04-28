@@ -64,11 +64,13 @@ router.post('/', auth, (req, res) => {
         const orderItemId = itemInfo.lastInsertRowid;
 
         // BOM deduction + logging
+        // Always deduct from the location the menu item routes to (kitchen or bar)
+        // 'both' routes to kitchen for deduction purposes
+        const deductLocation = menuItem.routes_to === 'bar' ? 'bar' : 'kitchen';
         const bomRows = db.prepare('SELECT * FROM bom WHERE menu_item_id=?').all(item.menu_item_id);
         for (const bom of bomRows) {
-          const ing         = db.prepare('SELECT * FROM ingredients WHERE id=?').get(bom.ingredient_id);
           const totalQty    = bom.quantity * qty;
-          const location    = ing.location === 'store' ? menuItem.routes_to : ing.location;
+          const location    = deductLocation;
           const stockField  = location + '_stock';
 
           db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);

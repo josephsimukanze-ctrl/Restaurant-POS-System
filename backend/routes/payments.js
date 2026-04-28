@@ -29,6 +29,25 @@ router.post('/', auth, (req, res) => {
         db.prepare("UPDATE orders SET status='closed', updated_at=datetime('now') WHERE id=?").run(order_id);
         const order = db.prepare('SELECT * FROM orders WHERE id=?').get(order_id);
         if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available' WHERE id=?").run(order.table_id);
+
+        // Auto-create CR entry for table order payment
+        const crNumber = 'CR-' + Date.now();
+        const source   = order.table_id
+          ? `Table Order ${paymentNumber}`
+          : `Room Service ${paymentNumber}`;
+        db.prepare(`
+          INSERT INTO cash_receipts (cr_number, source, amount, notes, receipt_date, created_by, sync_id)
+          VALUES (?,?,?,?,date('now'),?,?)
+        `).run(crNumber, source, parseFloat(amount), method || 'Cash', req.user.id, randomUUID());
+      }
+
+      if (booking_id) {
+        // Auto-create CR entry for room checkout payment
+        const crNumber = 'CR-' + Date.now();
+        db.prepare(`
+          INSERT INTO cash_receipts (cr_number, source, amount, notes, receipt_date, created_by, sync_id)
+          VALUES (?,?,?,?,date('now'),?,?)
+        `).run(crNumber, `Room Checkout ${paymentNumber}`, parseFloat(amount), method || 'Cash', req.user.id, randomUUID());
       }
     })();
 
