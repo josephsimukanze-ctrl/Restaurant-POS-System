@@ -23,6 +23,9 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.set('io', io);
 
+// ── Updates route — BEFORE tenant middleware so lodge.sidanitsolutions.com works ─
+app.use('/api/updates', require('./routes/updates'));
+
 // Tenant middleware — MUST come before all routes
 app.use(require('./middleware/tenant'));
 
@@ -74,10 +77,9 @@ app.use('/api/cash-book',             require('./routes/cashBook'));
 // Reports
 app.use('/api/reports',               require('./routes/reports'));
 
-// Admin, Sync & Updates
+// Admin & Sync
 app.use('/api/admin',                 require('./routes/admin'));
 app.use('/api/sync',                  require('./routes/sync'));
-app.use('/api/updates',               require('./routes/updates'));
 
 // Global error handler
 app.use((err, req, res, next) => {
