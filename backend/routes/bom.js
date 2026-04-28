@@ -21,9 +21,17 @@ router.post('/:menuItemId', auth, (req, res) => {
     const { bom } = req.body; // array of { ingredient_id, quantity }
 
     db.transaction(() => {
+      // Deduplicate — if same ingredient appears twice, sum the quantities
+      const deduped = Object.values((bom || []).reduce((acc, row) => {
+        const id = row.ingredient_id;
+        if (!id) return acc;
+        acc[id] = { ingredient_id: id, quantity: (acc[id]?.quantity || 0) + parseFloat(row.quantity || 0) };
+        return acc;
+      }, {}));
+
       db.prepare('DELETE FROM bom WHERE menu_item_id = ?').run(menuItemId);
-      for (const row of (bom || [])) {
-        db.prepare('INSERT INTO bom (menu_item_id, ingredient_id, quantity) VALUES (?,?,?)').run(menuItemId, row.ingredient_id, parseFloat(row.quantity || 0));
+      for (const row of deduped) {
+        db.prepare('INSERT INTO bom (menu_item_id, ingredient_id, quantity) VALUES (?,?,?)').run(menuItemId, row.ingredient_id, row.quantity);
       }
     })();
 

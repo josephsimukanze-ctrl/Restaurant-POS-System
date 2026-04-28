@@ -37,12 +37,7 @@ export default function FloorPlan() {
   orders.forEach(o => { if (o.table_id) tableOrderMap[o.table_id] = o; });
 
   const handleTableClick = (table) => {
-    if (table.status === 'occupied') {
-      const order = tableOrderMap[table.id];
-      if (order) navigate(`/pos/billing/${order.id}`);
-    } else {
-      navigate(`/pos/order/${table.id}`);
-    }
+    navigate(`/pos/order/${table.id}`);
   };
 
   const CANVAS_W = 800;
@@ -76,7 +71,7 @@ export default function FloorPlan() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{ width: 14, height: 14, borderRadius: 3, background: '#ef4444' }} />
-          <span style={{ fontSize: 13, color: '#374151' }}>Click occupied → View bill</span>
+          <span style={{ fontSize: 13, color: '#374151' }}>Click occupied → Add items / View bill</span>
         </div>
       </div>
 

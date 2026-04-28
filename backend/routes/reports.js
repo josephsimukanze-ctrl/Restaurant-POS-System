@@ -61,6 +61,32 @@ router.get('/room-revenue', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Transactions list (individual closed/reversed orders)
+router.get('/transactions', auth, (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const rows = db.prepare(`
+      SELECT o.id, o.order_number, o.type, o.status, o.subtotal, o.total_amount,
+             o.created_at, o.notes,
+             t.number as table_number,
+             b.guest_name,
+             u.first_name || ' ' || u.last_name as cashier_name,
+             COUNT(oi.id) as item_count
+      FROM orders o
+      LEFT JOIN restaurant_tables t ON t.id = o.table_id
+      LEFT JOIN bookings b          ON b.id = o.booking_id
+      LEFT JOIN users u             ON u.id = o.created_by
+      LEFT JOIN order_items oi      ON oi.order_id = o.id
+      WHERE o.status IN ('closed','reversed')
+      AND (? IS NULL OR date(o.created_at) >= ?)
+      AND (? IS NULL OR date(o.created_at) <= ?)
+      GROUP BY o.id
+      ORDER BY o.created_at DESC
+    `).all(from || null, from || null, to || null, to || null);
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Dashboard summary
 router.get('/dashboard', auth, (req, res) => {
   try {

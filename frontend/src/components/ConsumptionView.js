@@ -127,7 +127,7 @@ export default function ConsumptionView({ location, endpoint, color }) {
                               {' · '}
                               <span style={{ color: '#64748b' }}>{o.item_name} × {o.order_qty}</span>
                               {' · '}
-                              <span style={{ color: '#94a3b8', fontSize: 12 }}>{new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span style={{ color: '#94a3b8', fontSize: 12 }}>{new Date(o.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                             </span>
                             <span style={{ fontWeight: 700, color, minWidth: 80, textAlign: 'right' }}>
                               {parseFloat(o.qty_used).toFixed(3)} {row.unit}

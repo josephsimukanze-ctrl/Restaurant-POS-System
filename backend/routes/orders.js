@@ -109,7 +109,115 @@ router.post('/', auth, (req, res) => {
       io.to('bar').emit('new-order',     { ...order, items: items2.filter(i => i.routes_to === 'bar') });
     }
 
-    res.status(201).json({ id: orderId, message: 'Order placed' });
+    res.status(201).json({ id: orderId, order_number: order.order_number, message: 'Order placed' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Add items to an existing open order
+router.post('/:id/items', auth, (req, res) => {
+  try {
+    const { items } = req.body;
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.status !== 'open') return res.status(400).json({ error: 'Order is not open' });
+
+    const missingBOM = [];
+    for (const item of items) {
+      const menuItem = db.prepare('SELECT * FROM menu_items WHERE id=?').get(item.menu_item_id);
+      if (!menuItem) continue;
+      const bomCount = db.prepare('SELECT COUNT(*) as n FROM bom WHERE menu_item_id=?').get(item.menu_item_id);
+      if (bomCount.n === 0) missingBOM.push(menuItem.name);
+    }
+    if (missingBOM.length > 0) {
+      return res.status(400).json({ error: `No recipe (BOM) set up for: ${missingBOM.join(', ')}` });
+    }
+
+    const io = req.app.get('io');
+    const newItems = db.transaction(() => {
+      let addedSubtotal = 0;
+      const addedItems = [];
+
+      for (const item of items) {
+        const menuItem = db.prepare('SELECT * FROM menu_items WHERE id=?').get(item.menu_item_id);
+        if (!menuItem) continue;
+        const qty         = parseInt(item.qty || 1);
+        const unitPrice   = parseFloat(menuItem.price);
+        const modPrice    = parseFloat(item.modifier_price || 0);
+        const lineTotal   = qty * (unitPrice + modPrice);
+        addedSubtotal    += lineTotal;
+
+        const itemStatus = menuItem.routes_to === 'bar' ? 'in_bar' : 'in_kitchen';
+        const itemInfo   = db.prepare(`
+          INSERT INTO order_items (order_id, menu_item_id, qty, unit_price, modifier_price, line_total, modifier_summary, status, notes, sync_id)
+          VALUES (?,?,?,?,?,?,?,?,?,?)
+        `).run(order.id, menuItem.id, qty, unitPrice, modPrice, lineTotal, item.modifier_summary || '', itemStatus, item.notes || '', require('crypto').randomUUID());
+
+        const orderItemId     = itemInfo.lastInsertRowid;
+        const deductLocation  = menuItem.routes_to === 'bar' ? 'bar' : 'kitchen';
+        const bomRows         = db.prepare('SELECT * FROM bom WHERE menu_item_id=?').all(menuItem.id);
+
+        for (const bom of bomRows) {
+          const totalQty   = bom.quantity * qty;
+          const stockField = deductLocation + '_stock';
+          db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);
+          db.prepare('INSERT INTO bom_log (order_item_id, ingredient_id, location, qty_used) VALUES (?,?,?,?)').run(orderItemId, bom.ingredient_id, deductLocation, totalQty);
+          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(bom.ingredient_id, deductLocation, 'bom_deduction', -totalQty, orderItemId, 'order_item');
+        }
+
+        addedItems.push({ ...db.prepare('SELECT * FROM order_items WHERE id=?').get(orderItemId), item_name: menuItem.name, routes_to: menuItem.routes_to });
+      }
+
+      db.prepare("UPDATE orders SET subtotal=subtotal+?, total_amount=total_amount+?, updated_at=datetime('now') WHERE id=?").run(addedSubtotal, addedSubtotal, order.id);
+      return addedItems;
+    })();
+
+    if (io) {
+      const kitchenItems = newItems.filter(i => i.routes_to === 'kitchen');
+      const barItems     = newItems.filter(i => i.routes_to === 'bar');
+      if (kitchenItems.length > 0) io.to('kitchen').emit('new-order', { ...order, items: kitchenItems });
+      if (barItems.length > 0)     io.to('bar').emit('new-order',     { ...order, items: barItems });
+    }
+
+    res.status(201).json({ message: 'Items added', count: newItems.length, order_number: order.order_number, id: order.id });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Reverse a closed order — restores stock, marks reversed, removes CR
+router.post('/:id/reverse', auth, (req, res) => {
+  try {
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.status === 'reversed') return res.status(400).json({ error: 'Order already reversed' });
+    if (order.status !== 'closed') return res.status(400).json({ error: 'Only closed orders can be reversed' });
+
+    db.transaction(() => {
+      // Restore stock for every BOM deduction on this order
+      const bomLogs = db.prepare(`
+        SELECT bl.* FROM bom_log bl
+        JOIN order_items oi ON oi.id = bl.order_item_id
+        WHERE oi.order_id = ?
+      `).all(order.id);
+
+      for (const log of bomLogs) {
+        const stockField = log.location + '_stock';
+        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
+        db.prepare(`INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type, notes) VALUES (?,?,?,?,?,?,?)`).run(
+          log.ingredient_id, log.location, 'adjustment', log.qty_used, order.id, 'order_reversal', `Reversal of ${order.order_number}`
+        );
+      }
+
+      // Mark order reversed
+      db.prepare("UPDATE orders SET status='reversed', updated_at=datetime('now') WHERE id=?").run(order.id);
+
+      // Remove associated payment and CR entry
+      const payment = db.prepare('SELECT * FROM payments WHERE order_id=?').get(order.id);
+      if (payment) {
+        db.prepare("DELETE FROM cash_receipts WHERE source LIKE ?").run(`%${payment.payment_number}%`);
+        db.prepare('DELETE FROM payments WHERE id=?').run(payment.id);
+      }
+    })();
+
+    res.json({ message: 'Order reversed successfully' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

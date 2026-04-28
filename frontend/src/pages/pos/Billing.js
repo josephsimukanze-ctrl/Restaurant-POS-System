@@ -40,8 +40,10 @@ export default function Billing() {
   if (loading) return <div style={{ padding: 40, color: '#64748b' }}>Loading order...</div>;
   if (!order)  return <div style={{ padding: 40, color: '#ef4444' }}>Order not found</div>;
 
-  const subtotal = (order.items || []).reduce((sum, i) => sum + i.line_total, 0);
-  const isOpen   = order.status === 'open';
+  const subtotal    = (order.items || []).reduce((sum, i) => sum + i.line_total, 0);
+  const isOpen      = order.status === 'open';
+  const notReady    = (order.items || []).filter(i => !['ready','served'].includes(i.status));
+  const canPay      = notReady.length === 0;
 
   return (
     <div style={{ padding: 32, maxWidth: 640, margin: '0 auto' }}>
@@ -102,17 +104,28 @@ export default function Billing() {
 
       {/* Actions */}
       {isOpen && (
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={addMoreItems} style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, padding: '13px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', justifyContent: 'center' }}>
-            <MdAdd /> Add Items
-          </button>
-          <button onClick={print} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '13px 18px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
-            <MdPrint />
-          </button>
-          <button onClick={() => navigate(`/pos/payment/${orderId}`)} style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 2, padding: '13px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer', justifyContent: 'center' }}>
-            <MdPayment /> Proceed to Payment
-          </button>
-        </div>
+        <>
+          {!canPay && (
+            <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '12px 16px', marginBottom: 12, fontSize: 13, color: '#92400e', fontWeight: 600 }}>
+              ⏳ Waiting for {notReady.length} item{notReady.length !== 1 ? 's' : ''} to be ready —{' '}
+              {notReady.map(i => i.item_name).join(', ')}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button onClick={addMoreItems} style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, padding: '13px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', justifyContent: 'center' }}>
+              <MdAdd /> Add Items
+            </button>
+            <button onClick={print} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '13px 18px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
+              <MdPrint />
+            </button>
+            <button
+              onClick={() => canPay && navigate(`/pos/payment/${orderId}`)}
+              disabled={!canPay}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 2, padding: '13px', background: canPay ? '#3b82f6' : '#94a3b8', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: canPay ? 'pointer' : 'not-allowed', justifyContent: 'center' }}>
+              <MdPayment /> {canPay ? 'Proceed to Payment' : 'Waiting for Items...'}
+            </button>
+          </div>
+        </>
       )}
 
       {!isOpen && (

@@ -83,22 +83,37 @@ export default function OrderTaking() {
   const navigate    = useNavigate();
   const isRoom      = tableId === 'room';
 
-  const [table, setTable]         = useState(null);
-  const [menuItems, setMenuItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [cart, setCart]           = useState([]);
-  const [selCat, setSelCat]       = useState('all');
-  const [search, setSearch]       = useState('');
-  const [modalItem, setModalItem] = useState(null);
-  const [bookingId, setBookingId] = useState('');
-  const [bookings, setBookings]   = useState([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [table, setTable]               = useState(null);
+  const [existingOrder, setExistingOrder] = useState(null);
+  const [existingItems, setExistingItems] = useState([]);
+  const [menuItems, setMenuItems]       = useState([]);
+  const [categories, setCategories]     = useState([]);
+  const [cart, setCart]                 = useState([]);
+  const [selCat, setSelCat]             = useState('all');
+  const [search, setSearch]             = useState('');
+  const [modalItem, setModalItem]       = useState(null);
+  const [bookingId, setBookingId]       = useState('');
+  const [bookings, setBookings]         = useState([]);
+  const [submitting, setSubmitting]     = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
 
   useEffect(() => {
-    if (!isRoom) axios.get(`${API}/tables`).then(r => setTable(r.data.find(t => t.id === parseInt(tableId)))).catch(() => {});
-    else axios.get(`${API}/bookings?status=checked_in`).then(r => setBookings(r.data)).catch(() => {});
     axios.get(`${API}/menu-items`).then(r => setMenuItems(r.data.filter(m => m.status === 'Active'))).catch(() => {});
     axios.get(`${API}/menu-categories`).then(r => setCategories(r.data)).catch(() => {});
+
+    if (!isRoom) {
+      axios.get(`${API}/tables`).then(r => setTable(r.data.find(t => t.id === parseInt(tableId)))).catch(() => {});
+      // Check for existing open order on this table
+      axios.get(`${API}/orders?status=open`).then(r => {
+        const open = r.data.find(o => o.table_id === parseInt(tableId));
+        if (open) {
+          setExistingOrder(open);
+          axios.get(`${API}/orders/${open.id}`).then(d => setExistingItems(d.data.items || [])).catch(() => {});
+        }
+      }).catch(() => {});
+    } else {
+      axios.get(`${API}/bookings?status=checked_in`).then(r => setBookings(r.data)).catch(() => {});
+    }
   }, [tableId, isRoom]);
 
   const filteredItems = menuItems.filter(item => {
@@ -147,13 +162,28 @@ export default function OrderTaking() {
         modifier_summary: i.modifier_summary,
         notes:            i.notes,
       }));
-      const res = await axios.post(`${API}/orders`, {
-        type:       isRoom ? 'room_service' : 'table',
-        table_id:   isRoom ? null : parseInt(tableId),
-        booking_id: isRoom ? parseInt(bookingId) : null,
-        items,
-      });
-      navigate(`/pos/billing/${res.data.id}`);
+
+      const kitchenItems = cart.filter(i => i.routes_to === 'kitchen' || i.routes_to === 'both');
+      const barItems     = cart.filter(i => i.routes_to === 'bar'     || i.routes_to === 'both');
+
+      let orderId, orderNumber;
+      if (existingOrder) {
+        const res = await axios.post(`${API}/orders/${existingOrder.id}/items`, { items });
+        orderId     = res.data.id;
+        orderNumber = res.data.order_number;
+      } else {
+        const res = await axios.post(`${API}/orders`, {
+          type:       isRoom ? 'room_service' : 'table',
+          table_id:   isRoom ? null : parseInt(tableId),
+          booking_id: isRoom ? parseInt(bookingId) : null,
+          items,
+        });
+        orderId     = res.data.id;
+        orderNumber = res.data.order_number;
+      }
+
+      setCart([]);
+      setConfirmation({ orderId, orderNumber, kitchenItems, barItems });
     } catch (err) {
       alert(err.response?.data?.error || 'Error placing order');
     } finally { setSubmitting(false); }
@@ -166,10 +196,18 @@ export default function OrderTaking() {
         {/* Header */}
         <div style={{ padding: '16px 20px', background: '#1e293b', color: '#fff', display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
           <button onClick={() => navigate('/pos')} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 22 }}><MdArrowBack /></button>
-          <div>
+          <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700, fontSize: 16 }}>{isRoom ? 'Room Service' : `Table ${table?.number || tableId}`}</div>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>{isRoom ? 'Select a booking' : `${table?.capacity || '—'} seats`}</div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>
+              {existingOrder ? `Order ${existingOrder.order_number} — adding items` : isRoom ? 'Select a booking' : `${table?.capacity || '—'} seats`}
+            </div>
           </div>
+          {existingOrder && (
+            <button onClick={() => navigate(`/pos/billing/${existingOrder.id}`)}
+              style={{ background: '#f59e0b', border: 'none', borderRadius: 8, padding: '8px 14px', color: '#000', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+              View Bill
+            </button>
+          )}
         </div>
 
         {/* Room booking selector */}
@@ -220,15 +258,51 @@ export default function OrderTaking() {
       </div>
 
       {/* Right — Cart */}
-      <div style={{ width: 320, background: '#fff', borderLeft: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ width: 340, background: '#fff', borderLeft: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid #f1f5f9', flexShrink: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>Order ({cart.reduce((s, i) => s + i.qty, 0)} items)</div>
+          <div style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>
+            {existingOrder ? `Adding to ${existingOrder.order_number}` : `New Order`}
+          </div>
+          {existingOrder && (
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+              Existing: ${parseFloat(existingOrder.total_amount || 0).toFixed(2)} · New: ${subtotal.toFixed(2)}
+            </div>
+          )}
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
-          {cart.length === 0 && <div style={{ textAlign: 'center', color: '#94a3b8', padding: '40px 0', fontSize: 14 }}>No items added yet.<br />Tap a menu item to add.</div>}
+
+          {/* Existing items — read only */}
+          {existingItems.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Already Ordered</div>
+              {existingItems.map(item => (
+                <div key={item.id} style={{ marginBottom: 8, background: '#f1f5f9', borderRadius: 8, padding: '8px 10px', opacity: 0.75 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>{item.item_name}</div>
+                      {item.modifier_summary && <div style={{ fontSize: 11, color: '#94a3b8' }}>{item.modifier_summary}</div>}
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>{item.qty}×</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b' }}>${parseFloat(item.line_total || 0).toFixed(2)}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <div style={{ borderTop: '1px dashed #e2e8f0', margin: '12px 0 8px' }} />
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>New Items</div>
+            </div>
+          )}
+
+          {cart.length === 0 && (
+            <div style={{ textAlign: 'center', color: '#94a3b8', padding: existingItems.length > 0 ? '16px 0' : '40px 0', fontSize: 14 }}>
+              {existingItems.length > 0 ? 'Tap items to add more.' : 'No items added yet.\nTap a menu item to add.'}
+            </div>
+          )}
+
           {cart.map(item => (
-            <div key={item.cartId} style={{ marginBottom: 12, background: '#f8fafc', borderRadius: 10, padding: '10px 12px' }}>
+            <div key={item.cartId} style={{ marginBottom: 12, background: '#eff6ff', borderRadius: 10, padding: '10px 12px', border: '1px solid #bfdbfe' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>{item.name}</div>
@@ -244,7 +318,7 @@ export default function OrderTaking() {
                   <span style={{ fontWeight: 700, minWidth: 20, textAlign: 'center' }}>{item.qty}</span>
                   <button onClick={() => updateQty(item.cartId, 1)} style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><MdAdd size={14} /></button>
                 </div>
-                <span style={{ fontWeight: 700, color: '#1e293b' }}>${(item.qty * (parseFloat(item.price) + item.modifier_price)).toFixed(2)}</span>
+                <span style={{ fontWeight: 700, color: '#1d4ed8' }}>${(item.qty * (parseFloat(item.price) + item.modifier_price)).toFixed(2)}</span>
               </div>
             </div>
           ))}
@@ -252,17 +326,30 @@ export default function OrderTaking() {
 
         {/* Footer */}
         <div style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', flexShrink: 0 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 13, color: '#64748b' }}>Subtotal</span>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>${subtotal.toFixed(2)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-            <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>Total</span>
-            <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>${subtotal.toFixed(2)}</span>
-          </div>
+          {existingOrder ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ fontSize: 12, color: '#94a3b8' }}>Existing total</span>
+                <span style={{ fontSize: 12, color: '#94a3b8' }}>${parseFloat(existingOrder.total_amount || 0).toFixed(2)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ fontSize: 13, color: '#64748b' }}>New items</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#1d4ed8' }}>${subtotal.toFixed(2)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16, paddingTop: 8, borderTop: '1px solid #e2e8f0' }}>
+                <span style={{ fontSize: 15, fontWeight: 700, color: '#1e293b' }}>New Total</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: '#1e293b' }}>${(parseFloat(existingOrder.total_amount || 0) + subtotal).toFixed(2)}</span>
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+              <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>Total</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>${subtotal.toFixed(2)}</span>
+            </div>
+          )}
           <button onClick={submitOrder} disabled={cart.length === 0 || submitting}
             style={{ width: '100%', padding: '14px', background: cart.length === 0 ? '#e2e8f0' : '#3b82f6', color: cart.length === 0 ? '#94a3b8' : '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: cart.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <MdSend /> {submitting ? 'Sending...' : 'Send to Kitchen / Bar'}
+            <MdSend /> {submitting ? 'Sending...' : existingOrder ? 'Add to Order' : 'Send to Kitchen / Bar'}
           </button>
         </div>
       </div>
@@ -273,6 +360,67 @@ export default function OrderTaking() {
           onConfirm={(opts) => { addToCart(modalItem, opts); setModalItem(null); }}
           onCancel={() => setModalItem(null)}
         />
+      )}
+
+      {/* Order Confirmation Overlay */}
+      {confirmation && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 24 }}>
+          <div style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 440, boxShadow: '0 24px 80px rgba(0,0,0,0.3)', overflow: 'hidden' }}>
+
+            {/* Green success header */}
+            <div style={{ background: '#10b981', padding: '24px 28px', textAlign: 'center' }}>
+              <div style={{ fontSize: 48, marginBottom: 8 }}>✓</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>Order Sent!</div>
+              <div style={{ fontSize: 15, color: '#d1fae5', marginTop: 4, fontWeight: 600 }}>{confirmation.orderNumber}</div>
+            </div>
+
+            {/* Items going where */}
+            <div style={{ padding: '20px 28px' }}>
+              {confirmation.barItems.length > 0 && (
+                <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍺 Bar — Collect when ready</div>
+                  {confirmation.barItems.map((i, idx) => (
+                    <div key={idx} style={{ fontSize: 14, color: '#92400e', fontWeight: 600 }}>
+                      {i.qty}× {i.name}{i.modifier_summary ? ` (${i.modifier_summary})` : ''}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {confirmation.kitchenItems.length > 0 && (
+                <div style={{ background: '#dbeafe', border: '1px solid #93c5fd', borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍽️ Kitchen — Collect when ready</div>
+                  {confirmation.kitchenItems.map((i, idx) => (
+                    <div key={idx} style={{ fontSize: 14, color: '#1e3a8a', fontWeight: 600 }}>
+                      {i.qty}× {i.name}{i.modifier_summary ? ` (${i.modifier_summary})` : ''}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Action buttons */}
+            <div style={{ padding: '0 28px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                onClick={() => navigate(`/pos/payment/${confirmation.orderId}`)}
+                style={{ width: '100%', padding: '13px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                Pay Now
+              </button>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  onClick={() => { setConfirmation(null); setExistingOrder({ id: confirmation.orderId, order_number: confirmation.orderNumber, total_amount: 0 }); }}
+                  style={{ flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                  + Add Items
+                </button>
+                <button
+                  onClick={() => navigate('/pos')}
+                  style={{ flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
