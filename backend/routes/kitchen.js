@@ -57,4 +57,26 @@ router.get('/consumption', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Per-order breakdown for a specific ingredient on a date
+router.get('/consumption/breakdown', auth, (req, res) => {
+  try {
+    const { ingredient_id, date } = req.query;
+    const d = date || new Date().toISOString().slice(0, 10);
+    const rows = db.prepare(`
+      SELECT o.order_number, t.number as table_number, b.guest_name,
+             mi.name as item_name, oi.qty as order_qty,
+             bl.qty_used, bl.created_at
+      FROM bom_log bl
+      JOIN order_items oi ON oi.id = bl.order_item_id
+      JOIN orders o ON o.id = oi.order_id
+      JOIN menu_items mi ON mi.id = oi.menu_item_id
+      LEFT JOIN restaurant_tables t ON t.id = o.table_id
+      LEFT JOIN bookings b ON b.id = o.booking_id
+      WHERE bl.ingredient_id = ? AND bl.location = 'kitchen' AND date(bl.created_at) = ?
+      ORDER BY bl.created_at ASC
+    `).all(ingredient_id, d);
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;

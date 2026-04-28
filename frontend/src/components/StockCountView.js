@@ -13,7 +13,7 @@ export default function StockCountView({ location, color }) {
   const stockField = location + '_stock';
 
   useEffect(() => {
-    axios.get(`${API}/ingredients?location=${location}`)
+    axios.get(`${API}/inventory?location=${location}`)
       .then(r => {
         const ing = r.data.filter(i => i.status === 'Active');
         setIngredients(ing);

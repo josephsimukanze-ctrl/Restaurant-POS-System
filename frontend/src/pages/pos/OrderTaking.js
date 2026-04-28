@@ -113,7 +113,18 @@ export default function OrderTaking() {
   };
 
   const addToCart = (item, opts) => {
-    setCart(prev => [...prev, { ...item, qty: 1, modifier_price: opts.modifier_price, modifier_summary: opts.modifier_summary, notes: opts.notes, cartId: Date.now() + Math.random() }]);
+    setCart(prev => {
+      // If same item with same modifiers and notes exists → increase qty
+      const existing = prev.findIndex(i =>
+        i.id === item.id &&
+        i.modifier_summary === (opts.modifier_summary || '') &&
+        i.notes === (opts.notes || '')
+      );
+      if (existing >= 0) {
+        return prev.map((i, idx) => idx === existing ? { ...i, qty: i.qty + 1 } : i);
+      }
+      return [...prev, { ...item, qty: 1, modifier_price: opts.modifier_price, modifier_summary: opts.modifier_summary, notes: opts.notes, cartId: Date.now() + Math.random() }];
+    });
   };
 
   const updateQty = (cartId, delta) => {
