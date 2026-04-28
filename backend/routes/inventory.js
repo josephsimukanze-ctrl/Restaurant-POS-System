@@ -25,7 +25,29 @@ router.get('/', auth, (req, res) => {
 // Stock movements for an ingredient (bin card)
 router.get('/:id/movements', auth, (req, res) => {
   try {
-    const { location } = req.query;
+    const { location, from, to } = req.query;
+    const fromDate = from || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
+    const toDate   = to   || new Date().toISOString().slice(0, 10);
+
+    const joinSql = `
+      FROM stock_movements sm
+      LEFT JOIN grn g            ON sm.reference_type = 'grn'        AND g.id = sm.reference_id
+      LEFT JOIN siv s            ON sm.reference_type = 'siv'        AND s.id = sm.reference_id
+      LEFT JOIN order_items oi   ON sm.reference_type = 'order_item' AND oi.id = sm.reference_id
+      LEFT JOIN orders o         ON oi.order_id = o.id
+      LEFT JOIN menu_items mi    ON oi.menu_item_id = mi.id
+      LEFT JOIN restaurant_tables t ON o.table_id = t.id
+      LEFT JOIN bookings b       ON o.booking_id = b.id
+    `;
+
+    // Opening balance = sum of all movements strictly before fromDate
+    let obSql = `SELECT COALESCE(SUM(sm.qty), 0) as total ${joinSql} WHERE sm.ingredient_id = ? AND date(sm.created_at) < ?`;
+    const obParams = [req.params.id, fromDate];
+    if (location) { obSql += ' AND sm.location = ?'; obParams.push(location); }
+    const obRow = db.prepare(obSql).get(...obParams);
+    const opening_balance = obRow ? obRow.total : 0;
+
+    // Period movements: fromDate to toDate inclusive
     let sql = `
       SELECT sm.*,
         CASE sm.reference_type
@@ -38,20 +60,15 @@ router.get('/:id/movements', auth, (req, res) => {
         mi.name as menu_item_name,
         t.number as table_number,
         b.guest_name
-      FROM stock_movements sm
-      LEFT JOIN grn g            ON sm.reference_type = 'grn'        AND g.id = sm.reference_id
-      LEFT JOIN siv s            ON sm.reference_type = 'siv'        AND s.id = sm.reference_id
-      LEFT JOIN order_items oi   ON sm.reference_type = 'order_item' AND oi.id = sm.reference_id
-      LEFT JOIN orders o         ON oi.order_id = o.id
-      LEFT JOIN menu_items mi    ON oi.menu_item_id = mi.id
-      LEFT JOIN restaurant_tables t ON o.table_id = t.id
-      LEFT JOIN bookings b       ON o.booking_id = b.id
-      WHERE sm.ingredient_id = ?
+      ${joinSql}
+      WHERE sm.ingredient_id = ? AND date(sm.created_at) >= ? AND date(sm.created_at) <= ?
     `;
-    const params = [req.params.id];
+    const params = [req.params.id, fromDate, toDate];
     if (location) { sql += ' AND sm.location = ?'; params.push(location); }
     sql += ' ORDER BY sm.created_at ASC LIMIT 500';
-    res.json(db.prepare(sql).all(...params));
+    const rows = db.prepare(sql).all(...params);
+
+    res.json({ opening_balance, rows });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
