@@ -37,7 +37,7 @@ export default function RoomTypes() {
   const openEditRoom = (r) => { setRoomForm({ number: r.number, room_type_id: r.room_type_id || '', floor: r.floor || '1' }); setEditingRoom(r.id); setShowRoomModal(true); };
 
   const saveType = async () => {
-    if (!typeForm.name.trim() || !typeForm.rate_per_night) return;
+    if (!typeForm.name.trim() || !typeForm.rate_per_night) { toast.warning('Name and rate per night are required'); return; }
     setLoading(true);
     try {
       if (editingType) await axios.put(`${API}/room-types/${editingType}`, typeForm);
@@ -48,7 +48,7 @@ export default function RoomTypes() {
   };
 
   const saveRoom = async () => {
-    if (!roomForm.number.trim()) return;
+    if (!roomForm.number.trim()) { toast.warning('Room number is required'); return; }
     setLoading(true);
     try {
       if (editingRoom) await axios.put(`${API}/rooms/${editingRoom}`, roomForm);

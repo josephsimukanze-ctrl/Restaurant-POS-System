@@ -140,7 +140,8 @@ export default function MenuItems() {
   const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
 
   const save = async () => {
-    if (!form.name.trim() || !form.price) return;
+    if (!form.name.trim()) { toast.warning('Name is required'); return; }
+    if (!form.price || parseFloat(form.price) <= 0) { toast.warning('Price is required'); return; }
     setLoading(true);
     try {
       if (editing) await axios.put(`${API}/menu-items/${editing}`, form);

@@ -148,8 +148,12 @@ export default function Setup({ onComplete, startAtCreateAdmin = false }) {
 
   const logo = (
     <div style={{ textAlign: 'center', marginBottom: 32 }}>
-      <div style={{ fontSize: 48, marginBottom: 12 }}>🏨</div>
-      <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' }}>SIDAN Lodge</h1>
+      <div style={{ margin: '0 auto 12px', width: 72, height: 72 }}>
+        <img src="/logo.png" alt="SIDAN Hub" style={{ width: 72, height: 72, objectFit: 'contain' }}
+          onError={e => { e.target.style.display='none'; e.target.nextSibling.style.display='inline'; }} />
+        <span style={{ display: 'none', fontSize: 48 }}>🏨</span>
+      </div>
+      <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' }}>SIDAN Hub</h1>
       <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: 14 }}>Cloud Sync Setup</p>
     </div>
   );

@@ -34,11 +34,16 @@ export default function Login() {
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
-          <div style={{ width: 64, height: 64, borderRadius: 16, background: 'linear-gradient(135deg,#f59e0b,#d97706)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, margin: '0 auto 16px', boxShadow: '0 4px 16px rgba(245,158,11,0.4)' }}>
-            🏨
+          <div style={{ margin: '0 auto 16px', width: 80, height: 80 }}>
+            <img
+              src="/logo.png" alt="SIDAN Hub"
+              style={{ width: 80, height: 80, objectFit: 'contain' }}
+              onError={e => { e.target.style.display='none'; e.target.nextSibling.style.display='flex'; }}
+            />
+            <div style={{ width: 80, height: 80, borderRadius: 20, background: 'linear-gradient(135deg,#f59e0b,#d97706)', alignItems: 'center', justifyContent: 'center', fontSize: 40, display: 'none', boxShadow: '0 4px 16px rgba(245,158,11,0.4)' }}>🏨</div>
           </div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#1e293b' }}>SIDAN Lodge</h1>
-          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: 14 }}>Bar and Restaurant</p>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#1e293b' }}>SIDAN Hub</h1>
+          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: 14 }}>Lodge, Bar & Restaurant</p>
         </div>
 
         {/* Error */}

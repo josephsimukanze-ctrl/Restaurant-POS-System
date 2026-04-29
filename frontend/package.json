@@ -1,6 +1,6 @@
 {
   "name": "restaurant-pos-frontend",
-  "version": "1.1.9",
+  "version": "1.2.0",
   "private": true,
   "main": "electron/main.js",
   "homepage": "./",
@@ -39,7 +39,7 @@
   "build": {
     "extends": null,
     "appId": "com.sidanit.sidanlodge",
-    "productName": "SIDAN Lodge, Bar and Restaurant",
+    "productName": "SIDAN Hub",
     "afterPack": "scripts/afterPack.js",
     "files": [
       "electron/**/*"
@@ -76,7 +76,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SIDAN Lodge, Bar and Restaurant"
+      "shortcutName": "SIDAN Hub"
     },
     "publish": {
       "provider": "github",
