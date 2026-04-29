@@ -69,13 +69,14 @@ function AppRoutes() {
 
   React.useEffect(() => {
     if (!isElectronMode) return;
-    fetch('/api/sync/status')
-      .then(r => r.json())
-      .then(data => {
-        if (!data.isConfigured) setNeedsSetup(true);
-        setSetupChecked(true);
-      })
-      .catch(() => setSetupChecked(true));
+    Promise.all([
+      fetch('/api/sync/status').then(r => r.json()).catch(() => ({})),
+      fetch('/api/auth/account-status').then(r => r.json()).catch(() => ({ hasUsers: true })),
+    ]).then(([sync, account]) => {
+      // Only show setup if sync not configured AND no users exist (fresh install)
+      if (!sync.isConfigured && !account.hasUsers) setNeedsSetup(true);
+      setSetupChecked(true);
+    });
   }, []);
 
   if (!setupChecked) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Starting...</div>;
