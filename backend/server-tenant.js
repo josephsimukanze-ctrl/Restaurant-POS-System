@@ -23,8 +23,9 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.set('io', io);
 
-// ── Updates route — BEFORE tenant middleware so lodge.sidanitsolutions.com works ─
-app.use('/api/updates', require('./routes/updates'));
+// ── Updates + Tenant Admin — BEFORE tenant middleware ────────────────────────
+app.use('/api/updates',      require('./routes/updates'));
+app.use('/api/tenant-admin', require('./routes/tenantAdmin'));
 
 // Tenant middleware — MUST come before all routes
 app.use(require('./middleware/tenant'));
