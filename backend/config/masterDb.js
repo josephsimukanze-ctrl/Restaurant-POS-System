@@ -105,6 +105,11 @@ function listLicenses() {
   return masterDb.prepare('SELECT * FROM licenses ORDER BY created_at DESC').all();
 }
 
+function activateLicense(key, email, tenantId) {
+  if (!masterDb) return;
+  masterDb.prepare("UPDATE licenses SET tenant_email=?, tenant_id=?, activated_at=datetime('now') WHERE key=?").run(email || null, tenantId, key);
+}
+
 function registerBranch(tenantId, branchId, branchName, slug) {
   if (!masterDb) return;
   try {
@@ -114,6 +119,6 @@ function registerBranch(tenantId, branchId, branchName, slug) {
 
 module.exports = {
   isRegistered, getTenant, registerTenant, listTenants, deactivateTenant,
-  getLicense, createLicense, listLicenses, registerBranch,
+  getLicense, createLicense, listLicenses, activateLicense, registerBranch,
   masterDb,
 };

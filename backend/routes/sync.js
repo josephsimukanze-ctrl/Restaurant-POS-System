@@ -164,6 +164,74 @@ router.get('/pull', (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ── POST /api/sync/join-branch ────────────────────────────────────────────────
+router.post('/join-branch', (req, res) => {
+  try {
+    const { branchCode, licenseKey } = req.body;
+    if (!branchCode || !licenseKey) return res.status(400).json({ error: 'branchCode and licenseKey are required' });
+
+    const allBranches = masterDb ? masterDb.prepare('SELECT * FROM branches').all() : [];
+    let foundTenantId = null, foundBranchId = null;
+    for (const row of allBranches) {
+      const code = row.branch_id.replace(/-/g, '').substring(0, 8).toUpperCase();
+      if (code === branchCode.trim().toUpperCase()) {
+        foundTenantId = row.tenant_id;
+        foundBranchId = row.branch_id;
+        break;
+      }
+    }
+    if (!foundTenantId) return res.status(404).json({ error: 'Branch not found. Check your Branch Code.' });
+
+    const license = getLicense ? getLicense(licenseKey.trim().toUpperCase()) : null;
+    if (!license)           return res.status(403).json({ error: 'Invalid license key.' });
+    if (!license.is_active) return res.status(403).json({ error: 'License deactivated.' });
+    if (license.expires_at < new Date().toISOString()) return res.status(403).json({ error: 'License expired.' });
+    if (license.tenant_id && license.tenant_id !== foundTenantId) return res.status(403).json({ error: 'License does not belong to this branch.' });
+
+    res.json({ tenantId: foundTenantId, branchId: foundBranchId, expiresAt: license.expires_at });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── GET /api/sync/identity ────────────────────────────────────────────────────
+router.get('/identity', (req, res) => {
+  try {
+    const { tenantId, branchId } = req.query;
+    if (!tenantId || !branchId) return res.status(400).json({ error: 'tenantId and branchId required' });
+
+    const tenant  = masterDb ? masterDb.prepare('SELECT * FROM tenants WHERE tenant_id = ?').get(tenantId) : null;
+    const branch  = masterDb ? masterDb.prepare('SELECT * FROM branches WHERE branch_id = ?').get(branchId) : null;
+    const license = masterDb ? masterDb.prepare('SELECT * FROM licenses WHERE tenant_id = ?').get(tenantId) : null;
+
+    const now  = new Date();
+    const expiry = license ? new Date(license.expires_at) : null;
+    const daysRemaining = expiry ? Math.ceil((expiry - now) / (1000 * 60 * 60 * 24)) : null;
+
+    res.json({
+      email:         tenant?.email ?? null,
+      branchName:    branch?.branch_name ?? null,
+      expiresAt:     license?.expires_at ?? null,
+      daysRemaining: daysRemaining !== null ? Math.max(0, daysRemaining) : null,
+      isExpired:     daysRemaining !== null ? daysRemaining <= 0 : false,
+      maxBranches:   license?.max_branches ?? null,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── GET /api/sync/license-status ──────────────────────────────────────────────
+router.get('/license-status', (req, res) => {
+  try {
+    const { tenantId } = req.query;
+    if (!tenantId || tenantId === 'local-only') return res.json({ valid: true, localOnly: true });
+
+    const license = masterDb ? masterDb.prepare('SELECT * FROM licenses WHERE tenant_id = ?').get(tenantId) : null;
+    if (!license) return res.json({ valid: false, reason: 'License not found' });
+    if (!license.is_active) return res.json({ valid: false, reason: 'License deactivated' });
+
+    const daysRemaining = Math.ceil((new Date(license.expires_at) - new Date()) / (1000 * 60 * 60 * 24));
+    res.json({ valid: daysRemaining > 0, isExpired: daysRemaining <= 0, daysRemaining: Math.max(0, daysRemaining), expiresAt: license.expires_at });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── POST /api/sync/force-resync — mark all records unsynced ──────────────────
 router.post('/force-resync', (req, res) => {
   try {

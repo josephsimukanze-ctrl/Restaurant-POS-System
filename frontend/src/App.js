@@ -60,20 +60,40 @@ import ProfitReport from './pages/reports/ProfitReport';
 import RoomRevenue from './pages/reports/RoomRevenue';
 import StockReport from './pages/reports/StockReport';
 
-const PrivateRoute = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
-  if (loading) return <div style={{ padding: 40 }}>Loading...</div>;
-  return isAuthenticated ? children : <Navigate to="/login" />;
-};
+const isElectronMode = (process.env.REACT_APP_API_URL || '').includes('localhost');
 
 function AppRoutes() {
   const { user } = useAuth();
+  const [setupChecked, setSetupChecked] = React.useState(!isElectronMode);
+  const [needsSetup, setNeedsSetup]     = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isElectronMode) return;
+    fetch('/api/sync/status')
+      .then(r => r.json())
+      .then(data => {
+        if (!data.isConfigured) setNeedsSetup(true);
+        setSetupChecked(true);
+      })
+      .catch(() => setSetupChecked(true));
+  }, []);
+
+  if (!setupChecked) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Starting...</div>;
+
+  if (needsSetup) {
+    return (
+      <Routes>
+        <Route path="/setup" element={<Setup onComplete={() => setNeedsSetup(false)} />} />
+        <Route path="*" element={<Navigate to="/setup" />} />
+      </Routes>
+    );
+  }
 
   if (!user) {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/setup" element={<Setup />} />
+        <Route path="/setup" element={<Setup startAtCreateAdmin onComplete={() => {}} />} />
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
     );
