@@ -40,18 +40,20 @@ router.get('/stats', adminAuth, (req, res) => {
 // GET /api/tenant-admin/licenses
 router.get('/licenses', adminAuth, (req, res) => {
   try {
-    const rows = masterDb.prepare(`
-      SELECT l.*,
-        t.slug,
-        t.email as tenant_email,
-        GROUP_CONCAT(b.branch_id) as branch_codes
-      FROM licenses l
-      LEFT JOIN tenants t    ON t.tenant_id = l.tenant_id
-      LEFT JOIN branches b   ON b.tenant_id = l.tenant_id
-      GROUP BY l.id
-      ORDER BY l.created_at DESC
-    `).all();
-    res.json(rows);
+    const licenses = masterDb.prepare('SELECT * FROM licenses ORDER BY created_at DESC').all();
+    const result = licenses.map(l => {
+      const branches = l.tenant_id
+        ? masterDb.prepare('SELECT * FROM branches WHERE tenant_id = ?').all(l.tenant_id)
+        : [];
+      const slug = branches.length ? branches[0].slug : null;
+      return {
+        ...l,
+        branch_count:  branches.length,
+        branch_codes:  branches.map(b => `${b.branch_name} [${b.branch_id.replace(/-/g,'').substring(0,8).toUpperCase()}]`).join(', ') || null,
+        slug,
+      };
+    });
+    res.json(result);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
