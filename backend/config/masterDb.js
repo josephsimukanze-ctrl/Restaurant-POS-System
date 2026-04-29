@@ -23,6 +23,16 @@ try {
       is_active     INTEGER NOT NULL DEFAULT 1,
       created_at    TEXT NOT NULL DEFAULT (datetime('now'))
     );
+  `);
+  // Migration: add tenant_id UUID column if not exists
+  try { masterDb.exec("ALTER TABLE tenants ADD COLUMN tenant_id TEXT"); } catch(_) {}
+  // Backfill existing tenants that have no tenant_id
+  const { randomUUID } = require('crypto');
+  const noId = masterDb.prepare("SELECT id FROM tenants WHERE tenant_id IS NULL").all();
+  for (const row of noId) {
+    masterDb.prepare("UPDATE tenants SET tenant_id=? WHERE id=?").run(randomUUID(), row.id);
+  }
+  masterDb.exec(`
 
     CREATE TABLE IF NOT EXISTS licenses (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,7 +76,8 @@ function getTenant(slug) {
 
 function registerTenant(slug, businessName, email) {
   if (!masterDb) return;
-  masterDb.prepare('INSERT INTO tenants (slug, business_name, email) VALUES (?, ?, ?)').run(slug, businessName, email || null);
+  const { randomUUID } = require('crypto');
+  masterDb.prepare('INSERT INTO tenants (slug, business_name, email, tenant_id) VALUES (?, ?, ?, ?)').run(slug, businessName, email || null, randomUUID());
 }
 
 function listTenants() {

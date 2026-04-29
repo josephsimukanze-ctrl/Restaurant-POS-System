@@ -41,9 +41,14 @@ router.get('/stats', adminAuth, (req, res) => {
 router.get('/licenses', adminAuth, (req, res) => {
   try {
     const rows = masterDb.prepare(`
-      SELECT l.*, t.slug, t.email as tenant_email
+      SELECT l.*,
+        t.slug,
+        t.email as tenant_email,
+        GROUP_CONCAT(b.branch_id) as branch_codes
       FROM licenses l
-      LEFT JOIN tenants t ON t.id = l.tenant_id
+      LEFT JOIN tenants t    ON t.tenant_id = l.tenant_id
+      LEFT JOIN branches b   ON b.tenant_id = l.tenant_id
+      GROUP BY l.id
       ORDER BY l.created_at DESC
     `).all();
     res.json(rows);
