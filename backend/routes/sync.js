@@ -198,8 +198,9 @@ router.get('/identity', (req, res) => {
     const { tenantId, branchId } = req.query;
     if (!tenantId || !branchId) return res.status(400).json({ error: 'tenantId and branchId required' });
 
-    const tenant  = masterDb ? masterDb.prepare('SELECT * FROM tenants WHERE tenant_id = ?').get(tenantId) : null;
     const branch  = masterDb ? masterDb.prepare('SELECT * FROM branches WHERE branch_id = ?').get(branchId) : null;
+    const slug    = branch?.slug || null;
+    const tenant  = slug && masterDb ? masterDb.prepare('SELECT * FROM tenants WHERE slug = ?').get(slug) : null;
     const license = masterDb ? masterDb.prepare('SELECT * FROM licenses WHERE tenant_id = ?').get(tenantId) : null;
 
     const now  = new Date();

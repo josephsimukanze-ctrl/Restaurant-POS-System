@@ -68,7 +68,7 @@ export default function Users() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Name','Email','Phone','Role','Status','Last Login',''].map(h => (
+              {['Name','Username','Phone','Role','Status','Last Login',''].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
               ))}
             </tr>
@@ -114,7 +114,7 @@ export default function Users() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div><label style={labelStyle}>First Name *</label><input autoFocus style={inputStyle} {...f('firstName')} /></div>
               <div><label style={labelStyle}>Last Name</label><input style={inputStyle} {...f('lastName')} /></div>
-              <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>Email *</label><input type="email" style={inputStyle} {...f('email')} /></div>
+              <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>Username *</label><input type="text" style={inputStyle} {...f('email')} /></div>
               {!editing && <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>Password *</label><input type="password" style={inputStyle} {...f('password')} /></div>}
               <div><label style={labelStyle}>Phone</label><input style={inputStyle} {...f('phone')} /></div>
               <div><label style={labelStyle}>Role</label>

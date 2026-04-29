@@ -65,27 +65,39 @@ const isElectronMode = (process.env.REACT_APP_API_URL || '').includes('localhost
 
 function AppRoutes() {
   const { user } = useAuth();
-  const [setupChecked, setSetupChecked] = React.useState(!isElectronMode);
-  const [needsSetup, setNeedsSetup]     = React.useState(false);
+  const [setupChecked, setSetupChecked]   = React.useState(!isElectronMode);
+  const [isConfigured, setIsConfigured]   = React.useState(true);
+  const [hasUsers, setHasUsers]           = React.useState(true);
 
   React.useEffect(() => {
     if (!isElectronMode) return;
-    Promise.all([
-      fetch('/api/sync/status').then(r => r.json()).catch(() => ({})),
-      fetch('/api/auth/account-status').then(r => r.json()).catch(() => ({ hasUsers: true })),
-    ]).then(([sync, account]) => {
-      // Only show setup if sync not configured AND no users exist (fresh install)
-      if (!sync.isConfigured && !account.hasUsers) setNeedsSetup(true);
-      setSetupChecked(true);
-    });
+    fetch('/api/sync/status')
+      .then(r => r.json())
+      .then(async data => {
+        setIsConfigured(!!data.isConfigured);
+        if (!localStorage.getItem('token')) {
+          try {
+            const acct = await fetch('/api/auth/account-status').then(r => r.json());
+            setHasUsers(acct.hasUsers);
+          } catch (_) {}
+        }
+      })
+      .catch(() => {})
+      .finally(() => setSetupChecked(true));
   }, []);
 
   if (!setupChecked) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Starting...</div>;
 
-  if (needsSetup) {
+  // Show Setup if: not configured OR (configured but no users — Step 1 done, Step 2 not done)
+  if (!isConfigured || (!hasUsers && !localStorage.getItem('token'))) {
     return (
       <Routes>
-        <Route path="/setup" element={<Setup onComplete={() => setNeedsSetup(false)} />} />
+        <Route path="/setup" element={
+          <Setup
+            startAtCreateAdmin={isConfigured && !hasUsers}
+            onComplete={() => { setIsConfigured(true); setHasUsers(true); }}
+          />
+        } />
         <Route path="*" element={<Navigate to="/setup" />} />
       </Routes>
     );
@@ -95,7 +107,6 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/setup" element={<Setup startAtCreateAdmin onComplete={() => {}} />} />
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
     );
