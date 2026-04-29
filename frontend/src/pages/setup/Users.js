@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch } from 'react-icons/md';
+import toast from '../../utils/toast';
+import useConfirm from '../../hooks/useConfirm';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -19,6 +21,7 @@ export default function Users() {
   const [editing, setEditing]   = useState(null);
   const [form, setForm]         = useState(EMPTY);
   const [loading, setLoading]   = useState(false);
+  const { confirm, ConfirmDialog } = useConfirm();
 
   const load = () => axios.get(`${API}/users`).then(r => setRows(r.data)).catch(() => {});
   useEffect(() => { load(); }, []);
@@ -31,27 +34,28 @@ export default function Users() {
   const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
 
   const save = async () => {
-    if (!form.firstName || !form.email) return;
-    if (!editing && !form.password) { alert('Password is required'); return; }
+    if (!form.firstName || !form.email) { toast.warning('First name and username are required'); return; }
+    if (!editing && !form.password) { toast.warning('Password is required'); return; }
     setLoading(true);
     try {
       if (editing) await axios.put(`${API}/users/${editing}`, { firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone, role: form.role, status: form.status, permissions: [] });
       else         await axios.post(`${API}/users`, { firstName: form.firstName, lastName: form.lastName, email: form.email, password: form.password, phone: form.phone, role: form.role, permissions: [] });
       setShowModal(false); load();
-    } catch (err) { alert(err.response?.data?.error || 'Error saving');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error saving');
     } finally { setLoading(false); }
   };
 
   const remove = async (id, name) => {
-    if (!window.confirm(`Delete user "${name}"?`)) return;
+    if (!await confirm(`Delete user "${name}"?`, { confirmText: 'Delete', danger: true })) return;
     try { await axios.delete(`${API}/users/${id}`); load(); }
-    catch (err) { alert(err.response?.data?.error || 'Error deleting'); }
+    catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
   };
 
   const filtered = rows.filter(r => `${r.first_name} ${r.last_name} ${r.email}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div style={{ padding: 32 }}>
+      {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Users</h2>
         <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>

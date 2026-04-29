@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { MdAdd, MdRemove, MdDelete, MdArrowBack, MdSend } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -152,7 +153,7 @@ export default function OrderTaking() {
 
   const submitOrder = async () => {
     if (cart.length === 0) return;
-    if (isRoom && !bookingId) { alert('Please select a room booking'); return; }
+    if (isRoom && !bookingId) { toast.warning('Please select a room booking'); return; }
     setSubmitting(true);
     try {
       const items = cart.map(i => ({
@@ -189,7 +190,7 @@ export default function OrderTaking() {
       setCart([]);
       setConfirmation({ orderId, orderNumber, kitchenItems, barItems });
     } catch (err) {
-      alert(err.response?.data?.error || 'Error placing order');
+      toast.error(err.response?.data?.error || 'Error placing order');
     } finally { setSubmitting(false); }
   };
 

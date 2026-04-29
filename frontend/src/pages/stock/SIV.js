@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdDelete, MdClose, MdSave, MdExpandMore, MdExpandLess } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -34,14 +35,14 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
 
   const save = async () => {
     const validItems = items.filter(r => r.ingredient_id && r.qty);
-    if (validItems.length === 0) { alert('Add at least one item'); return; }
+    if (validItems.length === 0) { toast.warning('Add at least one item'); return; }
     const overQty = validItems.find(r => parseFloat(r.qty) > (r.available || 0));
-    if (overQty) { alert(`Quantity exceeds store stock for one or more items`); return; }
+    if (overQty) { toast.warning('Quantity exceeds store stock for one or more items'); return; }
     setSaving(true);
     try {
       await axios.post(`${API}/siv`, { to_location: toLocation, date, notes, items: validItems });
       onSaved();
-    } catch (err) { alert(err.response?.data?.error || 'Error saving SIV');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error saving SIV');
     } finally { setSaving(false); }
   };
 

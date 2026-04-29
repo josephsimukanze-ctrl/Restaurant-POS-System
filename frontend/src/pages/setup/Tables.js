@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { MdAdd, MdDelete, MdSave, MdEdit } from 'react-icons/md';
+import toast from '../../utils/toast';
+import useConfirm from '../../hooks/useConfirm';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,6 +16,7 @@ const labelStyle = { fontSize: 11, fontWeight: 600, color: '#374151', display: '
 export default function Tables() {
   const [tables, setTables]   = useState([]);
   const [selected, setSelected] = useState(null);
+  const { confirm, ConfirmDialog } = useConfirm();
   const [dragging, setDragging] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [saving, setSaving]   = useState(false);
@@ -32,9 +35,9 @@ export default function Tables() {
   const removeTable = async (id) => {
     const t = tables.find(t => t.id === id);
     if (!t) return;
-    if (!t.isNew && !window.confirm(`Delete Table ${t.number}?`)) return;
+    if (!t.isNew && !await confirm(`Delete Table ${t.number}?`, { confirmText: 'Delete', danger: true })) return;
     if (!t.isNew) {
-      try { await axios.delete(`${API}/tables/${id}`); } catch (err) { alert(err.response?.data?.error || 'Error'); return; }
+      try { await axios.delete(`${API}/tables/${id}`); } catch (err) { toast.error(err.response?.data?.error || 'Error'); return; }
     }
     setTables(p => p.filter(t => t.id !== id));
     if (selected === id) setSelected(null);
@@ -58,8 +61,8 @@ export default function Tables() {
         }
       }
       load();
-      alert('Floor plan saved');
-    } catch (err) { alert(err.response?.data?.error || 'Error saving');
+      toast.success('Floor plan saved');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error saving');
     } finally { setSaving(false); }
   };
 
@@ -87,6 +90,7 @@ export default function Tables() {
 
   return (
     <div style={{ padding: 32 }}>
+      {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Tables — Floor Plan</h2>
         <div style={{ display: 'flex', gap: 10 }}>

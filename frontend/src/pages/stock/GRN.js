@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdDelete, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPayment } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -42,12 +43,12 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
 
   const save = async () => {
     const validItems = items.filter(r => r.ingredient_id && r.qty && r.unit_cost);
-    if (validItems.length === 0) { alert('Add at least one item'); return; }
+    if (validItems.length === 0) { toast.warning('Add at least one item'); return; }
     setSaving(true);
     try {
       await axios.post(`${API}/grn`, { ...form, items: validItems });
       onSaved();
-    } catch (err) { alert(err.response?.data?.error || 'Error saving GRN');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error saving GRN');
     } finally { setSaving(false); }
   };
 
@@ -146,7 +147,7 @@ function PayModal({ grn, onPaid, onCancel }) {
     try {
       await axios.post(`${API}/grn/${grn.id}/pay`, { amount: parseFloat(amount), payment_date: date, notes });
       onPaid();
-    } catch (err) { alert(err.response?.data?.error || 'Error');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error');
     } finally { setSaving(false); }
   };
 

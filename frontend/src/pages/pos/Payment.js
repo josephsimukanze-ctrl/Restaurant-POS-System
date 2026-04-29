@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { MdArrowBack, MdCheck } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const METHODS = ['Cash', 'Card', 'Mobile Money', 'Bank Transfer'];
@@ -29,7 +30,7 @@ export default function Payment() {
   const isEnough = tenAmt >= total;
 
   const confirm = async () => {
-    if (!isEnough) { alert('Amount tendered is less than total'); return; }
+    if (!isEnough) { toast.warning('Amount tendered is less than total'); return; }
     setSubmitting(true);
     try {
       await axios.post(`${API}/payments`, {
@@ -40,7 +41,7 @@ export default function Payment() {
       });
       navigate('/pos');
     } catch (err) {
-      alert(err.response?.data?.error || 'Payment failed');
+      toast.error(err.response?.data?.error || 'Payment failed');
     } finally { setSubmitting(false); }
   };
 

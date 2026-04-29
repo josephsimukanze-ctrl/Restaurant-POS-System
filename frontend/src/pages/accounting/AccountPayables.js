@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdPayment, MdClose, MdRefresh, MdSearch } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -21,13 +22,13 @@ function PayModal({ ap, onPaid, onCancel }) {
 
   const save = async () => {
     const paid = parseFloat(amount);
-    if (!paid || paid <= 0) { alert('Enter a valid amount'); return; }
-    if (paid > parseFloat(ap.balance)) { alert('Amount exceeds balance'); return; }
+    if (!paid || paid <= 0) { toast.warning('Enter a valid amount'); return; }
+    if (paid > parseFloat(ap.balance)) { toast.warning('Amount exceeds balance'); return; }
     setSaving(true);
     try {
       await axios.post(`${API}/ap-payments`, { ap_id: ap.id, amount: paid, payment_date: date, notes });
       onPaid();
-    } catch (err) { alert(err.response?.data?.error || 'Error');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error');
     } finally { setSaving(false); }
   };
 

@@ -6,6 +6,7 @@ import {
   MdWarehouse, MdHotel, MdSettings, MdBarChart, MdAccountBalance,
   MdLogout, MdMenu, MdClose
 } from 'react-icons/md';
+import ToastContainer from './ToastContainer';
 
 const navItems = [
   { label: 'Dashboard',   path: '/dashboard',          icon: <MdDashboard /> },
@@ -134,6 +135,8 @@ export default function Layout({ children }) {
       <main style={{ flex: 1, overflow: 'auto', background: '#f1f5f9' }}>
         {children}
       </main>
+
+      <ToastContainer />
     </div>
   );
 }

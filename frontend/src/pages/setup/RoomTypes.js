@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdHotel } from 'react-icons/md';
+import toast from '../../utils/toast';
+import useConfirm from '../../hooks/useConfirm';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const EMPTY_TYPE = { name: '', rate_per_night: '', description: '', status: 'Active' };
@@ -20,6 +22,7 @@ export default function RoomTypes() {
   const [typeForm, setTypeForm] = useState(EMPTY_TYPE);
   const [roomForm, setRoomForm] = useState(EMPTY_ROOM);
   const [loading, setLoading]   = useState(false);
+  const { confirm, ConfirmDialog } = useConfirm();
 
   const loadTypes = () => axios.get(`${API}/room-types`).then(r => setTypes(r.data)).catch(() => {});
   const loadRooms = () => axios.get(`${API}/rooms`).then(r => setRooms(r.data)).catch(() => {});
@@ -40,7 +43,7 @@ export default function RoomTypes() {
       if (editingType) await axios.put(`${API}/room-types/${editingType}`, typeForm);
       else             await axios.post(`${API}/room-types`, typeForm);
       setShowTypeModal(false); loadTypes();
-    } catch (err) { alert(err.response?.data?.error || 'Error'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'Error'); }
     finally { setLoading(false); }
   };
 
@@ -51,24 +54,25 @@ export default function RoomTypes() {
       if (editingRoom) await axios.put(`${API}/rooms/${editingRoom}`, roomForm);
       else             await axios.post(`${API}/rooms`, roomForm);
       setShowRoomModal(false); loadRooms();
-    } catch (err) { alert(err.response?.data?.error || 'Error'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'Error'); }
     finally { setLoading(false); }
   };
 
   const deleteType = async (id, name) => {
-    if (!window.confirm(`Delete room type "${name}"?`)) return;
+    if (!await confirm(`Delete room type "${name}"?`, { confirmText: 'Delete', danger: true })) return;
     try { await axios.delete(`${API}/room-types/${id}`); loadTypes(); }
-    catch (err) { alert(err.response?.data?.error || 'Error'); }
+    catch (err) { toast.error(err.response?.data?.error || 'Error'); }
   };
 
   const deleteRoom = async (id, num) => {
-    if (!window.confirm(`Delete Room ${num}?`)) return;
+    if (!await confirm(`Delete Room ${num}?`, { confirmText: 'Delete', danger: true })) return;
     try { await axios.delete(`${API}/rooms/${id}`); loadRooms(); }
-    catch (err) { alert(err.response?.data?.error || 'Error'); }
+    catch (err) { toast.error(err.response?.data?.error || 'Error'); }
   };
 
   return (
     <div style={{ padding: 32 }}>
+      {ConfirmDialog}
       <h2 style={{ margin: '0 0 24px', fontSize: 22, color: '#1e293b' }}>Lodge Setup</h2>
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>

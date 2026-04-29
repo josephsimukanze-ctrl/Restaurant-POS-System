@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdClose, MdSearch } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -29,14 +30,14 @@ export default function CashReceipts() {
   const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
 
   const save = async () => {
-    if (!form.source || !form.amount || !form.receipt_date) { alert('Fill in all required fields'); return; }
+    if (!form.source || !form.amount || !form.receipt_date) { toast.warning('Fill in all required fields'); return; }
     setSaving(true);
     try {
       await axios.post(`${API}/cash-receipts`, form);
       setShowModal(false);
       setForm(EMPTY);
       load();
-    } catch (err) { alert(err.response?.data?.error || 'Error');
+    } catch (err) { toast.error(err.response?.data?.error || 'Error');
     } finally { setSaving(false); }
   };
 

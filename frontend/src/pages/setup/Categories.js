@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdCheck } from 'react-icons/md';
+import toast from '../../utils/toast';
+import useConfirm from '../../hooks/useConfirm';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -12,6 +14,7 @@ function CategorySection({ title, endpoint }) {
   const [editing, setEditing]   = useState(null);
   const [form, setForm]         = useState({ name: '', description: '', color: '#6B7280' });
   const [loading, setLoading]   = useState(false);
+  const { confirm, ConfirmDialog } = useConfirm();
 
   const load = () => axios.get(`${API}/${endpoint}`).then(r => setRows(r.data)).catch(() => {});
 
@@ -21,7 +24,7 @@ function CategorySection({ title, endpoint }) {
   const openEdit = (row) => { setForm({ name: row.name, description: row.description || '', color: row.color || '#6B7280' }); setEditing(row.id); setShowForm(true); };
 
   const save = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim()) { toast.warning('Name is required'); return; }
     setLoading(true);
     try {
       if (editing) await axios.put(`${API}/${endpoint}/${editing}`, form);
@@ -29,20 +32,21 @@ function CategorySection({ title, endpoint }) {
       setShowForm(false);
       load();
     } catch (err) {
-      alert(err.response?.data?.error || 'Error saving');
+      toast.error(err.response?.data?.error || 'Error saving');
     } finally { setLoading(false); }
   };
 
   const remove = async (id, name) => {
-    if (!window.confirm(`Delete "${name}"?`)) return;
+    if (!await confirm(`Delete "${name}"?`, { confirmText: 'Delete', danger: true })) return;
     try { await axios.delete(`${API}/${endpoint}/${id}`); load(); }
-    catch (err) { alert(err.response?.data?.error || 'Error deleting'); }
+    catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
   };
 
   const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 
   return (
     <div style={{ background: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', flex: 1, minWidth: 300 }}>
+      {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h3 style={{ margin: 0, fontSize: 16, color: '#1e293b' }}>{title}</h3>
         <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>

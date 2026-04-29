@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdSave, MdCheck } from 'react-icons/md';
+import toast from '../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -33,7 +34,7 @@ export default function StockCountView({ location, color }) {
       await axios.post(`${API}/stock-counts`, { location, items });
       setPosted(true);
     } catch (err) {
-      alert(err.response?.data?.error || 'Error posting count');
+      toast.error(err.response?.data?.error || 'Error posting count');
     } finally { setSaving(false); }
   };
 

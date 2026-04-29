@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { MdRefresh, MdClose, MdPrint } from 'react-icons/md';
+import toast from '../../utils/toast';
+import useConfirm from '../../hooks/useConfirm';
 import { useAuth } from '../../context/AuthContext';
 
 const API     = process.env.REACT_APP_API_URL || '/api';
@@ -37,6 +39,7 @@ function ViewModal({ orderId, onClose, onReverse, canReverse }) {
   const [order, setOrder]       = useState(null);
   const [loading, setLoading]   = useState(true);
   const [reversing, setReversing] = useState(false);
+  const { confirm, ConfirmDialog } = useConfirm();
 
   useEffect(() => {
     axios.get(`${API}/orders/${orderId}`)
@@ -46,14 +49,14 @@ function ViewModal({ orderId, onClose, onReverse, canReverse }) {
   }, [orderId]);
 
   const handleReverse = async () => {
-    if (!window.confirm(`Reverse order ${order.order_number}? This will restore all stock and remove the payment record.`)) return;
+    if (!await confirm(`Reverse order ${order.order_number}? This will restore all stock and remove the payment record.`, { title: 'Reverse Order', confirmText: 'Reverse', danger: true })) return;
     setReversing(true);
     try {
       await axios.post(`${API}/orders/${orderId}/reverse`);
       onReverse();
       onClose();
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to reverse order.');
+      toast.error(err.response?.data?.error || 'Failed to reverse order.');
     } finally { setReversing(false); }
   };
 
@@ -94,6 +97,8 @@ function ViewModal({ orderId, onClose, onReverse, canReverse }) {
   };
 
   return (
+    <>
+    {ConfirmDialog}
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: '#fff', borderRadius: 14, width: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column' }}>
         {loading ? (
@@ -189,6 +194,7 @@ function ViewModal({ orderId, onClose, onReverse, canReverse }) {
         )}
       </div>
     </div>
+    </>
   );
 }
 
