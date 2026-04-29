@@ -347,7 +347,7 @@ export default function SalesReport() {
           <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Location</div>
           <select value={location} onChange={e => setLocation(e.target.value)} style={{ ...inputStyle, paddingRight: 28 }}>
             <option value="all">All Locations</option>
-            <option value="restaurant">Restaurant (Table)</option>
+            <option value="kitchen">Kitchen</option>
             <option value="bar">Bar</option>
             <option value="lodge">Lodge (Room Service)</option>
           </select>
@@ -371,10 +371,10 @@ export default function SalesReport() {
 
       {/* Summary cards */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
-        <StatCard label="Total Orders"    value={closed.length}          sub={`${reversed.length} reversed`}         gradient="linear-gradient(135deg,#2563eb,#1d4ed8)" icon="🧾" />
-        <StatCard label="Total Revenue"   value={`$${totalRev.toFixed(2)}`} sub="closed orders only"                gradient="linear-gradient(135deg,#16a34a,#15803d)" icon="💰" />
-        <StatCard label="Table Revenue"   value={`$${tableRev.toFixed(2)}`} sub={`${closed.filter(r=>r.type==='table').length} orders`} gradient="linear-gradient(135deg,#d97706,#b45309)" icon="🍽️" />
-        <StatCard label="Room Revenue"    value={`$${roomRev.toFixed(2)}`}  sub={`${closed.filter(r=>r.type==='room_service').length} orders`} gradient="linear-gradient(135deg,#7c3aed,#6d28d9)" icon="🛏️" />
+        <StatCard label="Total Orders"  value={closed.length}               sub={`${reversed.length} reversed`}  gradient="linear-gradient(135deg,#2563eb,#1d4ed8)" icon="🧾" />
+        <StatCard label="Total Revenue" value={`$${totalRev.toFixed(2)}`}   sub={location === 'kitchen' ? 'Kitchen items only' : location === 'bar' ? 'Bar items only' : location === 'lodge' ? 'Lodge only' : 'All locations'} gradient="linear-gradient(135deg,#16a34a,#15803d)" icon="💰" />
+        <StatCard label={location === 'bar' ? 'Bar Revenue' : location === 'lodge' ? 'Lodge Revenue' : 'Kitchen Revenue'} value={`$${tableRev.toFixed(2)}`} sub={`${closed.filter(r=>r.type==='table').length} table orders`} gradient="linear-gradient(135deg,#d97706,#b45309)" icon={location === 'bar' ? '🍺' : location === 'lodge' ? '🛏️' : '🍽️'} />
+        <StatCard label="Room Revenue"  value={`$${roomRev.toFixed(2)}`}    sub={`${closed.filter(r=>r.type==='room_service').length} room orders`} gradient="linear-gradient(135deg,#7c3aed,#6d28d9)" icon="🛏️" />
       </div>
 
       {/* Tabs */}

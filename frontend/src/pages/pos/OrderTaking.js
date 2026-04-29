@@ -182,6 +182,10 @@ export default function OrderTaking() {
         orderNumber = res.data.order_number;
       }
 
+      // Refresh existing items BEFORE showing overlay so cart is up to date
+      const updated = await axios.get(`${API}/orders/${orderId}`);
+      setExistingOrder(updated.data);
+      setExistingItems(updated.data.items || []);
       setCart([]);
       setConfirmation({ orderId, orderNumber, kitchenItems, barItems });
     } catch (err) {
@@ -402,20 +406,13 @@ export default function OrderTaking() {
             {/* Action buttons */}
             <div style={{ padding: '0 28px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
-                onClick={() => navigate(`/pos/payment/${confirmation.orderId}`)}
+                onClick={() => navigate(`/pos/billing/${confirmation.orderId}`)}
                 style={{ width: '100%', padding: '13px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                 Pay Now
               </button>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button
-                  onClick={() => {
-                    const oid = confirmation.orderId;
-                    setConfirmation(null);
-                    axios.get(`${API}/orders/${oid}`).then(r => {
-                      setExistingOrder(r.data);
-                      setExistingItems(r.data.items || []);
-                    }).catch(() => {});
-                  }}
+                  onClick={() => setConfirmation(null)}
                   style={{ flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                   + Add Items
                 </button>

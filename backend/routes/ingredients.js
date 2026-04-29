@@ -52,11 +52,11 @@ router.post('/', auth, (req, res) => {
 
 router.put('/:id', auth, (req, res) => {
   try {
-    const { name, category_id, unit, location, reorder_level, status } = req.body;
+    const { name, category_id, unit, reorder_level, status } = req.body;
     db.prepare(`
-      UPDATE ingredients SET name=?, category_id=?, unit=?, location=?, reorder_level=?, status=?, updated_at=datetime('now')
+      UPDATE ingredients SET name=?, category_id=?, unit=?, reorder_level=?, status=?, updated_at=datetime('now')
       WHERE id=?
-    `).run(name, category_id || null, unit, location, parseFloat(reorder_level || 0), status || 'Active', req.params.id);
+    `).run(name, category_id || null, unit, parseFloat(reorder_level || 0), status || 'Active', req.params.id);
     res.json({ message: 'Updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

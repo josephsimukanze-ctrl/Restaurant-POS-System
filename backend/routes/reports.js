@@ -65,36 +65,56 @@ router.get('/room-revenue', auth, (req, res) => {
 router.get('/transactions', auth, (req, res) => {
   try {
     const { from, to, cashier_id, location } = req.query;
-    let sql = `
-      SELECT o.id, o.order_number, o.type, o.status, o.subtotal, o.total_amount,
-             o.created_at, o.notes,
-             t.number as table_number,
-             b.guest_name,
-             u.first_name || ' ' || u.last_name as cashier_name,
-             COUNT(oi.id) as item_count
-      FROM orders o
-      LEFT JOIN restaurant_tables t ON t.id = o.table_id
-      LEFT JOIN bookings b          ON b.id = o.booking_id
-      LEFT JOIN users u             ON u.id = o.created_by
-      LEFT JOIN order_items oi      ON oi.order_id = o.id
-      WHERE o.status IN ('closed','reversed')
-      AND (? IS NULL OR date(o.created_at) >= ?)
-      AND (? IS NULL OR date(o.created_at) <= ?)
-    `;
     const params = [from || null, from || null, to || null, to || null];
 
-    if (cashier_id) { sql += ' AND o.created_by = ?'; params.push(cashier_id); }
-    if (location === 'restaurant') { sql += " AND o.type = 'table'"; }
-    if (location === 'lodge')      { sql += " AND o.type = 'room_service'"; }
-    if (location === 'bar') {
-      sql += ` AND EXISTS (
-        SELECT 1 FROM order_items oi2
-        JOIN menu_items mi2 ON mi2.id = oi2.menu_item_id
-        WHERE oi2.order_id = o.id AND mi2.routes_to = 'bar'
-      )`;
+    let sql;
+
+    if (location === 'kitchen' || location === 'bar') {
+      // Item-level filter: show partial order total for matching items only
+      const routesTo = location === 'kitchen' ? 'kitchen' : 'bar';
+      sql = `
+        SELECT o.id, o.order_number, o.type, o.status, o.created_at, o.notes,
+               t.number as table_number,
+               b.guest_name,
+               u.first_name || ' ' || u.last_name as cashier_name,
+               COUNT(oi.id) as item_count,
+               COALESCE(SUM(oi.line_total), 0) as total_amount,
+               COALESCE(SUM(oi.line_total), 0) as subtotal
+        FROM orders o
+        JOIN order_items oi  ON oi.order_id = o.id
+        JOIN menu_items mi   ON mi.id = oi.menu_item_id AND mi.routes_to = '${routesTo}'
+        LEFT JOIN restaurant_tables t ON t.id = o.table_id
+        LEFT JOIN bookings b          ON b.id = o.booking_id
+        LEFT JOIN users u             ON u.id = o.created_by
+        WHERE o.status IN ('closed','reversed')
+        AND (? IS NULL OR date(o.created_at) >= ?)
+        AND (? IS NULL OR date(o.created_at) <= ?)
+      `;
+      if (cashier_id) { sql += ' AND o.created_by = ?'; params.push(cashier_id); }
+      sql += ' GROUP BY o.id HAVING item_count > 0 ORDER BY o.created_at DESC';
+    } else {
+      // Order-level filter: use full order total
+      sql = `
+        SELECT o.id, o.order_number, o.type, o.status, o.subtotal, o.total_amount,
+               o.created_at, o.notes,
+               t.number as table_number,
+               b.guest_name,
+               u.first_name || ' ' || u.last_name as cashier_name,
+               COUNT(oi.id) as item_count
+        FROM orders o
+        LEFT JOIN restaurant_tables t ON t.id = o.table_id
+        LEFT JOIN bookings b          ON b.id = o.booking_id
+        LEFT JOIN users u             ON u.id = o.created_by
+        LEFT JOIN order_items oi      ON oi.order_id = o.id
+        WHERE o.status IN ('closed','reversed')
+        AND (? IS NULL OR date(o.created_at) >= ?)
+        AND (? IS NULL OR date(o.created_at) <= ?)
+      `;
+      if (cashier_id) { sql += ' AND o.created_by = ?'; params.push(cashier_id); }
+      if (location === 'lodge') { sql += " AND o.type = 'room_service'"; }
+      sql += ' GROUP BY o.id ORDER BY o.created_at DESC';
     }
 
-    sql += ' GROUP BY o.id ORDER BY o.created_at DESC';
     res.json(db.prepare(sql).all(...params));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
