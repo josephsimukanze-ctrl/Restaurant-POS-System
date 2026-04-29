@@ -47,6 +47,7 @@ import Tables from './pages/setup/Tables';
 import Users from './pages/setup/Users';
 import Suppliers from './pages/setup/Suppliers';
 import Categories from './pages/setup/Categories';
+import CloudSync from './pages/setup/CloudSync';
 
 // Accounting
 import AccountPayables from './pages/accounting/AccountPayables';
@@ -141,6 +142,7 @@ function AppRoutes() {
         <Route path="/setup/room-types" element={<RoomTypes />} />
         <Route path="/setup/tables" element={<Tables />} />
         <Route path="/setup/users" element={<Users />} />
+        <Route path="/setup/cloud-sync" element={<CloudSync />} />
         <Route path="/setup/suppliers" element={<Suppliers />} />
         <Route path="/setup/categories" element={<Categories />} />
 

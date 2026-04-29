@@ -247,6 +247,14 @@ router.post('/force-resync', (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ── POST /api/sync/reset — wipe sync config so Setup screen appears ───────────
+router.post('/reset', (req, res) => {
+  try {
+    syncConfig.setConfig({ tenantId: null, branchId: null, isConfigured: false, vps_url: null, lastPullTime: null });
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── GET /api/sync/trial-status ────────────────────────────────────────────────
 router.get('/trial-status', (_req, res) => {
   try {

@@ -64,6 +64,7 @@ const navItems = [
       { label: 'Suppliers',    path: '/setup/suppliers' },
       { label: 'Categories',   path: '/setup/categories' },
       { label: 'Users',        path: '/setup/users' },
+      { label: 'Cloud Sync',   path: '/setup/cloud-sync' },
     ]
   },
 ];

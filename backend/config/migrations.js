@@ -416,16 +416,7 @@ function initTenantDb(db) {
     );
   `);
 
-  // ── Seed default admin if no users exist ──────────────────────────────────
-  const count = db.prepare('SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL').get();
-  if (count.n === 0) {
-    const hash = bcrypt.hashSync('admin123', 10);
-    db.prepare(
-      `INSERT OR IGNORE INTO users (first_name, last_name, email, password, role, permissions, sync_id)
-       VALUES ('Admin', 'User', 'admin@restaurant.com', ?, 'Administrator', '[]', ?)`
-    ).run(hash, crypto.randomUUID());
-    console.log('[init] Default admin created: admin@restaurant.com / admin123');
-  }
+  // No default admin — Setup flow handles first-time admin creation
 }
 
 module.exports = { initTenantDb };
