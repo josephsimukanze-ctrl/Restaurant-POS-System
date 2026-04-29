@@ -33,7 +33,7 @@ jobs:
           script: |
             cd /var/www/restaurant-pos/backend
             npm install --production
-            pm2 describe restaurant-tenant > /dev/null 2>&1 && pm2 restart restaurant-tenant || pm2 start server-tenant.js --name restaurant-tenant
+            pm2 describe restaurant-tenant > /dev/null 2>&1 && pm2 restart restaurant-tenant --update-env || pm2 start server-tenant.js --name restaurant-tenant
             pm2 save
 
   deploy-web:
