@@ -122,6 +122,12 @@ function createSplashWindow() {
     webPreferences: { nodeIntegration: false },
   });
   splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+  splashWindow.webContents.once('did-finish-load', () => {
+    const ver = `v${app.getVersion()}`;
+    splashWindow.webContents.executeJavaScript(
+      `var el=document.querySelector('.version');if(el)el.textContent=${JSON.stringify(ver)};`
+    ).catch(() => {});
+  });
   splashWindow.on('closed', () => { splashWindow = null; });
 }
 

@@ -2,12 +2,43 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 
+// GET history — optionally filtered by location
 router.get('/', auth, (req, res) => {
   try {
-    res.json(db.prepare('SELECT * FROM stock_counts ORDER BY created_at DESC').all());
+    const { location } = req.query;
+    let sql = `
+      SELECT sc.*, u.first_name || ' ' || u.last_name as created_by_name,
+             COUNT(sci.id) as item_count,
+             SUM(CASE WHEN sci.variance <> 0 THEN 1 ELSE 0 END) as variance_count,
+             COALESCE(SUM(ABS(sci.variance) * COALESCE(i.avg_cost, 0)), 0) as variance_value
+      FROM stock_counts sc
+      LEFT JOIN users u ON u.id = sc.created_by
+      LEFT JOIN stock_count_items sci ON sci.count_id = sc.id
+      LEFT JOIN ingredients i ON i.id = sci.ingredient_id
+      WHERE 1=1
+    `;
+    const params = [];
+    if (location) { sql += ' AND sc.location = ?'; params.push(location); }
+    sql += ' GROUP BY sc.id ORDER BY sc.created_at DESC LIMIT 60';
+    res.json(db.prepare(sql).all(...params));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// GET items for a specific count session
+router.get('/:id/items', auth, (req, res) => {
+  try {
+    const items = db.prepare(`
+      SELECT sci.*, i.name as ingredient_name, i.unit, i.avg_cost
+      FROM stock_count_items sci
+      JOIN ingredients i ON i.id = sci.ingredient_id
+      WHERE sci.count_id = ?
+      ORDER BY i.name
+    `).all(req.params.id);
+    res.json(items);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// POST — submit a new stock count
 router.post('/', auth, (req, res) => {
   try {
     const { location, count_date, items } = req.body;
@@ -15,22 +46,26 @@ router.post('/', auth, (req, res) => {
     db.transaction(() => {
       const info = db.prepare(
         'INSERT INTO stock_counts (count_date, location, status, created_by) VALUES (?,?,?,?)'
-      ).run(count_date || new Date().toISOString().slice(0,10), location, 'posted', req.user.id);
+      ).run(count_date || new Date().toISOString().slice(0, 10), location, 'posted', req.user.id);
       const countId = info.lastInsertRowid;
 
       for (const item of (items || [])) {
-        const stockField = location + '_stock';
-        const ing = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
-        const systemQty   = ing ? (ing[stockField] || 0) : 0;
+        const stockField  = location + '_stock';
+        const ing         = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
+        const systemQty   = ing ? parseFloat(ing[stockField] || 0) : 0;
         const physicalQty = parseFloat(item.physical_qty || 0);
-        const variance    = physicalQty - systemQty;
+        const variance    = parseFloat((physicalQty - systemQty).toFixed(6));
 
-        db.prepare('INSERT INTO stock_count_items (count_id, ingredient_id, system_qty, physical_qty, variance) VALUES (?,?,?,?,?)').run(countId, item.ingredient_id, systemQty, physicalQty, variance);
+        db.prepare(
+          'INSERT INTO stock_count_items (count_id, ingredient_id, system_qty, physical_qty, variance) VALUES (?,?,?,?,?)'
+        ).run(countId, item.ingredient_id, systemQty, physicalQty, variance);
 
-        // Adjust stock to physical count
         db.prepare(`UPDATE ingredients SET ${stockField}=?, updated_at=datetime('now') WHERE id=?`).run(physicalQty, item.ingredient_id);
-        if (variance !== 0) {
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type, notes) VALUES (?,?,?,?,?,?,?)').run(item.ingredient_id, location, 'adjustment', variance, countId, 'stock_count', 'Physical count adjustment');
+
+        if (Math.abs(variance) > 0.0001) {
+          db.prepare(
+            'INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type, notes) VALUES (?,?,?,?,?,?,?)'
+          ).run(item.ingredient_id, location, 'adjustment', variance, countId, 'stock_count', 'Physical count adjustment');
         }
       }
     })();

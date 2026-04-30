@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess } from 'react-icons/md';
+import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 
@@ -223,11 +224,39 @@ export default function SIV() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Store Issue Vouchers (SIV)</h2>
-        {!showForm && (
-          <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-            <MdAdd /> New SIV
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={() => {
+            const fmt = v => parseFloat(v||0).toFixed(3);
+            const DEST = { kitchen: { bg:'#dcfce7', color:'#15803d' }, bar: { bg:'#fef3c7', color:'#b45309' } };
+            const tRows = sivs.map((s,i) => {
+              const dc = DEST[s.to_location] || DEST.kitchen;
+              return `<tr style="${i%2===1?'background:#fafafa':''}">
+                <td style="font-weight:700">${s.siv_number}</td>
+                <td>${s.date}</td>
+                <td style="font-weight:700;color:#6366f1">Store</td>
+                <td>→</td>
+                <td style="font-weight:700;color:${dc.color};text-transform:capitalize">${s.to_location}</td>
+                <td>${s.notes||'—'}</td>
+              </tr>`;
+            }).join('');
+            openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+              ${header('Store Issue Vouchers (SIV)', 'Stock', `${fromDate} — ${toDate}`)}
+              <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+                <div class="stat"><div class="stat-lbl">Total SIVs</div><div class="stat-val">${sivs.length}</div></div>
+                <div class="stat"><div class="stat-lbl">Period</div><div class="stat-val" style="font-size:13px">${fromDate} — ${toDate}</div></div>
+              </div>
+              <table><thead><tr><th>SIV Number</th><th>Date</th><th>From</th><th></th><th>To</th><th>Notes</th></tr></thead>
+              <tbody>${tRows}</tbody>
+              </table>${footer()}</body></html>`);
+          }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdPrint /> Print
           </button>
-        )}
+          {!showForm && (
+            <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <MdAdd /> New SIV
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Date filter */}

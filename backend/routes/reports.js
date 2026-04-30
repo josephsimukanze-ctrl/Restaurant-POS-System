@@ -26,8 +26,20 @@ router.get('/profit', auth, (req, res) => {
     const rows = db.prepare(`
       SELECT
         date(o.created_at) as date,
-        SUM(o.total_amount) as revenue,
-        SUM(bl.qty_used * i.avg_cost) as ingredient_cost
+        COALESCE(SUM(o.total_amount), 0) as revenue,
+        COALESCE(SUM(bl.qty_used * i.avg_cost), 0) as ingredient_cost,
+        COALESCE((
+          SELECT SUM(cr.difference)
+          FROM cash_reports cr
+          WHERE cr.date = date(o.created_at)
+        ), 0) as cash_difference,
+        COALESCE((
+          SELECT SUM(sci.variance * COALESCE(ing.avg_cost, 0))
+          FROM stock_count_items sci
+          JOIN stock_counts sc ON sc.id = sci.count_id
+          JOIN ingredients ing ON ing.id = sci.ingredient_id
+          WHERE sc.count_date = date(o.created_at)
+        ), 0) as stock_variance_value
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       JOIN bom_log bl ON bl.order_item_id = oi.id

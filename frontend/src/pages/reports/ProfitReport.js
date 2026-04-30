@@ -27,10 +27,12 @@ export default function ProfitReport() {
 
   useEffect(() => { load(); }, []);
 
-  const totalRevenue = rows.reduce((s, r) => s + parseFloat(r.revenue || 0), 0);
-  const totalCost    = rows.reduce((s, r) => s + parseFloat(r.ingredient_cost || 0), 0);
-  const totalProfit  = totalRevenue - totalCost;
-  const margin       = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+  const totalRevenue  = rows.reduce((s, r) => s + parseFloat(r.revenue || 0), 0);
+  const totalCost     = rows.reduce((s, r) => s + parseFloat(r.ingredient_cost || 0), 0);
+  const totalCashDiff = rows.reduce((s, r) => s + parseFloat(r.cash_difference || 0), 0);
+  const totalStockVar = rows.reduce((s, r) => s + parseFloat(r.stock_variance_value || 0), 0);
+  const totalProfit   = totalRevenue - totalCost + totalCashDiff + totalStockVar;
+  const margin        = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
   const chartData = [...rows].reverse().map(r => ({
     date:    new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -45,7 +47,8 @@ export default function ProfitReport() {
     const fmt = v => parseFloat(v || 0).toFixed(2);
     const tRows = rows.map((r, i) => {
       const rev = parseFloat(r.revenue||0), cost = parseFloat(r.ingredient_cost||0);
-      const profit = rev - cost, mgn = rev > 0 ? (profit/rev*100) : 0;
+      const cashD = parseFloat(r.cash_difference||0), stockV = parseFloat(r.stock_variance_value||0);
+      const profit = rev - cost + cashD + stockV, mgn = rev > 0 ? (profit/rev*100) : 0;
       return `<tr style="${i%2===1?'background:#fafafa':''}">
         <td>${new Date(r.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</td>
         <td style="text-align:right;color:#2563eb">$${fmt(rev)}</td>
@@ -132,7 +135,7 @@ export default function ProfitReport() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Date', 'Revenue', 'Ingredient Cost', 'Gross Profit', 'Margin'].map(h => (
+              {['Date', 'Revenue', 'Ingredient Cost', 'Cash Diff', 'Stock Variance', 'Gross Profit', 'Margin'].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
               ))}
             </tr>
@@ -143,7 +146,9 @@ export default function ProfitReport() {
             {rows.map(row => {
               const rev    = parseFloat(row.revenue || 0);
               const cost   = parseFloat(row.ingredient_cost || 0);
-              const profit = rev - cost;
+              const cashD  = parseFloat(row.cash_difference || 0);
+              const stockV = parseFloat(row.stock_variance_value || 0);
+              const profit = rev - cost + cashD + stockV;
               const mgn    = rev > 0 ? (profit / rev) * 100 : 0;
               const mgnColor = mgn >= 60 ? '#10b981' : mgn >= 40 ? '#f59e0b' : '#ef4444';
               return (
@@ -153,6 +158,8 @@ export default function ProfitReport() {
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600, color: '#3b82f6' }}>${rev.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 14, color: '#ef4444' }}>${cost.toFixed(2)}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, color: cashD >= 0 ? '#15803d' : '#dc2626', fontWeight: 600 }}>{cashD !== 0 ? `${cashD >= 0 ? '+' : ''}$${cashD.toFixed(2)}` : '—'}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, color: stockV >= 0 ? '#15803d' : '#dc2626', fontWeight: 600 }}>{stockV !== 0 ? `${stockV >= 0 ? '+' : ''}$${stockV.toFixed(2)}` : '—'}</td>
                   <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 700, color: profit >= 0 ? '#10b981' : '#ef4444' }}>${profit.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -172,6 +179,8 @@ export default function ProfitReport() {
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13 }}>Total</td>
                 <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 14, color: '#3b82f6' }}>${totalRevenue.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 14, color: '#ef4444' }}>${totalCost.toFixed(2)}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: totalCashDiff >= 0 ? '#15803d' : '#dc2626' }}>{totalCashDiff !== 0 ? `${totalCashDiff >= 0 ? '+' : ''}$${totalCashDiff.toFixed(2)}` : '—'}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: totalStockVar >= 0 ? '#15803d' : '#dc2626' }}>{totalStockVar !== 0 ? `${totalStockVar >= 0 ? '+' : ''}$${totalStockVar.toFixed(2)}` : '—'}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 14, color: totalProfit >= 0 ? '#10b981' : '#ef4444' }}>${totalProfit.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: marginColor }}>{margin.toFixed(1)}%</td>
               </tr>

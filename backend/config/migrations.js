@@ -415,6 +415,17 @@ function initTenantDb(db) {
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- ── Order Audit Log (cancel + reversal trail) ─────────────────────────────
+    CREATE TABLE IF NOT EXISTS order_audit_log (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id     INTEGER NOT NULL REFERENCES orders(id),
+      action       TEXT NOT NULL,
+      reason       TEXT,
+      requested_by INTEGER REFERENCES users(id),
+      approved_by  INTEGER REFERENCES users(id),
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     -- ── Cash Reports (end-of-shift till reconciliation per cashier) ────────────
     CREATE TABLE IF NOT EXISTS cash_reports (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,

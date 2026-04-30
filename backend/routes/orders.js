@@ -182,6 +182,51 @@ router.post('/:id/items', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Cancel an OPEN order — requires manager password + mandatory reason
+router.post('/:id/cancel', auth, async (req, res) => {
+  try {
+    const { manager_password, reason } = req.body;
+    if (!reason || !reason.trim()) return res.status(400).json({ error: 'A reason is required to cancel an order' });
+    if (!manager_password)         return res.status(400).json({ error: 'Manager password is required' });
+
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+    if (!order)                    return res.status(404).json({ error: 'Order not found' });
+    if (order.status !== 'open')   return res.status(400).json({ error: 'Only open orders can be cancelled' });
+
+    // Verify manager/admin password
+    const bcrypt = require('bcrypt');
+    const managers = db.prepare("SELECT * FROM users WHERE role IN ('Manager','Administrator') AND status='Active'").all();
+    let approvedBy = null;
+    for (const mgr of managers) {
+      if (await bcrypt.compare(manager_password, mgr.password)) { approvedBy = mgr.id; break; }
+    }
+    if (!approvedBy) return res.status(401).json({ error: 'Invalid manager password' });
+
+    db.transaction(() => {
+      // Restore any BOM deductions already made for this order
+      const bomLogs = db.prepare(`
+        SELECT bl.* FROM bom_log bl
+        JOIN order_items oi ON oi.id = bl.order_item_id
+        WHERE oi.order_id = ?
+      `).all(order.id);
+      for (const log of bomLogs) {
+        const stockField = log.location + '_stock';
+        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
+      }
+
+      // Mark order cancelled
+      db.prepare("UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE id=?").run(order.id);
+
+      // Audit log
+      db.prepare(
+        "INSERT INTO order_audit_log (order_id, action, reason, requested_by, approved_by) VALUES (?,?,?,?,?)"
+      ).run(order.id, 'cancel', reason.trim(), req.user.id, approvedBy);
+    })();
+
+    res.json({ message: 'Order cancelled' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Reverse a closed order — restores stock, marks reversed, removes CR
 router.post('/:id/reverse', auth, (req, res) => {
   try {

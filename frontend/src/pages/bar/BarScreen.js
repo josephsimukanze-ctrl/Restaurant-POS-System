@@ -16,7 +16,7 @@ function elapsed(createdAt) {
 function urgencyColor(createdAt) {
   const mins = (Date.now() - new Date(createdAt).getTime()) / 60000;
   if (mins > 15) return '#ef4444';
-  if (mins > 8)  return '#f59e0b';
+  if (mins > 8)  return '#7c3aed';
   return '#10b981';
 }
 
@@ -66,7 +66,7 @@ export default function BarScreen() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <MdLocalBar style={{ fontSize: 32, color: '#f59e0b' }} />
+          <MdLocalBar style={{ fontSize: 32, color: '#7c3aed' }} />
           <div>
             <h1 style={{ margin: 0, fontSize: 22, color: '#fff' }}>Bar Screen</h1>
             <div style={{ fontSize: 12, color: '#64748b' }}>{lastUpdate ? `Updated ${elapsed(lastUpdate)}` : 'Loading...'}</div>
@@ -83,7 +83,7 @@ export default function BarScreen() {
       {/* Stats */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Active Orders', value: orders.length,                                                                    color: '#f59e0b' },
+          { label: 'Active Orders', value: orders.length,                                                                    color: '#7c3aed' },
           { label: 'Total Drinks',  value: orders.reduce((s, o) => s + o.items.length, 0),                                   color: '#fb923c' },
           { label: 'Ready',         value: orders.reduce((s, o) => s + o.items.filter(i => i.status === 'ready').length, 0), color: '#10b981' },
         ].map(s => (
@@ -98,7 +98,7 @@ export default function BarScreen() {
 
       {!loading && orders.length === 0 && (
         <div style={{ textAlign: 'center', padding: 60, color: '#334155' }}>
-          <MdLocalBar style={{ fontSize: 64, marginBottom: 12, color: '#f59e0b' }} />
+          <MdLocalBar style={{ fontSize: 64, marginBottom: 12, color: '#7c3aed' }} />
           <div style={{ fontSize: 18, fontWeight: 600, color: '#64748b' }}>No active bar orders</div>
           <div style={{ fontSize: 14, color: '#475569', marginTop: 6 }}>New drink orders will appear here automatically</div>
         </div>
@@ -128,18 +128,18 @@ export default function BarScreen() {
               <div style={{ padding: '12px 16px' }}>
                 {order.items.map(item => (
                   <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, opacity: item.status === 'ready' ? 0.5 : 1 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, background: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#f59e0b', flexShrink: 0 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#7c3aed', flexShrink: 0 }}>
                       {item.qty}×
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: item.status === 'ready' ? '#64748b' : '#fff', textDecoration: item.status === 'ready' ? 'line-through' : 'none' }}>
                         {item.item_name}
                       </div>
-                      {item.modifier_summary && <div style={{ fontSize: 12, color: '#f59e0b', marginTop: 1 }}>{item.modifier_summary}</div>}
+                      {item.modifier_summary && <div style={{ fontSize: 12, color: '#7c3aed', marginTop: 1 }}>{item.modifier_summary}</div>}
                       {item.notes && <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic', marginTop: 1 }}>{item.notes}</div>}
                     </div>
                     {item.status !== 'ready' ? (
-                      <button onClick={() => markReady(item.id)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f59e0b', border: 'none', color: '#000', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <button onClick={() => markReady(item.id)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#7c3aed', border: 'none', color: '#000', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <MdCheck size={20} />
                       </button>
                     ) : (
@@ -154,7 +154,7 @@ export default function BarScreen() {
               {/* Mark all ready */}
               {!allReady && (
                 <div style={{ padding: '0 16px 16px' }}>
-                  <button onClick={() => markAllReady(order)} style={{ width: '100%', padding: '10px', background: '#f59e0b', border: 'none', borderRadius: 8, color: '#000', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <button onClick={() => markAllReady(order)} style={{ width: '100%', padding: '10px', background: '#7c3aed', border: 'none', borderRadius: 8, color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                     <MdCheck /> Mark All Ready
                   </button>
                 </div>
