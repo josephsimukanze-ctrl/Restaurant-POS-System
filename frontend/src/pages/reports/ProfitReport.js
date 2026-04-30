@@ -36,12 +36,19 @@ export default function ProfitReport() {
   const totalProfit   = totalGross - totalPVExp;
   const margin        = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
-  const chartData = [...rows].reverse().map(r => ({
-    date:    new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    revenue: parseFloat(r.revenue || 0),
-    cost:    parseFloat(r.ingredient_cost || 0),
-    profit:  parseFloat(r.revenue || 0) - parseFloat(r.ingredient_cost || 0),
-  }));
+  const chartData = [...rows].reverse().map(r => {
+    const rev    = parseFloat(r.revenue || 0);
+    const cost   = parseFloat(r.ingredient_cost || 0);
+    const cashD  = parseFloat(r.cash_difference || 0);
+    const stockV = parseFloat(r.stock_variance_value || 0);
+    const pvExp  = parseFloat(r.pv_expenses || 0);
+    return {
+      date:       new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      revenue:    rev,
+      cost:       cost,
+      net_profit: rev - cost + cashD + stockV - pvExp,
+    };
+  });
 
   const marginColor = margin >= 60 ? '#10b981' : margin >= 40 ? '#f59e0b' : '#ef4444';
 
@@ -76,7 +83,7 @@ export default function ProfitReport() {
 
   return (
     <div style={{ padding: 32 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Profit Report</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <input type="date" value={range.from} onChange={e => setRange(p => ({ ...p, from: e.target.value }))}
@@ -107,10 +114,6 @@ export default function ProfitReport() {
           <div style={{ fontSize: 22, fontWeight: 700, color: totalGross >= 0 ? '#10b981' : '#ef4444' }}>${totalGross.toFixed(2)}</div>
           <div style={{ fontSize: 12, color: '#64748b' }}>Gross Profit</div>
         </div>
-        <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: '4px solid #ef4444', minWidth: 140 }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444' }}>${totalPVExp.toFixed(2)}</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>PV Expenses</div>
-        </div>
         <div style={{ background: totalProfit >= 0 ? '#f0fdf4' : '#fef2f2', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalProfit >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 800, color: totalProfit >= 0 ? '#15803d' : '#dc2626' }}>${totalProfit.toFixed(2)}</div>
           <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>Net Profit</div>
@@ -133,9 +136,9 @@ export default function ProfitReport() {
               <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => `$${v}`} />
               <Tooltip formatter={(v, name) => [`$${parseFloat(v).toFixed(2)}`, name.charAt(0).toUpperCase() + name.slice(1)]} />
               <Legend />
-              <Bar dataKey="revenue" fill="#3b82f6" radius={[3, 3, 0, 0]} name="Revenue" />
-              <Bar dataKey="cost"    fill="#ef4444" radius={[3, 3, 0, 0]} name="Cost" />
-              <Bar dataKey="profit"  fill="#10b981" radius={[3, 3, 0, 0]} name="Profit" />
+              <Bar dataKey="revenue"    fill="#3b82f6" radius={[3, 3, 0, 0]} name="Revenue" />
+              <Bar dataKey="cost"       fill="#ef4444" radius={[3, 3, 0, 0]} name="COGS" />
+              <Bar dataKey="net_profit" fill="#10b981" radius={[3, 3, 0, 0]} name="Net Profit" />
             </BarChart>
           </ResponsiveContainer>
         </div>

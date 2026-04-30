@@ -39,7 +39,7 @@ export default function RoomRevenue() {
 
   return (
     <div style={{ padding: 32 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Room Revenue</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <input type="date" value={range.from} onChange={e => setRange(p => ({ ...p, from: e.target.value }))}

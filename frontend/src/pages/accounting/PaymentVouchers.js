@@ -74,7 +74,7 @@ export default function PaymentVouchers() {
 
   return (
     <div style={{ padding: 32 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Payment Vouchers</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={handlePrint} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer', color: '#374151', fontWeight: 600 }}>

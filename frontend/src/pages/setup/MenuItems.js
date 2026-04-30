@@ -171,7 +171,7 @@ export default function MenuItems() {
   return (
     <div style={{ padding: 32 }}>
       {ConfirmDialog}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Menu Items</h2>
         <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
           <MdAdd /> Add Menu Item

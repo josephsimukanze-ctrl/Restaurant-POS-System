@@ -2,57 +2,59 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 
-// GET cash book for a date range — defaults to today
+// GET cash book for a date range
+// Opening balance for a filtered view = stored OB + all transactions BEFORE 'from'
 router.get('/', auth, (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const from  = req.query.from || today;
     const to    = req.query.to   || today;
 
-    // Opening balance from settings
+    // Stored opening balance
     const obRow = db.prepare("SELECT value FROM settings WHERE key='cash_book_opening_balance'").get();
-    const openingBalance = parseFloat(obRow?.value || 0);
+    const storedOB = parseFloat(obRow?.value || 0);
 
-    // Cash receipts (CR) — money in
+    // Calculated opening balance = stored OB + all prior transactions before 'from'
+    const priorCR = db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM cash_receipts WHERE receipt_date < ?").get(from);
+    const priorPV = db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM payment_vouchers WHERE payment_date < ?").get(from);
+    const priorAP = db.prepare(`
+      SELECT COALESCE(SUM(asp.amount),0) AS t FROM ap_supplier_payments asp WHERE asp.payment_date < ?
+    `).get(from);
+
+    const openingBalance = storedOB + parseFloat(priorCR.t) - parseFloat(priorPV.t) - parseFloat(priorAP.t);
+
+    // Transactions within the date range
     const receipts = db.prepare(`
       SELECT 'CR' as type, cr_number as ref, source as description,
              amount as receipt_amount, 0.0 as payment_amount,
              receipt_date as date, created_at
-      FROM cash_receipts
-      WHERE receipt_date BETWEEN ? AND ?
-      ORDER BY created_at
+      FROM cash_receipts WHERE receipt_date BETWEEN ? AND ? ORDER BY created_at
     `).all(from, to);
 
-    // Payment vouchers (PV) — money out
     const pvs = db.prepare(`
       SELECT 'PV' as type, pv_number as ref, payee as description,
              0.0 as receipt_amount, amount as payment_amount,
              payment_date as date, created_at
-      FROM payment_vouchers
-      WHERE payment_date BETWEEN ? AND ?
-      ORDER BY created_at
+      FROM payment_vouchers WHERE payment_date BETWEEN ? AND ? ORDER BY created_at
     `).all(from, to);
 
-    // AP payments (AP) — money out to suppliers
     const apPays = db.prepare(`
-      SELECT 'AP' as type, 'AP-'||aap.id as ref,
+      SELECT 'AP' as type, 'AP-'||asp.id as ref,
              'Payment to '||s.name as description,
-             0.0 as receipt_amount, aap.amount as payment_amount,
-             aap.payment_date as date, aap.created_at
-      FROM ap_payments aap
-      JOIN account_payables ap ON ap.id = aap.ap_id
-      JOIN suppliers s ON s.id = ap.supplier_id
-      WHERE aap.payment_date BETWEEN ? AND ?
-      ORDER BY aap.created_at
+             0.0 as receipt_amount, asp.amount as payment_amount,
+             asp.payment_date as date, asp.created_at
+      FROM ap_supplier_payments asp
+      JOIN suppliers s ON s.id = asp.supplier_id
+      WHERE asp.payment_date BETWEEN ? AND ? ORDER BY asp.created_at
     `).all(from, to);
 
-    // Merge and sort all entries
+    // Merge and sort
     const all = [...receipts, ...pvs, ...apPays].sort((a, b) => {
       const d = a.date.localeCompare(b.date);
       return d !== 0 ? d : (a.created_at || '').localeCompare(b.created_at || '');
     });
 
-    // Compute running balance starting from opening balance
+    // Running balance from opening
     let balance = openingBalance;
     const entries = all.map(e => {
       balance += parseFloat(e.receipt_amount || 0) - parseFloat(e.payment_amount || 0);
@@ -63,7 +65,8 @@ router.get('/', auth, (req, res) => {
     const totalOut = [...pvs, ...apPays].reduce((s, r) => s + parseFloat(r.payment_amount || 0), 0);
 
     res.json({
-      opening_balance:  openingBalance,
+      stored_opening:   storedOB,
+      opening_balance:  parseFloat(openingBalance.toFixed(2)),
       entries,
       total_in:         parseFloat(totalIn.toFixed(2)),
       total_out:        parseFloat(totalOut.toFixed(2)),
@@ -72,7 +75,7 @@ router.get('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Set opening balance (manager/admin only)
+// Set stored opening balance
 router.put('/opening-balance', auth, (req, res) => {
   try {
     const val = parseFloat(req.body.value) || 0;

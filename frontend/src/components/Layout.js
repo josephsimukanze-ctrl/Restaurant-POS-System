@@ -17,34 +17,34 @@ const NAV_TEXT   = '#8fa3d4';
 const HOVER_BG   = 'rgba(255,255,255,0.07)';
 
 const navItems = [
-  { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard /> },
-  { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant />,
+  { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard />, perm: null },
+  { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant />, perm: 'POS',
     children: [
       { label: 'Floor Plan', path: '/pos' },
       { label: 'Z-Report',   path: '/pos/z-report' },
     ]
   },
-  { label: 'Kitchen',    path: '/kitchen',             icon: <MdKitchen />,
+  { label: 'Kitchen',    path: '/kitchen',             icon: <MdKitchen />, perm: 'Kitchen',
     children: [
       { label: 'Kitchen Screen', path: '/kitchen' },
       { label: 'Consumption',    path: '/kitchen/consumption' },
       { label: 'Stock Count',    path: '/kitchen/stock-count' },
     ]
   },
-  { label: 'Bar',        path: '/bar',                 icon: <MdLocalBar />,
+  { label: 'Bar',        path: '/bar',                 icon: <MdLocalBar />, perm: 'Bar',
     children: [
       { label: 'Bar Screen',  path: '/bar' },
       { label: 'Consumption', path: '/bar/consumption' },
       { label: 'Stock Count', path: '/bar/stock-count' },
     ]
   },
-  { label: 'Lodge',      path: '/lodge',               icon: <MdHotel />,
+  { label: 'Lodge',      path: '/lodge',               icon: <MdHotel />, perm: 'FrontDesk',
     children: [
       { label: 'Front Desk', path: '/lodge' },
       { label: 'Check In',   path: '/lodge/check-in' },
     ]
   },
-  { label: 'Stock',      path: '/stock/store',         icon: <MdWarehouse />,
+  { label: 'Stock',      path: '/stock/store',         icon: <MdWarehouse />, perm: 'StoreInventory',
     children: [
       { label: 'Store Inventory',   path: '/stock/store' },
       { label: 'Kitchen Inventory', path: '/stock/kitchen' },
@@ -53,7 +53,7 @@ const navItems = [
       { label: 'SIV',               path: '/stock/siv' },
     ]
   },
-  { label: 'Accounting', path: '/accounting/payables', icon: <MdAccountBalance />,
+  { label: 'Accounting', path: '/accounting/payables', icon: <MdAccountBalance />, perm: 'AccountPayables',
     children: [
       { label: 'Account Payables', path: '/accounting/payables' },
       { label: 'Payment Vouchers', path: '/accounting/vouchers' },
@@ -62,7 +62,7 @@ const navItems = [
       { label: 'Cash Book',        path: '/accounting/cash-book' },
     ]
   },
-  { label: 'Reports',    path: '/reports/sales',       icon: <MdBarChart />,
+  { label: 'Reports',    path: '/reports/sales',       icon: <MdBarChart />, perm: 'SalesReport',
     children: [
       { label: 'Sales Report',  path: '/reports/sales' },
       { label: 'Profit Report', path: '/reports/profit' },
@@ -70,7 +70,7 @@ const navItems = [
       { label: 'Stock Report',  path: '/reports/stock' },
     ]
   },
-  { label: 'Setup',      path: '/setup/ingredients',   icon: <MdSettings />,
+  { label: 'Setup',      path: '/setup/ingredients',   icon: <MdSettings />, perm: 'Ingredients',
     children: [
       { label: 'Ingredients', path: '/setup/ingredients' },
       { label: 'Menu Items',  path: '/setup/menu-items' },
@@ -103,7 +103,7 @@ function LiveClock() {
 }
 
 export default function Layout({ children }) {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPageAccess, isAllAccess } = useAuth();
   const location  = useLocation();
   const navigate  = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -173,7 +173,7 @@ export default function Layout({ children }) {
 
         {/* Nav */}
         <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
-          {navItems.map(item => {
+          {navItems.filter(item => !item.perm || isAllAccess() || hasPageAccess(item.perm)).map(item => {
             const isActive   = location.pathname.startsWith(item.path);
             const isExpanded = expanded === item.label;
             return (

@@ -360,7 +360,7 @@ export default function SalesReport() {
     <div style={{ padding: 32, background: '#f8fafc', minHeight: '100vh' }}>
 
       {/* Page header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Sales Report</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>

@@ -59,13 +59,41 @@ router.post('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Edit SIV header (date, notes only — items cannot change after posting)
+// Edit SIV — full edit (header + items)
 router.put('/:id', auth, (req, res) => {
   try {
-    const { date, notes } = req.body;
+    const { date, notes, to_location, items } = req.body;
     const siv = db.prepare('SELECT * FROM siv WHERE id=?').get(req.params.id);
     if (!siv) return res.status(404).json({ error: 'SIV not found' });
-    db.prepare("UPDATE siv SET date=?, notes=?, updated_at=datetime('now') WHERE id=?").run(date, notes || '', req.params.id);
+
+    db.transaction(() => {
+      // If items provided, reverse old and apply new
+      if (items && items.length > 0) {
+        const oldItems   = db.prepare('SELECT * FROM siv_items WHERE siv_id=?').all(req.params.id);
+        const oldField   = siv.to_location + '_stock';
+        // Reverse old movements
+        for (const old of oldItems) {
+          const qty = parseFloat(old.qty);
+          db.prepare(`UPDATE ingredients SET store_stock = store_stock + ?, ${oldField} = MAX(0, ${oldField} - ?), updated_at=datetime('now') WHERE id=?`).run(qty, qty, old.ingredient_id);
+        }
+        db.prepare("DELETE FROM stock_movements WHERE reference_id=? AND reference_type='siv'").run(req.params.id);
+        db.prepare('DELETE FROM siv_items WHERE siv_id=?').run(req.params.id);
+
+        const dest = to_location || siv.to_location;
+        const destField = dest + '_stock';
+        for (const item of items) {
+          const qty = parseFloat(item.qty || 0);
+          db.prepare('INSERT INTO siv_items (siv_id, ingredient_id, qty, sync_id) VALUES (?,?,?,?)').run(req.params.id, item.ingredient_id, qty, randomUUID());
+          db.prepare(`UPDATE ingredients SET store_stock = store_stock - ?, ${destField} = ${destField} + ?, updated_at=datetime('now') WHERE id=?`).run(qty, qty, item.ingredient_id);
+          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'siv_out', -qty, req.params.id, 'siv');
+          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, dest, 'siv_in', qty, req.params.id, 'siv');
+        }
+        db.prepare("UPDATE siv SET date=?, notes=?, to_location=?, updated_at=datetime('now') WHERE id=?").run(date, notes || '', dest, req.params.id);
+      } else {
+        db.prepare("UPDATE siv SET date=?, notes=?, updated_at=datetime('now') WHERE id=?").run(date, notes || '', req.params.id);
+      }
+    })();
+
     res.json({ message: 'SIV updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

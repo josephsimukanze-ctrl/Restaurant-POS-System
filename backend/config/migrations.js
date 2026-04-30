@@ -415,6 +415,21 @@ function initTenantDb(db) {
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- ── AP Supplier Payments (supplier-level, not per-GRN) ───────────────────
+    CREATE TABLE IF NOT EXISTS ap_supplier_payments (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_number TEXT UNIQUE NOT NULL,
+      supplier_id    INTEGER NOT NULL REFERENCES suppliers(id),
+      amount         REAL NOT NULL DEFAULT 0,
+      payment_date   TEXT NOT NULL DEFAULT (date('now')),
+      description    TEXT,
+      created_by     INTEGER REFERENCES users(id),
+      sync_id        TEXT UNIQUE,
+      synced         INTEGER DEFAULT 0,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     -- ── Order Audit Log (cancel + reversal trail) ─────────────────────────────
     CREATE TABLE IF NOT EXISTS order_audit_log (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,

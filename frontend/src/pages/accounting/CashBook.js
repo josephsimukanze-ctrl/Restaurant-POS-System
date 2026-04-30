@@ -70,16 +70,17 @@ export default function CashBook() {
 
   const dateInputStyle = { padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', cursor: 'pointer' };
 
-  const ob      = parseFloat(data?.opening_balance || 0);
-  const totalIn = parseFloat(data?.total_in || 0);
-  const totalOut= parseFloat(data?.total_out || 0);
-  const balance = parseFloat(data?.current_balance || 0);
+  const storedOB = parseFloat(data?.stored_opening || 0);
+  const ob       = parseFloat(data?.opening_balance || 0);   // calculated for date range
+  const totalIn  = parseFloat(data?.total_in || 0);
+  const totalOut = parseFloat(data?.total_out || 0);
+  const balance  = parseFloat(data?.current_balance || 0);
 
   return (
     <div style={{ padding: 32 }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12, flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Cash Book</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>Auto-generated from Cash Receipts, Payment Vouchers &amp; AP Payments</div>
@@ -141,7 +142,10 @@ export default function CashBook() {
             {/* Opening balance card — editable */}
             <div style={{ background: '#fff', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 180, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: '4px solid #2563eb' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', flex: 1 }}>Opening Balance</span>
+                <div style={{ flex: 1 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Opening Balance</span>
+                  {ob !== storedOB && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Stored: ${storedOB.toFixed(2)} + prior transactions</div>}
+                </div>
                 {canEdit && !editingOB && (
                   <button onClick={() => { setObInput(String(ob)); setEditingOB(true); }}
                     style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 16, padding: 2 }}><MdEdit /></button>

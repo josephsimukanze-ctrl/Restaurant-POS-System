@@ -128,15 +128,43 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
   );
 }
 
-function EditModal({ siv, onSaved, onCancel }) {
-  const [date, setDate]   = useState(siv.date);
-  const [notes, setNotes] = useState(siv.notes || '');
-  const [saving, setSaving] = useState(false);
+function EditModal({ siv, ingredients, onSaved, onCancel }) {
+  const [date, setDate]       = useState(siv.date);
+  const [notes, setNotes]     = useState(siv.notes || '');
+  const [toLocation, setToLocation] = useState(siv.to_location || 'kitchen');
+  const [items, setItems]     = useState([]);
+  const [saving, setSaving]   = useState(false);
+
+  useEffect(() => {
+    axios.get(`${API}/siv/${siv.id}`).then(r => {
+      setItems((r.data.items || []).map(i => ({
+        ingredient_id: String(i.ingredient_id), qty: String(i.qty),
+        available: null, unit: i.unit || ''
+      })));
+    }).catch(() => {});
+  }, []); // eslint-disable-line
+
+  const updateItem = (i, k, v) => setItems(prev => prev.map((row, idx) => {
+    if (idx !== i) return row;
+    const upd = { ...row, [k]: v };
+    if (k === 'ingredient_id') {
+      const ing = ingredients.find(ing => ing.id === parseInt(v));
+      upd.available = ing ? parseFloat(ing.store_stock || 0) + parseFloat(row.qty || 0) : null;
+      upd.unit = ing ? ing.unit : '';
+    }
+    return upd;
+  }));
+
+  const addRow    = () => setItems(p => [...p, { ingredient_id: '', qty: '', available: null, unit: '' }]);
+  const removeRow = i  => setItems(p => p.filter((_, idx) => idx !== i));
+  const dc = DEST_COLORS[toLocation] || DEST_COLORS.kitchen;
 
   const save = async () => {
+    const validItems = items.filter(r => r.ingredient_id && r.qty);
+    if (validItems.length === 0) { toast.warning('At least one item required'); return; }
     setSaving(true);
     try {
-      await axios.put(`${API}/siv/${siv.id}`, { date, notes });
+      await axios.put(`${API}/siv/${siv.id}`, { date, notes, to_location: toLocation, items: validItems });
       toast.success('SIV updated');
       onSaved();
     } catch (err) { toast.error(err.response?.data?.error || 'Error');
@@ -144,21 +172,65 @@ function EditModal({ siv, onSaved, onCancel }) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 380, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ margin: 0, color: '#0d1b4b' }}>Edit {siv.siv_number}</h3>
           <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div><label style={labelStyle}>Date *</label><input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} /></div>
-          <div><label style={labelStyle}>Notes</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} /></div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 14, marginBottom: 20 }}>
+          <div><label style={labelStyle}>Issue To</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {['kitchen','bar'].map(loc => {
+                const c = DEST_COLORS[loc];
+                return <button key={loc} onClick={() => setToLocation(loc)}
+                  style={{ flex: 1, padding: '9px', border: toLocation===loc?`2px solid ${c.color}`:'1px solid #d1d5db', borderRadius: 8, background: toLocation===loc?c.bg:'#fff', color: toLocation===loc?c.color:'#374151', fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>{loc}</button>;
+              })}
+            </div>
+          </div>
+          <div><label style={labelStyle}>Date *</label><input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} /></div>
+          <div><label style={labelStyle}>Notes</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" style={inputStyle} /></div>
         </div>
-        <div style={{ background: '#fef9ec', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px', marginTop: 16, fontSize: 12, color: '#92400e' }}>
-          Note: Items and destination cannot be changed after posting.
-        </div>
-        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
+          <thead><tr style={{ background: '#f8fafc' }}>
+            {['Ingredient *','Store Available','Qty *','Unit',''].map(h => (
+              <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+            ))}
+          </tr></thead>
+          <tbody>
+            {items.map((row, i) => {
+              const isOver = row.available !== null && parseFloat(row.qty||0) > row.available;
+              return (
+                <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 4px' }}>
+                    <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
+                      <option value="">— Select —</option>
+                      {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
+                    </select>
+                  </td>
+                  <td style={{ padding: '5px 10px', fontSize: 13, color: row.available<=0?'#ef4444':'#374151' }}>
+                    {row.available!==null?`${row.available.toFixed(3)} ${row.unit||''}` : '—'}
+                  </td>
+                  <td style={{ padding: '5px 4px' }}>
+                    <input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)}
+                      style={{ ...inputStyle, width: 90, borderColor: isOver?'#ef4444':'#e2e8f0' }} />
+                  </td>
+                  <td style={{ padding: '5px 10px', fontSize: 13, color: '#64748b' }}>{row.unit||'—'}</td>
+                  <td><button onClick={() => removeRow(i)} disabled={items.length===1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 17 }}><MdDelete /></button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', marginBottom: 16 }}>
+          <MdAdd /> Add Row
+        </button>
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: dc.color, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Saving...' : 'Update SIV'}
           </button>
           <button onClick={onCancel} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
@@ -339,7 +411,7 @@ export default function SIV() {
       </div>
 
       {editModal && (
-        <EditModal siv={editModal}
+        <EditModal siv={editModal} ingredients={ingredients}
           onSaved={() => { setEditModal(null); setDetails(p => { const n = { ...p }; delete n[editModal.id]; return n; }); loadSivs(); }}
           onCancel={() => setEditModal(null)}
         />

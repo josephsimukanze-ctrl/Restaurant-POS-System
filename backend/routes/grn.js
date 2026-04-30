@@ -76,24 +76,64 @@ router.post('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Edit GRN header (supplier, date, notes) only
+// Edit GRN — full edit (header + items)
+// If AP has payments, only header can change. If no payments, items can be changed too.
 router.put('/:id', auth, (req, res) => {
   try {
-    const { supplier_id, date, notes } = req.body;
+    const { supplier_id, date, notes, items } = req.body;
     const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
     if (!grn) return res.status(404).json({ error: 'GRN not found' });
 
-    db.transaction(() => {
-      db.prepare("UPDATE grn SET supplier_id=?, date=?, notes=?, updated_at=datetime('now') WHERE id=?").run(supplier_id || null, date, notes || '', req.params.id);
+    const ap       = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
+    const hasPaid  = ap && parseFloat(ap.paid_amount || 0) > 0;
 
-      // If supplier changed, move outstanding balance between suppliers
-      if (supplier_id && supplier_id != grn.supplier_id) {
-        const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
+    db.transaction(() => {
+      // Always update header
+      db.prepare("UPDATE grn SET supplier_id=?, date=?, notes=?, updated_at=datetime('now') WHERE id=?")
+        .run(supplier_id || null, date, notes || '', req.params.id);
+
+      // If supplier changed, move AP and supplier outstanding
+      if (supplier_id && supplier_id != grn.supplier_id && ap) {
+        const remaining = parseFloat(ap.balance || 0);
+        if (grn.supplier_id && remaining > 0) db.prepare("UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?").run(remaining, grn.supplier_id);
+        db.prepare("UPDATE account_payables SET supplier_id=?, updated_at=datetime('now') WHERE id=?").run(supplier_id, ap.id);
+        if (remaining > 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(remaining, supplier_id);
+      }
+
+      // Update items only if no payments have been made
+      if (!hasPaid && items && items.length > 0) {
+        // Reverse old stock
+        const oldItems = db.prepare('SELECT * FROM grn_items WHERE grn_id=?').all(req.params.id);
+        for (const old of oldItems) {
+          db.prepare("UPDATE ingredients SET store_stock = MAX(0, store_stock - ?), updated_at=datetime('now') WHERE id=?").run(parseFloat(old.qty), old.ingredient_id);
+        }
+        db.prepare("DELETE FROM stock_movements WHERE reference_id=? AND reference_type='grn'").run(req.params.id);
+        db.prepare('DELETE FROM grn_items WHERE grn_id=?').run(req.params.id);
+
+        // Apply new items
+        let newTotal = 0;
+        for (const item of items) {
+          const qty       = parseFloat(item.qty || 0);
+          const unitCost  = parseFloat(item.unit_cost || 0);
+          const totalCost = parseFloat((qty * unitCost).toFixed(4));
+          newTotal += totalCost;
+          db.prepare('INSERT INTO grn_items (grn_id, ingredient_id, qty, unit_cost, total_cost, sync_id) VALUES (?,?,?,?,?,?)').run(req.params.id, item.ingredient_id, qty, unitCost, totalCost, randomUUID());
+          const ing        = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
+          const newStock   = (ing.store_stock || 0) + qty;
+          const newAvgCost = newStock > 0 ? ((ing.avg_cost || 0) * (ing.store_stock || 0) + totalCost) / newStock : unitCost;
+          db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
+          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, req.params.id, 'grn');
+        }
+
+        db.prepare("UPDATE grn SET total_amount=?, updated_at=datetime('now') WHERE id=?").run(newTotal, req.params.id);
         if (ap) {
-          const remaining = parseFloat(ap.balance || 0);
-          if (grn.supplier_id && remaining > 0) db.prepare("UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?").run(remaining, grn.supplier_id);
-          db.prepare("UPDATE account_payables SET supplier_id=?, updated_at=datetime('now') WHERE id=?").run(supplier_id, ap.id);
-          if (remaining > 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(remaining, supplier_id);
+          const newBalance = newTotal - parseFloat(ap.paid_amount || 0);
+          const status = newBalance <= 0.001 ? 'paid' : parseFloat(ap.paid_amount || 0) > 0 ? 'partial' : 'unpaid';
+          db.prepare("UPDATE account_payables SET amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?").run(newTotal, Math.max(0, newBalance), status, ap.id);
+          if (grn.supplier_id) {
+            const diff = newTotal - parseFloat(grn.total_amount);
+            if (diff !== 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(diff, grn.supplier_id);
+          }
         }
       }
     })();

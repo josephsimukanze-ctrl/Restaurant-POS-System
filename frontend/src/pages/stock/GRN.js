@@ -117,15 +117,41 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
   );
 }
 
-function EditModal({ grn, suppliers, onSaved, onCancel }) {
-  const [form, setForm] = useState({ supplier_id: grn.supplier_id || '', date: grn.date, notes: grn.notes || '' });
-  const [saving, setSaving] = useState(false);
+function EditModal({ grn, suppliers, ingredients, onSaved, onCancel }) {
+  const [form, setForm]   = useState({ supplier_id: grn.supplier_id || '', date: grn.date, notes: grn.notes || '' });
+  const [items, setItems] = useState([]);
+  const [hasPaid, setHasPaid] = useState(false);
+  const [saving, setSaving]   = useState(false);
+
+  useEffect(() => {
+    axios.get(`${API}/grn/${grn.id}`).then(r => {
+      setItems((r.data.items || []).map(i => ({ ingredient_id: String(i.ingredient_id), qty: String(i.qty), unit_cost: String(i.unit_cost), total_cost: (parseFloat(i.qty)*parseFloat(i.unit_cost)).toFixed(2) })));
+      setHasPaid(parseFloat(grn.paid_amount || 0) > 0);
+    }).catch(() => {});
+  }, []); // eslint-disable-line
+
   const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
 
+  const updateItem = (i, k, v) => setItems(prev => prev.map((row, idx) => {
+    if (idx !== i) return row;
+    const upd = { ...row, [k]: v };
+    if (k === 'qty' || k === 'unit_cost') {
+      const q = parseFloat(k==='qty'?v:row.qty)||0, c = parseFloat(k==='unit_cost'?v:row.unit_cost)||0;
+      upd.total_cost = (q*c).toFixed(2);
+    }
+    return upd;
+  }));
+
+  const addRow    = () => setItems(p => [...p, { ingredient_id: '', qty: '', unit_cost: '', total_cost: '' }]);
+  const removeRow = i  => setItems(p => p.filter((_, idx) => idx !== i));
+  const grandTotal = items.reduce((s, r) => s + parseFloat(r.total_cost || 0), 0);
+
   const save = async () => {
+    const validItems = items.filter(r => r.ingredient_id && r.qty && r.unit_cost);
+    if (validItems.length === 0) { toast.warning('At least one item required'); return; }
     setSaving(true);
     try {
-      await axios.put(`${API}/grn/${grn.id}`, form);
+      await axios.put(`${API}/grn/${grn.id}`, { ...form, items: hasPaid ? undefined : validItems });
       toast.success('GRN updated');
       onSaved();
     } catch (err) { toast.error(err.response?.data?.error || 'Error');
@@ -133,13 +159,15 @@ function EditModal({ grn, suppliers, onSaved, onCancel }) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 420, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ margin: 0, color: '#0d1b4b' }}>Edit {grn.grn_number}</h3>
           <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+        {/* Header */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px,1fr))', gap: 14, marginBottom: 20 }}>
           <div><label style={labelStyle}>Supplier</label>
             <select style={inputStyle} {...f('supplier_id')}>
               <option value="">— No supplier —</option>
@@ -149,10 +177,48 @@ function EditModal({ grn, suppliers, onSaved, onCancel }) {
           <div><label style={labelStyle}>Date *</label><input type="date" style={inputStyle} {...f('date')} /></div>
           <div><label style={labelStyle}>Notes</label><input style={inputStyle} {...f('notes')} placeholder="Optional" /></div>
         </div>
-        <div style={{ background: '#fef9ec', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px', marginTop: 16, fontSize: 12, color: '#92400e' }}>
-          Note: Item quantities cannot be changed after posting. Only header fields can be edited.
-        </div>
-        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+
+        {/* Items */}
+        {hasPaid ? (
+          <div style={{ background: '#fef9ec', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#92400e' }}>
+            Items cannot be edited — payments have already been recorded against this GRN.
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
+              <thead><tr style={{ background: '#f8fafc' }}>
+                {['Ingredient *','Qty *','Unit Cost *','Total',''].map(h => (
+                  <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                ))}
+              </tr></thead>
+              <tbody>
+                {items.map((row, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '5px 4px' }}>
+                      <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
+                        <option value="">— Select —</option>
+                        {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
+                      </select>
+                    </td>
+                    <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)} style={{ ...inputStyle, width: 80 }} /></td>
+                    <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.0001" value={row.unit_cost} onChange={e => updateItem(i,'unit_cost',e.target.value)} style={{ ...inputStyle, width: 90 }} /></td>
+                    <td style={{ padding: '5px 10px', fontWeight: 700, fontSize: 13 }}>${parseFloat(row.total_cost||0).toFixed(2)}</td>
+                    <td><button onClick={() => removeRow(i)} disabled={items.length===1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 17 }}><MdDelete /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer' }}>
+                <MdAdd /> Add Row
+              </button>
+              <span style={{ fontWeight: 800, color: '#0d1b4b' }}>Total: ${grandTotal.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Saving...' : 'Update GRN'}
           </button>
@@ -269,6 +335,86 @@ export default function GRN() {
 
   const dateInputStyle = { padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', cursor: 'pointer' };
 
+  const printSingleGRN = async (grn) => {
+    const fmt = v => parseFloat(v||0).toFixed(2);
+    const det = details[grn.id] || (await axios.get(`${API}/grn/${grn.id}`).then(r => { setDetails(p=>({...p,[grn.id]:r.data})); return r.data; }).catch(()=>null));
+    if (!det) return;
+    const itemRows = (det.items||[]).map((item,i)=>`
+      <tr style="${i%2===1?'background:#fafafa':''}">
+        <td style="padding:7px 10px;font-weight:600">${item.ingredient_name}</td>
+        <td style="padding:7px 10px">${item.unit}</td>
+        <td style="padding:7px 10px;text-align:right">${parseFloat(item.qty).toFixed(3)}</td>
+        <td style="padding:7px 10px;text-align:right">$${fmt(item.unit_cost)}</td>
+        <td style="padding:7px 10px;text-align:right;font-weight:700">$${fmt(item.total_cost)}</td>
+      </tr>`).join('');
+    const sigs = [['Prepared By',''],['Checked By',''],['Received By','']].map(([l,n])=>`
+      <div style="text-align:center">
+        <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">${l}</div>
+        <div style="min-height:16px;font-size:11px;font-weight:600;margin-bottom:4px">${n}</div>
+        <div style="height:30px;border-bottom:1.5px solid #000;margin-bottom:3px"></div>
+        <div style="font-size:9px;text-align:center">Name / Signature / Date</div>
+      </div>`).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header(grn.grn_number, 'Goods Received Note', grn.date)}
+      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="stat-lbl">Supplier</div><div class="stat-val" style="font-size:13px">${grn.supplier_name||'—'}</div></div>
+        <div class="stat"><div class="stat-lbl">Date</div><div class="stat-val" style="font-size:13px">${grn.date}</div></div>
+        <div class="stat"><div class="stat-lbl">Total Amount</div><div class="stat-val">$${fmt(grn.total_amount)}</div></div>
+      </div>
+      ${det.notes?`<div style="margin-bottom:12px;font-size:12px;color:#64748b">Notes: ${det.notes}</div>`:''}
+      <table style="margin-bottom:20px"><thead><tr><th>Ingredient</th><th>Unit</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit Cost</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>${itemRows}</tbody>
+      <tfoot><tr class="tot"><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">$${fmt(grn.total_amount)}</td></tr></tfoot>
+      </table>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:28px">${sigs}</div>
+      ${footer()}</body></html>`);
+  };
+
+  const printListGRN = async () => {
+    const fmt = v => parseFloat(v||0).toFixed(2);
+    const total = grns.reduce((s,g)=>s+parseFloat(g.total_amount||0),0);
+    // Load items for all GRNs
+    const allDetails = await Promise.all(grns.map(g =>
+      details[g.id] ? Promise.resolve(details[g.id]) : axios.get(`${API}/grn/${g.id}`).then(r=>r.data).catch(()=>({items:[]}))
+    ));
+    const detMap = {};
+    grns.forEach((g,i) => { detMap[g.id] = allDetails[i]; });
+
+    const grnBlocks = grns.map((g,gi)=>{
+      const det = detMap[g.id] || { items: [] };
+      const apSt = {unpaid:'#dc2626',partial:'#b45309',paid:'#16a34a'}[g.ap_status]||'#dc2626';
+      const itemRows = (det.items||[]).map((item,i)=>`
+        <tr style="background:${i%2===1?'#fafafa':'#fff'}">
+          <td style="padding:5px 10px 5px 20px;color:#374151">${item.ingredient_name}</td>
+          <td style="padding:5px 10px">${item.unit}</td>
+          <td style="padding:5px 10px;text-align:right">${parseFloat(item.qty).toFixed(3)}</td>
+          <td style="padding:5px 10px;text-align:right">$${fmt(item.unit_cost)}</td>
+          <td style="padding:5px 10px;text-align:right;font-weight:600">$${fmt(item.total_cost)}</td>
+        </tr>`).join('');
+      return `
+        <tr style="background:#f0f0f0;border-top:2px solid #0d1b4b">
+          <td style="padding:8px 10px;font-weight:800;font-size:13px" colspan="2">${g.grn_number} — ${g.supplier_name||'—'}</td>
+          <td style="padding:8px 10px;color:#64748b">${g.date}</td>
+          <td style="padding:8px 10px;text-align:right;font-weight:700;color:${apSt};text-transform:capitalize">${g.ap_status||'—'}</td>
+          <td style="padding:8px 10px;text-align:right;font-weight:800">$${fmt(g.total_amount)}</td>
+        </tr>
+        ${itemRows}`;
+    }).join('');
+
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}
+      table{font-size:11px}</style></head><body>
+      ${header('GRN List — Full Detail', 'Stock', `${fromDate} — ${toDate}`)}
+      <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+        <div class="stat"><div class="stat-lbl">Total GRNs</div><div class="stat-val">${grns.length}</div></div>
+        <div class="stat"><div class="stat-lbl">Total Value</div><div class="stat-val" style="color:#0d1b4b">$${fmt(total)}</div></div>
+      </div>
+      <table><thead><tr><th colspan="2">GRN / Supplier</th><th>Date</th><th>AP Status</th><th style="text-align:right">Total</th></tr>
+      <tr style="background:#e8edf5"><td colspan="2" style="padding:4px 10px;font-size:10px;color:#64748b">Ingredient</td><td style="padding:4px 10px;font-size:10px;color:#64748b">Unit</td><td style="padding:4px 10px;text-align:right;font-size:10px;color:#64748b">Qty</td><td style="padding:4px 10px;text-align:right;font-size:10px;color:#64748b">Total Cost</td></tr>
+      </thead><tbody>${grnBlocks}</tbody>
+      <tfoot><tr class="tot"><td colspan="4">Total · ${grns.length} GRNs</td><td style="text-align:right">$${fmt(total)}</td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
   return (
     <div style={{ padding: 32 }}>
       {ConfirmDialog}
@@ -276,31 +422,8 @@ export default function GRN() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Goods Received Notes (GRN)</h2>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={() => {
-            const fmt = v => parseFloat(v||0).toFixed(2);
-            const tRows = grns.map((g,i) => {
-              const apSt = {unpaid:'#dc2626',partial:'#b45309',paid:'#16a34a'}[g.ap_status]||'#dc2626';
-              return `<tr style="${i%2===1?'background:#fafafa':''}">
-                <td style="font-weight:700">${g.grn_number}</td>
-                <td>${g.supplier_name||'—'}</td><td>${g.date}</td>
-                <td style="text-align:right;font-weight:700">$${fmt(g.total_amount)}</td>
-                <td style="text-align:center;font-weight:700;color:${apSt};text-transform:capitalize">${g.ap_status||'—'}</td>
-                <td style="text-align:right;color:#dc2626">${g.ap_id&&g.ap_status!=='paid'?'$'+fmt(g.balance):''}</td>
-              </tr>`;
-            }).join('');
-            const total = grns.reduce((s,g)=>s+parseFloat(g.total_amount||0),0);
-            openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
-              ${header('Goods Received Notes (GRN)', 'Stock', `${fromDate} — ${toDate}`)}
-              <div class="stats" style="grid-template-columns:repeat(2,1fr)">
-                <div class="stat"><div class="stat-lbl">Total GRNs</div><div class="stat-val">${grns.length}</div></div>
-                <div class="stat"><div class="stat-lbl">Total Value</div><div class="stat-val" style="color:#0d1b4b">$${fmt(total)}</div></div>
-              </div>
-              <table><thead><tr><th>GRN Number</th><th>Supplier</th><th>Date</th><th style="text-align:right">Total</th><th style="text-align:center">AP Status</th><th style="text-align:right">Balance</th></tr></thead>
-              <tbody>${tRows}</tbody>
-              <tfoot><tr class="tot"><td colspan="3">Total · ${grns.length} GRNs</td><td style="text-align:right">$${fmt(total)}</td><td colspan="2"></td></tr></tfoot>
-              </table>${footer()}</body></html>`);
-          }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-            <MdPrint /> Print
+          <button onClick={printListGRN} disabled={grns.length===0} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdPrint /> Print List
           </button>
           {!showForm && (
             <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
@@ -365,6 +488,11 @@ export default function GRN() {
                   </button>
                 )}
 
+                <button onClick={e => { e.stopPropagation(); printSingleGRN(grn); }}
+                  title="Print this GRN"
+                  style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 17, padding: 4 }}>
+                  <MdPrint />
+                </button>
                 <button onClick={e => { e.stopPropagation(); setEditModal(grn); }}
                   style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', fontSize: 18, padding: 4 }}>
                   <MdEdit />
@@ -411,7 +539,7 @@ export default function GRN() {
 
       {payModal && <PayModal grn={payModal} onPaid={() => { setPayModal(null); loadGrns(); }} onCancel={() => setPayModal(null)} />}
       {editModal && (
-        <EditModal grn={editModal} suppliers={suppliers}
+        <EditModal grn={editModal} suppliers={suppliers} ingredients={ingredients}
           onSaved={() => { setEditModal(null); setDetails(p => { const n = { ...p }; delete n[editModal.id]; return n; }); loadGrns(); }}
           onCancel={() => setEditModal(null)}
         />
