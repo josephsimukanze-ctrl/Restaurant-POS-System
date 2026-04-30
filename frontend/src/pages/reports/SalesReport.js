@@ -326,9 +326,6 @@ export default function SalesReport() {
     borderBottom: active ? '3px solid #3b82f6' : '3px solid transparent', marginBottom: -2,
   });
 
-  return (
-    <div style={{ padding: 32, background: '#f8fafc', minHeight: '100vh' }}>
-
   const handlePrint = () => {
     const fmt = v => parseFloat(v||0).toFixed(2);
     const fmtD = d => new Date(d+'Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
@@ -358,6 +355,9 @@ export default function SalesReport() {
       <tfoot><tr class="tot"><td colspan="6">Total · ${closed.length} orders</td><td style="text-align:right;color:#16a34a">$${fmt(totalRev)}</td><td></td></tr></tfoot>
       </table>${footer()}</body></html>`);
   };
+
+  return (
+    <div style={{ padding: 32, background: '#f8fafc', minHeight: '100vh' }}>
 
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
