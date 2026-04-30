@@ -31,7 +31,9 @@ export default function ProfitReport() {
   const totalCost     = rows.reduce((s, r) => s + parseFloat(r.ingredient_cost || 0), 0);
   const totalCashDiff = rows.reduce((s, r) => s + parseFloat(r.cash_difference || 0), 0);
   const totalStockVar = rows.reduce((s, r) => s + parseFloat(r.stock_variance_value || 0), 0);
-  const totalProfit   = totalRevenue - totalCost + totalCashDiff + totalStockVar;
+  const totalPVExp    = rows.reduce((s, r) => s + parseFloat(r.pv_expenses || 0), 0);
+  const totalGross    = totalRevenue - totalCost + totalCashDiff + totalStockVar;
+  const totalProfit   = totalGross - totalPVExp;
   const margin        = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
   const chartData = [...rows].reverse().map(r => ({
@@ -48,7 +50,8 @@ export default function ProfitReport() {
     const tRows = rows.map((r, i) => {
       const rev = parseFloat(r.revenue||0), cost = parseFloat(r.ingredient_cost||0);
       const cashD = parseFloat(r.cash_difference||0), stockV = parseFloat(r.stock_variance_value||0);
-      const profit = rev - cost + cashD + stockV, mgn = rev > 0 ? (profit/rev*100) : 0;
+      const pvExp = parseFloat(r.pv_expenses||0);
+      const gross = rev - cost + cashD + stockV, profit = gross - pvExp, mgn = rev > 0 ? (profit/rev*100) : 0;
       return `<tr style="${i%2===1?'background:#fafafa':''}">
         <td>${new Date(r.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</td>
         <td style="text-align:right;color:#2563eb">$${fmt(rev)}</td>
@@ -100,13 +103,21 @@ export default function ProfitReport() {
           <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444' }}>${totalCost.toFixed(2)}</div>
           <div style={{ fontSize: 12, color: '#64748b' }}>Ingredient Cost</div>
         </div>
-        <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalProfit >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: totalProfit >= 0 ? '#10b981' : '#ef4444' }}>${totalProfit.toFixed(2)}</div>
+        <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalGross >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: totalGross >= 0 ? '#10b981' : '#ef4444' }}>${totalGross.toFixed(2)}</div>
           <div style={{ fontSize: 12, color: '#64748b' }}>Gross Profit</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: '4px solid #ef4444', minWidth: 140 }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444' }}>${totalPVExp.toFixed(2)}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>PV Expenses</div>
+        </div>
+        <div style={{ background: totalProfit >= 0 ? '#f0fdf4' : '#fef2f2', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalProfit >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: totalProfit >= 0 ? '#15803d' : '#dc2626' }}>${totalProfit.toFixed(2)}</div>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>Net Profit</div>
         </div>
         <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${marginColor}`, minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: marginColor }}>{margin.toFixed(1)}%</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Gross Margin</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>Net Margin</div>
           <div style={{ fontSize: 11, color: marginColor, marginTop: 2 }}>{margin >= 60 ? 'Excellent' : margin >= 40 ? 'Good' : 'Low'}</div>
         </div>
       </div>
@@ -135,7 +146,7 @@ export default function ProfitReport() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Date', 'Revenue', 'Ingredient Cost', 'Cash Diff', 'Stock Variance', 'Gross Profit', 'Margin'].map(h => (
+              {['Date', 'Revenue', 'Ingredient Cost', 'Cash Diff', 'Stock Variance', 'Gross Profit', 'PV Expenses', 'Net Profit', 'Margin'].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
               ))}
             </tr>
@@ -148,7 +159,9 @@ export default function ProfitReport() {
               const cost   = parseFloat(row.ingredient_cost || 0);
               const cashD  = parseFloat(row.cash_difference || 0);
               const stockV = parseFloat(row.stock_variance_value || 0);
-              const profit = rev - cost + cashD + stockV;
+              const pvExp  = parseFloat(row.pv_expenses || 0);
+              const gross  = rev - cost + cashD + stockV;
+              const profit = gross - pvExp;
               const mgn    = rev > 0 ? (profit / rev) * 100 : 0;
               const mgnColor = mgn >= 60 ? '#10b981' : mgn >= 40 ? '#f59e0b' : '#ef4444';
               return (
@@ -160,7 +173,9 @@ export default function ProfitReport() {
                   <td style={{ padding: '12px 16px', fontSize: 14, color: '#ef4444' }}>${cost.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: cashD >= 0 ? '#15803d' : '#dc2626', fontWeight: 600 }}>{cashD !== 0 ? `${cashD >= 0 ? '+' : ''}$${cashD.toFixed(2)}` : '—'}</td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: stockV >= 0 ? '#15803d' : '#dc2626', fontWeight: 600 }}>{stockV !== 0 ? `${stockV >= 0 ? '+' : ''}$${stockV.toFixed(2)}` : '—'}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 700, color: profit >= 0 ? '#10b981' : '#ef4444' }}>${profit.toFixed(2)}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600, color: '#10b981' }}>${gross.toFixed(2)}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, color: '#ef4444' }}>{pvExp > 0 ? `$${pvExp.toFixed(2)}` : '—'}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 800, color: profit >= 0 ? '#15803d' : '#dc2626' }}>${profit.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ flex: 1, background: '#f1f5f9', borderRadius: 4, height: 8 }}>
@@ -181,7 +196,9 @@ export default function ProfitReport() {
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 14, color: '#ef4444' }}>${totalCost.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: totalCashDiff >= 0 ? '#15803d' : '#dc2626' }}>{totalCashDiff !== 0 ? `${totalCashDiff >= 0 ? '+' : ''}$${totalCashDiff.toFixed(2)}` : '—'}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: totalStockVar >= 0 ? '#15803d' : '#dc2626' }}>{totalStockVar !== 0 ? `${totalStockVar >= 0 ? '+' : ''}$${totalStockVar.toFixed(2)}` : '—'}</td>
-                <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 14, color: totalProfit >= 0 ? '#10b981' : '#ef4444' }}>${totalProfit.toFixed(2)}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 14, color: '#10b981' }}>${totalGross.toFixed(2)}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: '#ef4444' }}>{totalPVExp > 0 ? `$${totalPVExp.toFixed(2)}` : '—'}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 15, color: totalProfit >= 0 ? '#15803d' : '#dc2626' }}>${totalProfit.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: marginColor }}>{margin.toFixed(1)}%</td>
               </tr>
             </tfoot>

@@ -39,7 +39,12 @@ router.get('/profit', auth, (req, res) => {
           JOIN stock_counts sc ON sc.id = sci.count_id
           JOIN ingredients ing ON ing.id = sci.ingredient_id
           WHERE sc.count_date = date(o.created_at)
-        ), 0) as stock_variance_value
+        ), 0) as stock_variance_value,
+        COALESCE((
+          SELECT SUM(pv.amount)
+          FROM payment_vouchers pv
+          WHERE pv.payment_date = date(o.created_at)
+        ), 0) as pv_expenses
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       JOIN bom_log bl ON bl.order_item_id = oi.id
