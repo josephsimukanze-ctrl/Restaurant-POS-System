@@ -10,7 +10,7 @@ const EMPTY_ITEM = { name: '', category_id: '', price: '', routes_to: 'kitchen',
 const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
-function BomEditor({ menuItemId, ingredients }) {
+function BomEditor({ menuItemId, ingredients, onSaved }) {
   const [bom, setBom] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -27,6 +27,7 @@ function BomEditor({ menuItemId, ingredients }) {
     try {
       await axios.post(`${API}/bom/${menuItemId}`, { bom: bom.filter(r => r.ingredient_id && r.quantity) });
       toast.success('BOM saved');
+      if (onSaved) onSaved();
     } catch (err) { toast.error(err.response?.data?.error || 'Error'); }
     finally { setSaving(false); }
   };
@@ -217,7 +218,7 @@ export default function MenuItems() {
                       </button>
                     ))}
                   </div>
-                  {activeTab === 'bom'       && <BomEditor menuItemId={row.id} ingredients={ingredients} />}
+                  {activeTab === 'bom'       && <BomEditor menuItemId={row.id} ingredients={ingredients} onSaved={() => { setExpanded(null); load(); }} />}
                   {activeTab === 'modifiers' && <ModifierEditor menuItemId={row.id} />}
                 </div>
               )}

@@ -303,17 +303,14 @@ export default function SalesReport() {
     axios.get(url).then(r => setItemSummary(r.data)).catch(() => {}).finally(() => setItemLoading(false));
   }, [from, to, location]);
 
-  const applyFilters = () => {
+  useEffect(() => {
     loadCashiers();
-    if (tab === 'transactions') loadTransactions();
-    else loadItemSummary();
-  };
-
-  useEffect(() => { loadCashiers(); loadTransactions(); }, []);
+    loadTransactions();
+  }, [from, to, cashierId, location]); // eslint-disable-line
 
   useEffect(() => {
-    if (tab === 'byItem' && itemSummary.length === 0) loadItemSummary();
-  }, [tab]);
+    if (tab === 'byItem') loadItemSummary();
+  }, [tab, from, to, location]); // eslint-disable-line
 
   const closed    = transactions.filter(r => r.status === 'closed');
   const reversed  = transactions.filter(r => r.status === 'reversed');
@@ -367,10 +364,7 @@ export default function SalesReport() {
             </select>
           </div>
         )}
-        <button onClick={applyFilters} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-          <MdRefresh /> Apply
-        </button>
-        <button onClick={() => { setFrom(todayStr); setTo(todayStr); setCashierId('all'); setLocation('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+        <button onClick={() => { setFrom(todayStr); setTo(todayStr); setCashierId('all'); setLocation('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
           Reset Today
         </button>
       </div>

@@ -129,11 +129,16 @@ function createWindow() {
   if (mainWindow) return;
   log('createWindow');
 
+  const iconPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'frontend', 'build', 'icon.ico')
+    : path.join(__dirname, 'icon.ico');
+
   mainWindow = new BrowserWindow({
     width: 1400, height: 900,
     minWidth: 1200, minHeight: 700,
     center: true, show: false,
     title: 'SIDAN Hub',
+    icon: iconPath,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

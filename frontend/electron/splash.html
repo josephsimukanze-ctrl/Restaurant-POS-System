@@ -1,41 +1,171 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: linear-gradient(150deg, #0d1b4b 0%, #1a2d6e 60%, #0a1235 100%);
-    color: #fff;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    gap: 0;
-  }
-  .hub-icon { width: 110px; height: 110px; object-fit: contain; margin-bottom: 16px; }
-  .app-name { font-size: 24px; font-weight: 800; color: #f8fafc; letter-spacing: 1px; margin-bottom: 4px; }
-  .subtitle { color: #8fa3d4; font-size: 12px; margin-bottom: 28px; letter-spacing: 0.4px; }
-  .spinner { width: 26px; height: 26px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #c9a227; border-radius: 50%; animation: spin 0.75s linear infinite; margin-bottom: 12px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #status { color: #c9a227; font-size: 12px; font-weight: 600; margin-bottom: 32px; }
-  .powered { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; bottom: 24px; }
-  .dev-logo { height: 32px; object-fit: contain; opacity: 0.75; }
-  .powered-text { font-size: 10px; color: #4a5f8a; letter-spacing: 0.5px; }
-</style>
+  <meta charset="UTF-8" />
+  <title>SIDAN Hub</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0d1b4b;
+      color: #ffffff;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      user-select: none;
+      -webkit-app-region: drag;
+      overflow: hidden;
+    }
+
+    /* Subtle gold glow top-right */
+    body::before {
+      content: '';
+      position: absolute;
+      top: -120px; right: -120px;
+      width: 360px; height: 360px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(201,162,39,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Subtle gold glow bottom-left */
+    body::after {
+      content: '';
+      position: absolute;
+      bottom: -80px; left: -80px;
+      width: 260px; height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(201,162,39,0.05) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 20px;
+      object-fit: contain;
+      margin-bottom: 14px;
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+
+    .title {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #c9a227;
+      margin-bottom: 3px;
+    }
+
+    .subtitle {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: #3a5080;
+      text-transform: uppercase;
+      margin-bottom: 22px;
+    }
+
+    .divider {
+      width: 200px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(201,162,39,0.45), transparent);
+      margin-bottom: 20px;
+    }
+
+    .dev-label {
+      font-size: 10px;
+      color: #3a5080;
+      text-transform: uppercase;
+      letter-spacing: 2.5px;
+      margin-bottom: 8px;
+    }
+
+    .dev-logo {
+      height: 30px;
+      object-fit: contain;
+      opacity: 0.65;
+      margin-bottom: 10px;
+    }
+
+    .dev-info {
+      font-size: 11px;
+      color: #5570a0;
+      line-height: 2;
+      text-align: center;
+      letter-spacing: 0.3px;
+      margin-bottom: 26px;
+    }
+
+    .loader-track {
+      width: 230px;
+      height: 3px;
+      background: #1a2d6e;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .loader-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #c9a227, #f0d070);
+      border-radius: 2px;
+      animation: fill 8s linear forwards;
+    }
+
+    .status {
+      font-size: 11px;
+      color: #3a5080;
+      letter-spacing: 1px;
+      min-height: 16px;
+    }
+
+    .version {
+      position: absolute;
+      bottom: 14px;
+      font-size: 10px;
+      color: #1a2d6e;
+      letter-spacing: 1px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1);    opacity: 1;    }
+      50%       { transform: scale(1.06); opacity: 0.9; }
+    }
+
+    @keyframes fill {
+      0%   { width: 0%;   }
+      100% { width: 100%; }
+    }
+  </style>
 </head>
 <body>
-  <img src="./hub-icon.png" class="hub-icon" alt="SIDAN Hub" onerror="this.style.display='none'" />
-  <div class="app-name">SIDAN Hub</div>
-  <div class="subtitle">Lodge, Bar &amp; Restaurant Management System</div>
-  <div class="spinner"></div>
-  <span id="status">Starting…</span>
 
-  <div class="powered">
-    <img src="./sidan-logo.png" class="dev-logo" alt="Sidanit Solutions" onerror="this.style.display='none'" />
-    <span class="powered-text">POWERED BY SIDANIT SOLUTIONS</span>
+  <img src="./hub-icon.png" class="icon" alt="SIDAN Hub"
+       onerror="this.style.display='none'" />
+
+  <div class="title">SIDAN Hub</div>
+  <div class="subtitle">Lodge &nbsp;·&nbsp; Bar &nbsp;·&nbsp; Restaurant</div>
+
+  <div class="divider"></div>
+
+  <div class="dev-label">Developed by</div>
+  <img src="./sidan-logo.png" class="dev-logo" alt="Sidanit Solutions"
+       onerror="this.style.display='none'" />
+  <div class="dev-info">
+    www.sidanitsolutions.com<br>
+    +260 775 722 196 &nbsp;/&nbsp; +260 775 722 228<br>
+    Lusaka, Zambia
   </div>
+
+  <div class="loader-track">
+    <div class="loader-bar"></div>
+  </div>
+  <div class="status" id="status">Starting…</div>
+
+  <div class="version">v1.3.0</div>
+
 </body>
 </html>

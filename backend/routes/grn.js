@@ -3,16 +3,21 @@ const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
 
+// GET all GRNs with optional date filter (defaults to today)
 router.get('/', auth, (req, res) => {
   try {
-    const rows = db.prepare(`
+    const today = new Date().toISOString().slice(0, 10);
+    const from  = req.query.from || today;
+    const to    = req.query.to   || today;
+    const rows  = db.prepare(`
       SELECT g.*, s.name as supplier_name,
              ap.id as ap_id, ap.paid_amount, ap.balance, ap.status as ap_status
       FROM grn g
       LEFT JOIN suppliers s ON s.id = g.supplier_id
       LEFT JOIN account_payables ap ON ap.grn_id = g.id
-      ORDER BY g.created_at DESC
-    `).all();
+      WHERE g.date BETWEEN ? AND ?
+      ORDER BY g.date DESC, g.created_at DESC
+    `).all(from, to);
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -36,7 +41,7 @@ router.post('/', auth, (req, res) => {
 
     db.transaction(() => {
       const totalAmount = items.reduce((sum, i) => sum + parseFloat(i.total_cost || 0), 0);
-      const grnNumber = 'GRN-' + Date.now();
+      const grnNumber   = 'GRN-' + Date.now();
 
       const grnInfo = db.prepare(`
         INSERT INTO grn (grn_number, supplier_id, date, total_amount, notes, created_by, sync_id)
@@ -52,28 +57,84 @@ router.post('/', auth, (req, res) => {
 
         db.prepare('INSERT INTO grn_items (grn_id, ingredient_id, qty, unit_cost, total_cost, sync_id) VALUES (?,?,?,?,?,?)').run(grnId, item.ingredient_id, qty, unitCost, totalCost, randomUUID());
 
-        // Update store stock + recalculate avg cost
-        const ing = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
+        const ing        = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
         const newStock   = (ing.store_stock || 0) + qty;
         const oldValue   = (ing.avg_cost || 0) * (ing.store_stock || 0);
-        const newValue   = oldValue + totalCost;
-        const newAvgCost = newStock > 0 ? newValue / newStock : unitCost;
+        const newAvgCost = newStock > 0 ? (oldValue + totalCost) / newStock : unitCost;
 
         db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
         db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, grnId, 'grn');
       }
 
-      // Always create AP entry — every GRN is a payable
       if (supplier_id) {
-        db.prepare(`
-          INSERT INTO account_payables (grn_id, supplier_id, amount, paid_amount, balance, status)
-          VALUES (?,?,?,0,?,'unpaid')
-        `).run(grnId, supplier_id, totalAmount, totalAmount);
+        db.prepare(`INSERT INTO account_payables (grn_id, supplier_id, amount, paid_amount, balance, status) VALUES (?,?,?,0,?,'unpaid')`).run(grnId, supplier_id, totalAmount, totalAmount);
         db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(totalAmount, supplier_id);
       }
     })();
 
     res.status(201).json({ message: 'GRN posted' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Edit GRN header (supplier, date, notes) only
+router.put('/:id', auth, (req, res) => {
+  try {
+    const { supplier_id, date, notes } = req.body;
+    const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
+    if (!grn) return res.status(404).json({ error: 'GRN not found' });
+
+    db.transaction(() => {
+      db.prepare("UPDATE grn SET supplier_id=?, date=?, notes=?, updated_at=datetime('now') WHERE id=?").run(supplier_id || null, date, notes || '', req.params.id);
+
+      // If supplier changed, move outstanding balance between suppliers
+      if (supplier_id && supplier_id != grn.supplier_id) {
+        const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
+        if (ap) {
+          const remaining = parseFloat(ap.balance || 0);
+          if (grn.supplier_id && remaining > 0) db.prepare("UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?").run(remaining, grn.supplier_id);
+          db.prepare("UPDATE account_payables SET supplier_id=?, updated_at=datetime('now') WHERE id=?").run(supplier_id, ap.id);
+          if (remaining > 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(remaining, supplier_id);
+        }
+      }
+    })();
+
+    res.json({ message: 'GRN updated' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Delete GRN — blocked if AP has any payments
+router.delete('/:id', auth, (req, res) => {
+  try {
+    const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
+    if (!grn) return res.status(404).json({ error: 'GRN not found' });
+
+    const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
+    if (ap && parseFloat(ap.paid_amount || 0) > 0) {
+      return res.status(400).json({ error: `Cannot delete — payments of $${parseFloat(ap.paid_amount).toFixed(2)} have been recorded against this GRN.` });
+    }
+
+    db.transaction(() => {
+      const items = db.prepare('SELECT * FROM grn_items WHERE grn_id=?').all(req.params.id);
+
+      // Reverse stock
+      for (const item of items) {
+        const qty = parseFloat(item.qty || 0);
+        db.prepare("UPDATE ingredients SET store_stock = MAX(0, store_stock - ?), updated_at=datetime('now') WHERE id=?").run(qty, item.ingredient_id);
+      }
+
+      db.prepare("DELETE FROM stock_movements WHERE reference_id=? AND reference_type='grn'").run(req.params.id);
+
+      if (ap) {
+        db.prepare('DELETE FROM ap_payments WHERE ap_id=?').run(ap.id);
+        if (grn.supplier_id) db.prepare("UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?").run(grn.total_amount, grn.supplier_id);
+        db.prepare('DELETE FROM account_payables WHERE id=?').run(ap.id);
+      }
+
+      db.prepare('DELETE FROM grn_items WHERE grn_id=?').run(req.params.id);
+      db.prepare('DELETE FROM grn WHERE id=?').run(req.params.id);
+    })();
+
+    res.json({ message: 'GRN deleted' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -87,7 +148,7 @@ router.post('/:id/pay', auth, (req, res) => {
     if (!grn) return res.status(404).json({ error: 'GRN not found' });
 
     const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
-    if (!ap) return res.status(404).json({ error: 'No AP found for this GRN' });
+    if (!ap)             return res.status(404).json({ error: 'No AP found for this GRN' });
     if (ap.status === 'paid') return res.status(400).json({ error: 'Already fully paid' });
 
     db.transaction(() => {
