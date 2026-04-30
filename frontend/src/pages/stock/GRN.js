@@ -120,13 +120,11 @@ function GRNForm({ suppliers, ingredients, onSaved, onCancel }) {
 function EditModal({ grn, suppliers, ingredients, onSaved, onCancel }) {
   const [form, setForm]   = useState({ supplier_id: grn.supplier_id || '', date: grn.date, notes: grn.notes || '' });
   const [items, setItems] = useState([]);
-  const [hasPaid, setHasPaid] = useState(false);
-  const [saving, setSaving]   = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     axios.get(`${API}/grn/${grn.id}`).then(r => {
       setItems((r.data.items || []).map(i => ({ ingredient_id: String(i.ingredient_id), qty: String(i.qty), unit_cost: String(i.unit_cost), total_cost: (parseFloat(i.qty)*parseFloat(i.unit_cost)).toFixed(2) })));
-      setHasPaid(parseFloat(grn.paid_amount || 0) > 0);
     }).catch(() => {});
   }, []); // eslint-disable-line
 
@@ -151,7 +149,7 @@ function EditModal({ grn, suppliers, ingredients, onSaved, onCancel }) {
     if (validItems.length === 0) { toast.warning('At least one item required'); return; }
     setSaving(true);
     try {
-      await axios.put(`${API}/grn/${grn.id}`, { ...form, items: hasPaid ? undefined : validItems });
+      await axios.put(`${API}/grn/${grn.id}`, { ...form, items: validItems });
       toast.success('GRN updated');
       onSaved();
     } catch (err) { toast.error(err.response?.data?.error || 'Error');
@@ -179,44 +177,38 @@ function EditModal({ grn, suppliers, ingredients, onSaved, onCancel }) {
         </div>
 
         {/* Items */}
-        {hasPaid ? (
-          <div style={{ background: '#fef9ec', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#92400e' }}>
-            Items cannot be edited — payments have already been recorded against this GRN.
+        <>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
+            <thead><tr style={{ background: '#f8fafc' }}>
+              {['Ingredient *','Qty *','Unit Cost *','Total',''].map(h => (
+                <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {items.map((row, i) => (
+                <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 4px' }}>
+                    <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
+                      <option value="">— Select —</option>
+                      {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
+                    </select>
+                  </td>
+                  <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)} style={{ ...inputStyle, width: 80 }} /></td>
+                  <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.0001" value={row.unit_cost} onChange={e => updateItem(i,'unit_cost',e.target.value)} style={{ ...inputStyle, width: 90 }} /></td>
+                  <td style={{ padding: '5px 10px', fontWeight: 700, fontSize: 13 }}>${parseFloat(row.total_cost||0).toFixed(2)}</td>
+                  <td><button onClick={() => removeRow(i)} disabled={items.length===1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 17 }}><MdDelete /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer' }}>
+              <MdAdd /> Add Row
+            </button>
+            <span style={{ fontWeight: 800, color: '#0d1b4b' }}>Total: ${grandTotal.toFixed(2)}</span>
           </div>
-        ) : (
-          <>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
-              <thead><tr style={{ background: '#f8fafc' }}>
-                {['Ingredient *','Qty *','Unit Cost *','Total',''].map(h => (
-                  <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {items.map((row, i) => (
-                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '5px 4px' }}>
-                      <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
-                        <option value="">— Select —</option>
-                        {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
-                      </select>
-                    </td>
-                    <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)} style={{ ...inputStyle, width: 80 }} /></td>
-                    <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.0001" value={row.unit_cost} onChange={e => updateItem(i,'unit_cost',e.target.value)} style={{ ...inputStyle, width: 90 }} /></td>
-                    <td style={{ padding: '5px 10px', fontWeight: 700, fontSize: 13 }}>${parseFloat(row.total_cost||0).toFixed(2)}</td>
-                    <td><button onClick={() => removeRow(i)} disabled={items.length===1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 17 }}><MdDelete /></button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer' }}>
-                <MdAdd /> Add Row
-              </button>
-              <span style={{ fontWeight: 800, color: '#0d1b4b' }}>Total: ${grandTotal.toFixed(2)}</span>
-            </div>
-          </>
-        )}
+        </>
 
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>

@@ -88,9 +88,9 @@ router.put('/:id', auth, (req, res) => {
           db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'siv_out', -qty, req.params.id, 'siv');
           db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, dest, 'siv_in', qty, req.params.id, 'siv');
         }
-        db.prepare("UPDATE siv SET date=?, notes=?, to_location=?, updated_at=datetime('now') WHERE id=?").run(date, notes || '', dest, req.params.id);
+        db.prepare("UPDATE siv SET date=?, notes=?, to_location=? WHERE id=?").run(date, notes || '', dest, req.params.id);
       } else {
-        db.prepare("UPDATE siv SET date=?, notes=?, updated_at=datetime('now') WHERE id=?").run(date, notes || '', req.params.id);
+        db.prepare("UPDATE siv SET date=?, notes=? WHERE id=?").run(date, notes || '', req.params.id);
       }
     })();
 

@@ -330,6 +330,44 @@ export default function SalesReport() {
     const fmt = v => parseFloat(v||0).toFixed(2);
     const fmtD = d => new Date(d+'Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
     const fmtT = d => new Date(d+'Z').toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+
+    if (tab === 'byItem') {
+      const totRev  = itemSummary.reduce((s,r)=>s+parseFloat(r.total_revenue||0),0);
+      const totCost = itemSummary.reduce((s,r)=>s+parseFloat(r.total_cost||0),0);
+      const totGP   = itemSummary.reduce((s,r)=>s+parseFloat(r.gross_profit||0),0);
+      const totMgn  = totRev > 0 ? (((totRev-totCost)/totRev)*100).toFixed(1) : '—';
+      const iRows = itemSummary.map((r,i) => {
+        const hasCost = parseFloat(r.unit_cost) > 0;
+        const mgn = hasCost ? parseFloat(r.margin).toFixed(1)+'%' : '—';
+        return `<tr style="${i%2===1?'background:#fafafa':''}">
+          <td style="text-align:right;color:#9ca3af">${i+1}</td>
+          <td style="font-weight:700">${r.item_name}</td>
+          <td style="color:#6b7280">${r.category_name||'—'}</td>
+          <td style="text-transform:capitalize;font-size:10px">${r.routes_to}</td>
+          <td style="text-align:right;font-weight:700">${parseFloat(r.total_qty).toFixed(0)}</td>
+          <td style="text-align:right;color:#6b7280">$${fmt(r.avg_price)}</td>
+          <td style="text-align:right;font-weight:700;color:#16a34a">$${fmt(r.total_revenue)}</td>
+          <td style="text-align:right;color:#6b7280">${hasCost?'$'+fmt(r.unit_cost):'—'}</td>
+          <td style="text-align:right;color:#6b7280">${hasCost?'$'+fmt(r.total_cost):'—'}</td>
+          <td style="text-align:right;font-weight:700;color:${parseFloat(r.gross_profit)>=0?'#16a34a':'#dc2626'}">$${fmt(r.gross_profit)}</td>
+          <td style="text-align:right">${mgn}</td>
+        </tr>`;
+      }).join('');
+      openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}td,th{font-size:11px}th{font-size:10px}</style></head><body>
+        ${header('Sales by Item', 'Reports', `${from} — ${to}`)}
+        <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+          <div class="stat"><div class="stat-lbl">Total Items</div><div class="stat-val">${itemSummary.length}</div></div>
+          <div class="stat"><div class="stat-lbl">Total Revenue</div><div class="stat-val" style="color:#16a34a">$${fmt(totRev)}</div></div>
+          <div class="stat"><div class="stat-lbl">Total Cost</div><div class="stat-val" style="color:#b45309">$${fmt(totCost)}</div></div>
+          <div class="stat"><div class="stat-lbl">Gross Profit</div><div class="stat-val" style="color:#16a34a">$${fmt(totGP)}</div></div>
+        </div>
+        <table><thead><tr><th style="text-align:right">#</th><th>Item</th><th>Category</th><th>Route</th><th style="text-align:right">Qty</th><th style="text-align:right">Avg Price</th><th style="text-align:right">Revenue</th><th style="text-align:right">Unit Cost</th><th style="text-align:right">Total Cost</th><th style="text-align:right">Gross Profit</th><th style="text-align:right">Margin</th></tr></thead>
+        <tbody>${iRows}</tbody>
+        <tfoot><tr class="tot"><td colspan="4">Total · ${itemSummary.length} items</td><td></td><td></td><td style="text-align:right;color:#16a34a">$${fmt(totRev)}</td><td></td><td style="text-align:right">$${fmt(totCost)}</td><td style="text-align:right;color:#16a34a">$${fmt(totGP)}</td><td style="text-align:right">${totMgn}${totMgn!=='—'?'':''}</td></tr></tfoot>
+        </table>${footer()}</body></html>`);
+      return;
+    }
+
     const tRows = transactions.map((r,i) => {
       const isRev = r.status==='reversed';
       return `<tr style="${isRev?'opacity:.6;background:#fff1f2':i%2===1?'background:#fafafa':''}">
@@ -365,7 +403,7 @@ export default function SalesReport() {
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Sales Report</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>
         </div>
-        <button onClick={handlePrint} disabled={transactions.length===0} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+        <button onClick={handlePrint} disabled={tab === 'byItem' ? itemSummary.length === 0 : transactions.length === 0} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
           <MdPrint /> Print
         </button>
       </div>
@@ -484,14 +522,14 @@ export default function SalesReport() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ background: '#1e293b' }}>
-                {['#', 'Item', 'Category', 'Routes To', 'Qty Sold', 'Avg Price', 'Total Revenue'].map((h, i) => (
+                {['#', 'Item', 'Category', 'Routes To', 'Qty Sold', 'Avg Price', 'Total Revenue', 'Unit Cost', 'Total Cost', 'Gross Profit', 'Margin %'].map((h, i) => (
                   <th key={h} style={{ padding: '11px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5 }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {itemLoading && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-              {!itemLoading && itemSummary.length === 0 && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No items sold in this period.</td></tr>}
+              {itemLoading && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
+              {!itemLoading && itemSummary.length === 0 && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No items sold in this period.</td></tr>}
               {itemSummary.map((item, i) => (
                 <tr key={item.id} onClick={() => setBreakdown(item)} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}
@@ -507,6 +545,14 @@ export default function SalesReport() {
                   <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700 }}>{parseFloat(item.total_qty).toFixed(0)}</td>
                   <td style={{ padding: '11px 14px', textAlign: 'right', color: '#64748b' }}>${parseFloat(item.avg_price).toFixed(2)}</td>
                   <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981' }}>${parseFloat(item.total_revenue).toFixed(2)}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', color: parseFloat(item.unit_cost) > 0 ? '#64748b' : '#cbd5e1' }}>{parseFloat(item.unit_cost) > 0 ? `$${parseFloat(item.unit_cost).toFixed(2)}` : '—'}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', color: parseFloat(item.total_cost) > 0 ? '#64748b' : '#cbd5e1' }}>{parseFloat(item.total_cost) > 0 ? `$${parseFloat(item.total_cost).toFixed(2)}` : '—'}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: parseFloat(item.gross_profit) >= 0 ? '#10b981' : '#ef4444' }}>${parseFloat(item.gross_profit).toFixed(2)}</td>
+                  <td style={{ padding: '11px 14px', textAlign: 'right' }}>
+                    {parseFloat(item.unit_cost) > 0
+                      ? <span style={{ background: parseFloat(item.margin) >= 50 ? '#dcfce7' : parseFloat(item.margin) >= 25 ? '#fef3c7' : '#fee2e2', color: parseFloat(item.margin) >= 50 ? '#15803d' : parseFloat(item.margin) >= 25 ? '#b45309' : '#dc2626', padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{parseFloat(item.margin).toFixed(1)}%</span>
+                      : <span style={{ color: '#cbd5e1' }}>—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -517,6 +563,12 @@ export default function SalesReport() {
                   <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>{itemSummary.reduce((s, r) => s + parseFloat(r.total_qty), 0).toFixed(0)}</td>
                   <td />
                   <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981', fontSize: 15 }}>${itemSummary.reduce((s, r) => s + parseFloat(r.total_revenue), 0).toFixed(2)}</td>
+                  <td />
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#64748b' }}>${itemSummary.reduce((s, r) => s + parseFloat(r.total_cost || 0), 0).toFixed(2)}</td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#10b981' }}>${itemSummary.reduce((s, r) => s + parseFloat(r.gross_profit || 0), 0).toFixed(2)}</td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800, color: '#64748b' }}>
+                    {(() => { const rev = itemSummary.reduce((s,r)=>s+parseFloat(r.total_revenue||0),0); const cost = itemSummary.reduce((s,r)=>s+parseFloat(r.total_cost||0),0); return rev > 0 ? `${(((rev-cost)/rev)*100).toFixed(1)}%` : '—'; })()}
+                  </td>
                 </tr>
               </tfoot>
             )}

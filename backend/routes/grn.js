@@ -84,8 +84,7 @@ router.put('/:id', auth, (req, res) => {
     const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
     if (!grn) return res.status(404).json({ error: 'GRN not found' });
 
-    const ap       = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
-    const hasPaid  = ap && parseFloat(ap.paid_amount || 0) > 0;
+    const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
 
     db.transaction(() => {
       // Always update header
@@ -100,8 +99,8 @@ router.put('/:id', auth, (req, res) => {
         if (remaining > 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(remaining, supplier_id);
       }
 
-      // Update items only if no payments have been made
-      if (!hasPaid && items && items.length > 0) {
+      // Always allow item editing
+      if (items && items.length > 0) {
         // Reverse old stock
         const oldItems = db.prepare('SELECT * FROM grn_items WHERE grn_id=?').all(req.params.id);
         for (const old of oldItems) {

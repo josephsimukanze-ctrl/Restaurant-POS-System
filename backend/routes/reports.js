@@ -152,7 +152,7 @@ router.get('/cashiers', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Sales by menu item
+// Sales by menu item — includes BOM cost per unit, total cost, gross profit, margin
 router.get('/item-summary', auth, (req, res) => {
   try {
     const { from, to, location } = req.query;
@@ -160,7 +160,12 @@ router.get('/item-summary', auth, (req, res) => {
       SELECT mi.id, mi.name as item_name, mc.name as category_name, mi.routes_to,
              SUM(oi.qty) as total_qty,
              AVG(oi.unit_price + oi.modifier_price) as avg_price,
-             SUM(oi.line_total) as total_revenue
+             SUM(oi.line_total) as total_revenue,
+             COALESCE((
+               SELECT SUM(b.quantity * COALESCE(i.avg_cost, 0))
+               FROM bom b JOIN ingredients i ON i.id = b.ingredient_id
+               WHERE b.menu_item_id = mi.id
+             ), 0) as unit_cost
       FROM order_items oi
       JOIN menu_items mi    ON mi.id = oi.menu_item_id
       LEFT JOIN menu_categories mc ON mc.id = mi.category_id
@@ -174,7 +179,15 @@ router.get('/item-summary', auth, (req, res) => {
     if (location === 'lodge')      { sql += " AND o.type = 'room_service'"; }
     if (location === 'bar')        { sql += " AND mi.routes_to = 'bar'"; }
     sql += ' GROUP BY mi.id ORDER BY total_revenue DESC';
-    res.json(db.prepare(sql).all(...params));
+
+    const rows = db.prepare(sql).all(...params);
+    const result = rows.map(r => {
+      const totalCost   = parseFloat(r.unit_cost || 0) * parseFloat(r.total_qty || 0);
+      const grossProfit = parseFloat(r.total_revenue || 0) - totalCost;
+      const margin      = parseFloat(r.total_revenue || 0) > 0 ? (grossProfit / parseFloat(r.total_revenue)) * 100 : 0;
+      return { ...r, total_cost: totalCost, gross_profit: grossProfit, margin };
+    });
+    res.json(result);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -259,17 +272,55 @@ router.get('/dashboard', auth, (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const todaySales     = db.prepare("SELECT COALESCE(SUM(total_amount),0) as total FROM orders WHERE status='closed' AND date(created_at)=?").get(today);
+    const weeklyRevenue  = db.prepare("SELECT COALESCE(SUM(total_amount),0) as total FROM orders WHERE status='closed' AND date(created_at) >= date('now','-7 days')").get();
     const openOrders     = db.prepare("SELECT COUNT(*) as n FROM orders WHERE status='open'").get();
     const occupiedTables = db.prepare("SELECT COUNT(*) as n FROM restaurant_tables WHERE status='occupied'").get();
     const occupiedRooms  = db.prepare("SELECT COUNT(*) as n FROM rooms WHERE status='occupied'").get();
     const lowStock       = db.prepare("SELECT COUNT(*) as n FROM ingredients WHERE store_stock <= reorder_level AND deleted_at IS NULL AND reorder_level > 0").get();
 
+    const salesTrend = db.prepare(`
+      SELECT date(created_at) as date, COALESCE(SUM(total_amount),0) as total
+      FROM orders WHERE status='closed' AND date(created_at) >= date('now','-6 days')
+      GROUP BY date(created_at) ORDER BY date(created_at)
+    `).all();
+
+    const salesByCategory = db.prepare(`
+      SELECT COALESCE(mc.name,'Uncategorized') as category, COALESCE(SUM(oi.line_total),0) as total
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      JOIN menu_items mi ON mi.id = oi.menu_item_id
+      LEFT JOIN menu_categories mc ON mc.id = mi.category_id
+      WHERE o.status='closed' AND date(o.created_at) >= date('now','-6 days')
+      GROUP BY mc.name ORDER BY total DESC
+    `).all();
+
+    const topItems = db.prepare(`
+      SELECT mi.name as item_name, SUM(oi.qty) as units_sold, SUM(oi.line_total) as revenue
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      JOIN menu_items mi ON mi.id = oi.menu_item_id
+      WHERE o.status='closed' AND date(o.created_at) >= date('now','-6 days')
+      GROUP BY mi.id ORDER BY revenue DESC LIMIT 5
+    `).all();
+
+    const lowStockItems = db.prepare(`
+      SELECT name, store_stock, unit, reorder_level
+      FROM ingredients
+      WHERE store_stock <= reorder_level AND deleted_at IS NULL AND reorder_level > 0
+      ORDER BY store_stock ASC LIMIT 8
+    `).all();
+
     res.json({
       today_sales:      todaySales.total,
+      weekly_revenue:   weeklyRevenue.total,
       open_orders:      openOrders.n,
       occupied_tables:  occupiedTables.n,
       occupied_rooms:   occupiedRooms.n,
-      low_stock_alerts: lowStock.n
+      low_stock_alerts: lowStock.n,
+      sales_trend:      salesTrend,
+      sales_by_category: salesByCategory,
+      top_items:        topItems,
+      low_stock_items:  lowStockItems,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

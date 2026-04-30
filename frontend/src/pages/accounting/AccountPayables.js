@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdPayment, MdClose, MdRefresh, MdSearch, MdPrint, MdExpandMore, MdExpandLess, MdDelete } from 'react-icons/md';
+import { MdPayment, MdClose, MdRefresh, MdSearch, MdPrint, MdExpandMore, MdExpandLess, MdDelete, MdEdit } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import { openPrint, a4, header, footer } from '../../utils/print';
@@ -79,9 +79,61 @@ function PayModal({ supplier, onPaid, onClose }) {
   );
 }
 
+function EditPaymentModal({ payment, supplier, onSaved, onClose }) {
+  const [amount, setAmount]           = useState(parseFloat(payment.amount).toFixed(2));
+  const [date, setDate]               = useState(payment.payment_date);
+  const [description, setDescription] = useState(payment.description || '');
+  const [saving, setSaving]           = useState(false);
+
+  const save = async () => {
+    if (!amount || parseFloat(amount) <= 0) { toast.warning('Enter a valid amount'); return; }
+    setSaving(true);
+    try {
+      await axios.put(`${API}/account-payables/payment/${payment.id}`, {
+        amount: parseFloat(amount), payment_date: date, description,
+      });
+      toast.success('Payment updated');
+      onSaved();
+    } catch (err) { toast.error(err.response?.data?.error || 'Error');
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
+      <div style={{ background: '#fff', borderRadius: 14, padding: 26, width: 420, boxShadow: '0 24px 64px rgba(0,0,0,0.3)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+          <h3 style={{ margin: 0, color: '#0d1b4b', fontSize: 16 }}>Edit Payment · {payment.payment_number}</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+        </div>
+        <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: '8px 12px', marginBottom: 16, fontSize: 12, color: '#15803d', fontWeight: 600 }}>
+          {supplier.supplier_name}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+          <div><label style={labelSt}>Amount ($) *</label>
+            <input type="number" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} style={inputSt} autoFocus />
+          </div>
+          <div><label style={labelSt}>Payment Date *</label>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputSt} />
+          </div>
+          <div><label style={labelSt}>Description</label>
+            <input value={description} onChange={e => setDescription(e.target.value)} style={inputSt} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+          <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}>
+            {saving ? 'Saving...' : 'Update Payment'}
+          </button>
+          <button onClick={onClose} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BreakdownModal({ supplier, onClose, onRefresh }) {
-  const [data, setData]         = useState(null);
-  const [loading, setLoading]   = useState(true);
+  const [data, setData]           = useState(null);
+  const [loading, setLoading]     = useState(true);
+  const [editPayment, setEditPayment] = useState(null);
   const { confirm, ConfirmDialog } = useConfirm();
 
   const load = () => {
@@ -160,6 +212,14 @@ function BreakdownModal({ supplier, onClose, onRefresh }) {
   return (
     <>
       {ConfirmDialog}
+      {editPayment && (
+        <EditPaymentModal
+          payment={editPayment}
+          supplier={supplier}
+          onSaved={() => { setEditPayment(null); load(); onRefresh(); }}
+          onClose={() => setEditPayment(null)}
+        />
+      )}
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
         <div style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: 660, maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 64px rgba(0,0,0,0.3)' }}>
 
@@ -226,7 +286,10 @@ function BreakdownModal({ supplier, onClose, onRefresh }) {
                         <td style={{ padding: '8px 12px', color: '#64748b' }}>{p.description || '—'}</td>
                         <td style={{ padding: '8px 12px', textAlign: 'right', color: '#15803d', fontWeight: 600 }}>${fmt(p.amount)}</td>
                         <td style={{ padding: '8px 12px' }}>
-                          <button onClick={() => deletePayment(p)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 16 }}><MdDelete /></button>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button onClick={() => setEditPayment(p)} style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontSize: 16 }}><MdEdit /></button>
+                            <button onClick={() => deletePayment(p)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 16 }}><MdDelete /></button>
+                          </div>
                         </td>
                       </tr>
                     ))}

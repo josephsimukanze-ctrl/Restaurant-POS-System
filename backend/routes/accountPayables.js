@@ -128,6 +128,38 @@ router.post('/pay', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// EDIT supplier payment
+router.put('/payment/:id', auth, (req, res) => {
+  try {
+    const { amount, payment_date, description } = req.body;
+    const pmt = db.prepare('SELECT * FROM ap_supplier_payments WHERE id=?').get(req.params.id);
+    if (!pmt) return res.status(404).json({ error: 'Payment not found' });
+    if (!amount || parseFloat(amount) <= 0) return res.status(400).json({ error: 'Valid amount required' });
+
+    db.transaction(() => {
+      db.prepare('UPDATE ap_supplier_payments SET amount=?, payment_date=?, description=? WHERE id=?')
+        .run(parseFloat(amount), payment_date || pmt.payment_date, description ?? pmt.description, req.params.id);
+
+      // Recalculate FIFO with updated totals
+      const totalPaid = db.prepare('SELECT COALESCE(SUM(amount),0) AS t FROM ap_supplier_payments WHERE supplier_id=?').get(pmt.supplier_id).t;
+      const grns = db.prepare('SELECT ap.* FROM account_payables ap JOIN grn g ON g.id=ap.grn_id WHERE ap.supplier_id=? ORDER BY g.date ASC, g.id ASC').all(pmt.supplier_id);
+      let remaining = parseFloat(totalPaid);
+      for (const ap of grns) {
+        const allocated = Math.min(remaining, parseFloat(ap.amount));
+        const balance   = parseFloat(ap.amount) - allocated;
+        const status    = balance <= 0.001 ? 'paid' : allocated > 0 ? 'partial' : 'unpaid';
+        db.prepare("UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?")
+          .run(allocated, Math.max(0, balance), status, ap.id);
+        remaining -= allocated;
+      }
+      db.prepare("UPDATE suppliers SET outstanding = (SELECT COALESCE(SUM(balance),0) FROM account_payables WHERE supplier_id=?), updated_at=datetime('now') WHERE id=?")
+        .run(pmt.supplier_id, pmt.supplier_id);
+    })();
+
+    res.json({ message: 'Payment updated' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // DELETE supplier payment
 router.delete('/payment/:id', auth, (req, res) => {
   try {
