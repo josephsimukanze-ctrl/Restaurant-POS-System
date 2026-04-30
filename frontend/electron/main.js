@@ -115,7 +115,7 @@ function waitForBackend(retries = 30) {
 
 function createSplashWindow() {
   splashWindow = new BrowserWindow({
-    width: 420, height: 320,
+    width: 420, height: 460,
     frame: false, transparent: false,
     resizable: false, center: true,
     alwaysOnTop: true,

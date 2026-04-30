@@ -7,104 +7,83 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-      background: #0d1b4b;
-      color: #ffffff;
-      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #0d1b4b 0%, #1a2d6e 60%, #0a1235 100%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       height: 100vh;
+      padding: 24px 20px;
       user-select: none;
       -webkit-app-region: drag;
       overflow: hidden;
     }
 
-    /* Subtle gold glow top-right */
-    body::before {
-      content: '';
-      position: absolute;
-      top: -120px; right: -120px;
-      width: 360px; height: 360px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(201,162,39,0.07) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    /* Subtle gold glow bottom-left */
-    body::after {
-      content: '';
-      position: absolute;
-      bottom: -80px; left: -80px;
-      width: 260px; height: 260px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(201,162,39,0.05) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    .icon {
-      width: 80px;
-      height: 80px;
-      border-radius: 20px;
+    .hub-icon {
+      width: 82px;
+      height: 82px;
+      border-radius: 18px;
       object-fit: contain;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       animation: pulse 2.5s ease-in-out infinite;
     }
 
-    .title {
-      font-size: 30px;
+    .app-name {
+      font-size: 26px;
       font-weight: 800;
-      letter-spacing: 3px;
       color: #c9a227;
+      letter-spacing: 2px;
       margin-bottom: 3px;
     }
 
     .subtitle {
       font-size: 10px;
-      letter-spacing: 4px;
-      color: #3a5080;
+      letter-spacing: 3.5px;
+      color: #4a5f8a;
       text-transform: uppercase;
-      margin-bottom: 22px;
+      margin-bottom: 16px;
     }
 
     .divider {
-      width: 200px;
+      width: 180px;
       height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(201,162,39,0.45), transparent);
-      margin-bottom: 20px;
+      background: linear-gradient(90deg, transparent, rgba(201,162,39,0.5), transparent);
+      margin-bottom: 14px;
     }
 
     .dev-label {
-      font-size: 10px;
+      font-size: 9px;
       color: #3a5080;
       text-transform: uppercase;
       letter-spacing: 2.5px;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
 
     .dev-logo {
-      height: 30px;
+      height: 26px;
       object-fit: contain;
       opacity: 0.65;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .dev-info {
-      font-size: 11px;
-      color: #5570a0;
-      line-height: 2;
+      font-size: 10px;
+      color: #4a5f8a;
+      line-height: 1.9;
       text-align: center;
       letter-spacing: 0.3px;
-      margin-bottom: 26px;
+      margin-bottom: 18px;
     }
 
     .loader-track {
-      width: 230px;
+      width: 210px;
       height: 3px;
       background: #1a2d6e;
       border-radius: 2px;
       overflow: hidden;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .loader-bar {
@@ -116,22 +95,22 @@
     }
 
     .status {
-      font-size: 11px;
+      font-size: 10px;
       color: #3a5080;
       letter-spacing: 1px;
-      min-height: 16px;
+      min-height: 14px;
     }
 
     .version {
       position: absolute;
-      bottom: 14px;
-      font-size: 10px;
+      bottom: 10px;
+      font-size: 9px;
       color: #1a2d6e;
       letter-spacing: 1px;
     }
 
     @keyframes pulse {
-      0%, 100% { transform: scale(1);    opacity: 1;    }
+      0%, 100% { transform: scale(1);    opacity: 1;   }
       50%       { transform: scale(1.06); opacity: 0.9; }
     }
 
@@ -143,10 +122,10 @@
 </head>
 <body>
 
-  <img src="./hub-icon.png" class="icon" alt="SIDAN Hub"
+  <img src="./hub-icon.png" class="hub-icon" alt="SIDAN Hub"
        onerror="this.style.display='none'" />
 
-  <div class="title">SIDAN Hub</div>
+  <div class="app-name">SIDAN Hub</div>
   <div class="subtitle">Lodge &nbsp;·&nbsp; Bar &nbsp;·&nbsp; Restaurant</div>
 
   <div class="divider"></div>
@@ -165,7 +144,7 @@
   </div>
   <div class="status" id="status">Starting…</div>
 
-  <div class="version">v1.3.0</div>
+  <div class="version">v1.3.3</div>
 
 </body>
 </html>
