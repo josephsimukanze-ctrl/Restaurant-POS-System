@@ -47,7 +47,7 @@ export default function FloorPlan() {
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Floor Plan</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Floor Plan</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer' }}>
             <MdRefresh /> Refresh
@@ -82,7 +82,7 @@ export default function FloorPlan() {
         <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
           <MdTableRestaurant style={{ fontSize: 48, marginBottom: 12 }} />
           <div style={{ fontSize: 16 }}>No tables set up yet</div>
-          <button onClick={() => navigate('/setup/tables')} style={{ marginTop: 16, padding: '10px 20px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>
+          <button onClick={() => navigate('/setup/tables')} style={{ marginTop: 16, padding: '10px 20px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
             Set Up Tables
           </button>
         </div>

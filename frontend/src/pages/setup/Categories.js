@@ -42,14 +42,14 @@ function CategorySection({ title, endpoint }) {
     catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
   };
 
-  const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+  const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 
   return (
     <div style={{ background: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', flex: 1, minWidth: 300 }}>
       {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h3 style={{ margin: 0, fontSize: 16, color: '#1e293b' }}>{title}</h3>
-        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
           <MdAdd /> Add
         </button>
       </div>
@@ -107,7 +107,7 @@ function CategorySection({ title, endpoint }) {
 export default function Categories() {
   return (
     <div style={{ padding: 32 }}>
-      <h2 style={{ margin: '0 0 24px', fontSize: 22, color: '#1e293b' }}>Categories</h2>
+      <h2 style={{ margin: '0 0 24px', fontSize: 22, color: '#0d1b4b' }}>Categories</h2>
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <CategorySection title="Ingredient Categories" endpoint="ingredient-categories" />
         <CategorySection title="Menu Categories"       endpoint="menu-categories" />

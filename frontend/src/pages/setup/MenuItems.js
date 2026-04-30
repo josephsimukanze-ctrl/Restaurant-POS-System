@@ -7,7 +7,7 @@ import useConfirm from '../../hooks/useConfirm';
 const API = process.env.REACT_APP_API_URL || '/api';
 
 const EMPTY_ITEM = { name: '', category_id: '', price: '', routes_to: 'kitchen', description: '', status: 'Active' };
-const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
 function BomEditor({ menuItemId, ingredients }) {
@@ -171,8 +171,8 @@ export default function MenuItems() {
     <div style={{ padding: 32 }}>
       {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Menu Items</h2>
-        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Menu Items</h2>
+        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
           <MdAdd /> Add Menu Item
         </button>
       </div>
@@ -182,7 +182,7 @@ export default function MenuItems() {
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu items..." style={{ ...inputStyle, paddingLeft: 36 }} />
       </div>
 
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
         {filtered.length === 0 && <p style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No menu items found</p>}
         {filtered.map(row => {
           const rb     = routesBadge[row.routes_to] || routesBadge.kitchen;
@@ -229,7 +229,7 @@ export default function MenuItems() {
       {/* Modal */}
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 480, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 480, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 style={{ margin: 0, fontSize: 17 }}>{editing ? 'Edit Menu Item' : 'Add Menu Item'}</h3>
               <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
@@ -272,7 +272,7 @@ export default function MenuItems() {
             </div>
             <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 14, marginBottom: 0 }}>After saving, expand the item to set up BOM (recipe) and modifiers.</p>
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-              <button onClick={save} disabled={loading} style={{ flex: 1, padding: '11px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <button onClick={save} disabled={loading} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                 {loading ? 'Saving...' : editing ? 'Update' : 'Add Item'}
               </button>
               <button onClick={() => setShowModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>

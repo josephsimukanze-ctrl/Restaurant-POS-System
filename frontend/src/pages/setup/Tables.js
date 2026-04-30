@@ -92,12 +92,12 @@ export default function Tables() {
     <div style={{ padding: 32 }}>
       {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Tables — Floor Plan</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Tables — Floor Plan</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={addTable} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer' }}>
             <MdAdd /> Add Table
           </button>
-          <button onClick={saveAll} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={saveAll} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
             <MdSave /> {saving ? 'Saving...' : 'Save Layout'}
           </button>
         </div>

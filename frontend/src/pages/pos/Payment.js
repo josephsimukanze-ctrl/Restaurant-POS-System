@@ -50,7 +50,7 @@ export default function Payment() {
   if (loading) return <div style={{ padding: 40, color: '#64748b' }}>Loading...</div>;
   if (!order)  return <div style={{ padding: 40, color: '#ef4444' }}>Order not found</div>;
 
-  const inputStyle = { width: '100%', padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 15, outline: 'none', boxSizing: 'border-box' };
+  const inputStyle = { width: '100%', padding: '10px 14px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 15, outline: 'none', boxSizing: 'border-box' };
 
   return (
     <div style={{ padding: 32, maxWidth: 480, margin: '0 auto' }}>

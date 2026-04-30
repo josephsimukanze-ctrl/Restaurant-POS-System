@@ -6,7 +6,7 @@ import { MdArrowBack, MdCheck } from 'react-icons/md';
 const API = process.env.REACT_APP_API_URL || '/api';
 const METHODS = ['Cash', 'Card', 'Mobile Money', 'Bank Transfer'];
 
-const inputStyle = { width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', padding: '10px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 
 export default function CheckOut() {
   const { bookingId } = useParams();

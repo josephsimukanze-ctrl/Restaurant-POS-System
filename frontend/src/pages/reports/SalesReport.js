@@ -334,7 +334,7 @@ export default function SalesReport() {
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Sales Report</h2>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Sales Report</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>
         </div>
       </div>
@@ -367,7 +367,7 @@ export default function SalesReport() {
             </select>
           </div>
         )}
-        <button onClick={applyFilters} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+        <button onClick={applyFilters} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
           <MdRefresh /> Apply
         </button>
         <button onClick={() => { setFrom(todayStr); setTo(todayStr); setCashierId('all'); setLocation('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
@@ -391,7 +391,7 @@ export default function SalesReport() {
 
       {/* ── Transactions Tab ── */}
       {tab === 'transactions' && (
-        <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales Transactions</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{transactions.length} records · {closed.length} active</div>
@@ -448,7 +448,7 @@ export default function SalesReport() {
 
       {/* ── By Item Tab ── */}
       {tab === 'byItem' && (
-        <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales by Item</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{itemSummary.length} menu items · Click a row to see breakdown</div>

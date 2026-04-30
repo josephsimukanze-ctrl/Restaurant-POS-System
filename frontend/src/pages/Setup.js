@@ -139,22 +139,28 @@ export default function Setup({ onComplete, startAtCreateAdmin = false }) {
   };
 
   // ── Styles ───────────────────────────────────────────────────────────────
-  const page   = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#fff7ed,#fef3c7)' };
-  const card   = { background: '#fff', borderRadius: 16, padding: '48px 40px', width: '100%', maxWidth: 440, boxShadow: '0 20px 60px rgba(0,0,0,0.1)' };
-  const input  = { width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
-  const label  = { display: 'block', fontSize: 13, fontWeight: 500, color: '#374151', marginBottom: 6 };
-  const btn    = (disabled) => ({ width: '100%', padding: '12px', background: disabled ? '#9ca3af' : '#f59e0b', color: disabled ? '#fff' : '#1e293b', border: 'none', borderRadius: 8, fontSize: 15, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', marginBottom: 12 });
-  const btnSec = { width: '100%', padding: '10px', background: 'transparent', color: '#6b7280', border: '1px solid #e5e7eb', borderRadius: 8, fontSize: 14, cursor: 'pointer' };
+  const page   = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(150deg,#0d1b4b 0%,#1a2d6e 60%,#0a1235 100%)' };
+  const card   = { background: '#fff', borderRadius: 20, padding: '48px 40px', width: '100%', maxWidth: 440, boxShadow: '0 32px 80px rgba(0,0,0,0.5)' };
+  const input  = { width: '100%', padding: '10px 14px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s' };
+  const label  = { display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 };
+  const btn    = (disabled) => ({ width: '100%', padding: '12px', background: disabled ? '#9ca3af' : 'linear-gradient(135deg,#c9a227,#a07d1c)', color: disabled ? '#fff' : '#0d1b4b', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', marginBottom: 12, boxShadow: disabled ? 'none' : '0 4px 14px rgba(201,162,39,0.35)' });
+  const btnSec = { width: '100%', padding: '10px', background: 'transparent', color: '#6b7280', border: '1px solid #e5e7eb', borderRadius: 10, fontSize: 14, cursor: 'pointer' };
 
   const logo = (
-    <div style={{ textAlign: 'center', marginBottom: 32 }}>
-      <div style={{ margin: '0 auto 12px', width: 72, height: 72 }}>
-        <img src="/logo.png" alt="SIDAN Hub" style={{ width: 72, height: 72, objectFit: 'contain' }}
-          onError={e => { e.target.style.display='none'; e.target.nextSibling.style.display='inline'; }} />
-        <span style={{ display: 'none', fontSize: 48 }}>🏨</span>
+    <div style={{ textAlign: 'center', marginBottom: 28 }}>
+      <img src="/logo.png" alt="SIDAN Hub"
+        style={{ width: 180, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+        onError={e => {
+          e.target.style.display = 'none';
+          e.target.nextSibling.style.display = 'block';
+        }}
+      />
+      <div style={{ display: 'none' }}>
+        <div style={{ width: 64, height: 64, borderRadius: 18, background: 'linear-gradient(135deg,#c9a227,#a07d1c)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, margin: '0 auto 12px' }}>🏨</div>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>SIDAN Hub</h1>
+        <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: 13 }}>Cloud Sync Setup</p>
       </div>
-      <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' }}>SIDAN Hub</h1>
-      <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: 14 }}>Cloud Sync Setup</p>
+      <p style={{ margin: '10px 0 0', color: '#64748b', fontSize: 13, fontWeight: 500 }}>Cloud Sync Setup</p>
     </div>
   );
 

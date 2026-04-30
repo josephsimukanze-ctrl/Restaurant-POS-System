@@ -5,7 +5,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: #0f172a;
+    background: linear-gradient(150deg, #0d1b4b 0%, #1a2d6e 60%, #0a1235 100%);
     color: #fff;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     display: flex;
@@ -13,21 +13,29 @@
     align-items: center;
     justify-content: center;
     height: 100vh;
+    gap: 0;
   }
-  .logo { width: 160px; height: 160px; object-fit: contain; margin-bottom: 20px; }
-  .app-name { font-size: 22px; font-weight: 800; color: #f8fafc; letter-spacing: 1px; margin-bottom: 4px; }
-  .subtitle { color: #475569; font-size: 12px; margin-bottom: 36px; letter-spacing: 0.5px; }
-  .spinner-wrap { margin-bottom: 12px; }
-  .spinner { width: 28px; height: 28px; border: 3px solid #1e293b; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .hub-icon { width: 110px; height: 110px; object-fit: contain; margin-bottom: 16px; }
+  .app-name { font-size: 24px; font-weight: 800; color: #f8fafc; letter-spacing: 1px; margin-bottom: 4px; }
+  .subtitle { color: #8fa3d4; font-size: 12px; margin-bottom: 28px; letter-spacing: 0.4px; }
+  .spinner { width: 26px; height: 26px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #c9a227; border-radius: 50%; animation: spin 0.75s linear infinite; margin-bottom: 12px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #status { color: #3b82f6; font-size: 12px; }
+  #status { color: #c9a227; font-size: 12px; font-weight: 600; margin-bottom: 32px; }
+  .powered { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; bottom: 24px; }
+  .dev-logo { height: 32px; object-fit: contain; opacity: 0.75; }
+  .powered-text { font-size: 10px; color: #4a5f8a; letter-spacing: 0.5px; }
 </style>
 </head>
 <body>
-  <img src="./sidan-logo.png" alt="SIDAN" class="logo" onerror="this.style.display='none'" />
+  <img src="./hub-icon.png" class="hub-icon" alt="SIDAN Hub" onerror="this.style.display='none'" />
   <div class="app-name">SIDAN Hub</div>
-  <div class="subtitle">Lodge, Bar &amp; Restaurant &nbsp;·&nbsp; by Sidanit Solutions</div>
-  <div class="spinner-wrap"><div class="spinner"></div></div>
-  <span id="status">Starting...</span>
+  <div class="subtitle">Lodge, Bar &amp; Restaurant Management System</div>
+  <div class="spinner"></div>
+  <span id="status">Starting…</span>
+
+  <div class="powered">
+    <img src="./sidan-logo.png" class="dev-logo" alt="Sidanit Solutions" onerror="this.style.display='none'" />
+    <span class="powered-text">POWERED BY SIDANIT SOLUTIONS</span>
+  </div>
 </body>
 </html>

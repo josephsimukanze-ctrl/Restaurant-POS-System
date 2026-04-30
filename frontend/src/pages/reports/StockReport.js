@@ -38,12 +38,12 @@ export default function StockReport() {
   const grandTotal        = totalStoreValue + totalKitchenValue + totalBarValue;
   const lowCount          = rows.filter(r => r.reorder_level > 0 && r.store_stock <= r.reorder_level).length;
 
-  const inputStyle = { padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none' };
+  const inputStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none' };
 
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Stock Report</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Stock Report</h2>
         <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#6366f1', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
           <MdRefresh /> Refresh
         </button>
@@ -90,7 +90,7 @@ export default function StockReport() {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>

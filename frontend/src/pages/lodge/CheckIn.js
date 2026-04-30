@@ -5,7 +5,7 @@ import { MdArrowBack, MdHotel } from 'react-icons/md';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
-const inputStyle = { width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', padding: '10px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 5 };
 
 export default function CheckIn() {
@@ -84,7 +84,7 @@ export default function CheckIn() {
     <div style={{ padding: 32, maxWidth: 600, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 28 }}>
         <button onClick={() => navigate('/lodge')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}><MdArrowBack /></button>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Check In Guest</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Check In Guest</h2>
       </div>
 
       {error && (

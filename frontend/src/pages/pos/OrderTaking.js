@@ -36,7 +36,7 @@ function ModifierModal({ item, onConfirm, onCancel }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 440, maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 440, maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 17 }}>{item.name}</h3>
         <p style={{ margin: '0 0 20px', fontSize: 13, color: '#64748b' }}>Customize your order</p>
 
@@ -61,7 +61,7 @@ function ModifierModal({ item, onConfirm, onCancel }) {
 
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 6 }}>Special Instructions</div>
-          <input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. no onions, well done..." style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, outline: 'none', boxSizing: 'border-box' }} />
+          <input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. no onions, well done..." style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' }} />
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -71,7 +71,7 @@ function ModifierModal({ item, onConfirm, onCancel }) {
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={onCancel} style={{ padding: '10px 18px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
-            <button onClick={confirm} style={{ padding: '10px 18px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Add to Order</button>
+            <button onClick={confirm} style={{ padding: '10px 18px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Add to Order</button>
           </div>
         </div>
       </div>
@@ -218,7 +218,7 @@ export default function OrderTaking() {
         {/* Room booking selector */}
         {isRoom && (
           <div style={{ padding: '12px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <select value={bookingId} onChange={e => setBookingId(e.target.value)} style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none' }}>
+            <select value={bookingId} onChange={e => setBookingId(e.target.value)} style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none' }}>
               <option value="">— Select room booking —</option>
               {bookings.map(b => <option key={b.id} value={b.id}>Room {b.room_number} — {b.guest_name}</option>)}
             </select>
@@ -227,7 +227,7 @@ export default function OrderTaking() {
 
         {/* Search */}
         <div style={{ padding: '12px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', flexShrink: 0 }}>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu..." style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu..." style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
         </div>
 
         {/* Category tabs */}
@@ -408,7 +408,7 @@ export default function OrderTaking() {
             <div style={{ padding: '0 28px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 onClick={() => navigate(`/pos/billing/${confirmation.orderId}`)}
-                style={{ width: '100%', padding: '13px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                style={{ width: '100%', padding: '13px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                 Pay Now
               </button>
               <div style={{ display: 'flex', gap: 10 }}>

@@ -40,13 +40,13 @@ export default function RoomRevenue() {
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Room Revenue</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Room Revenue</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <input type="date" value={range.from} onChange={e => setRange(p => ({ ...p, from: e.target.value }))}
-            style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, outline: 'none' }} />
+            style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none' }} />
           <span style={{ color: '#64748b', fontSize: 13 }}>to</span>
           <input type="date" value={range.to} onChange={e => setRange(p => ({ ...p, to: e.target.value }))}
-            style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, outline: 'none' }} />
+            style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none' }} />
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             <MdRefresh /> Apply
           </button>
@@ -70,7 +70,7 @@ export default function RoomRevenue() {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>

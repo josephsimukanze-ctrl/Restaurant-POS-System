@@ -58,7 +58,7 @@ export default function FrontDesk() {
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Front Desk</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Front Desk</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, cursor: 'pointer', color: '#374151' }}>
             <MdRefresh /> Refresh

@@ -36,11 +36,11 @@ export default function CashBook() {
     <div style={{ padding: 32 }}>
       {/* Header + date nav */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#1e293b' }}>Cash Book</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Cash Book</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={prevDay} style={{ padding: '8px 14px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 14 }}>←</button>
           <input type="date" value={date} onChange={e => setDate(e.target.value)}
-            style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none' }} />
+            style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none' }} />
           <button onClick={nextDay} disabled={isToday} style={{ padding: '8px 14px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: isToday ? 'not-allowed' : 'pointer', fontSize: 14, opacity: isToday ? 0.4 : 1 }}>→</button>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 14, color: '#374151' }}>
             <MdRefresh /> Refresh
@@ -83,7 +83,7 @@ export default function CashBook() {
                 <MdArrowUpward style={{ color: '#10b981', fontSize: 18 }} />
                 <h3 style={{ margin: 0, fontSize: 15, color: '#1e293b' }}>Cash In ({data.receipts?.length || 0})</h3>
               </div>
-              <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+              <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
                 {(data.receipts || []).length === 0 && <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No receipts</div>}
                 {(data.receipts || []).map((r, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 16px', borderBottom: '1px solid #f1f5f9' }}>
@@ -109,7 +109,7 @@ export default function CashBook() {
                 <MdArrowDownward style={{ color: '#ef4444', fontSize: 18 }} />
                 <h3 style={{ margin: 0, fontSize: 15, color: '#1e293b' }}>Cash Out ({data.payments?.length || 0})</h3>
               </div>
-              <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+              <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
                 {(data.payments || []).length === 0 && <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No payments</div>}
                 {(data.payments || []).map((p, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 16px', borderBottom: '1px solid #f1f5f9' }}>

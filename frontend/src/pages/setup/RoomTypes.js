@@ -7,7 +7,7 @@ import useConfirm from '../../hooks/useConfirm';
 const API = process.env.REACT_APP_API_URL || '/api';
 const EMPTY_TYPE = { name: '', rate_per_night: '', description: '', status: 'Active' };
 const EMPTY_ROOM = { number: '', room_type_id: '', floor: '1' };
-const inputStyle = { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
 const STATUS_STYLE = { available: { bg: '#dcfce7', color: '#15803d' }, occupied: { bg: '#fee2e2', color: '#dc2626' }, maintenance: { bg: '#f1f5f9', color: '#64748b' } };
@@ -73,7 +73,7 @@ export default function RoomTypes() {
   return (
     <div style={{ padding: 32 }}>
       {ConfirmDialog}
-      <h2 style={{ margin: '0 0 24px', fontSize: 22, color: '#1e293b' }}>Lodge Setup</h2>
+      <h2 style={{ margin: '0 0 24px', fontSize: 22, color: '#0d1b4b' }}>Lodge Setup</h2>
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
 
@@ -81,7 +81,7 @@ export default function RoomTypes() {
         <div style={{ background: '#fff', borderRadius: 12, padding: 24, flex: 1, minWidth: 300, boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h3 style={{ margin: 0, fontSize: 16 }}>Room Types</h3>
-            <button onClick={openAddType} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 7, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}><MdAdd /> Add Type</button>
+            <button onClick={openAddType} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 7, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}><MdAdd /> Add Type</button>
           </div>
           {types.length === 0 && <p style={{ color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: '20px 0' }}>No room types yet</p>}
           {types.map(t => (
@@ -102,7 +102,7 @@ export default function RoomTypes() {
         <div style={{ background: '#fff', borderRadius: 12, padding: 24, flex: 1, minWidth: 300, boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h3 style={{ margin: 0, fontSize: 16 }}>Rooms</h3>
-            <button onClick={openAddRoom} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 7, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}><MdAdd /> Add Room</button>
+            <button onClick={openAddRoom} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 7, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}><MdAdd /> Add Room</button>
           </div>
           {rooms.length === 0 && <p style={{ color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: '20px 0' }}>No rooms yet</p>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 }}>
@@ -128,7 +128,7 @@ export default function RoomTypes() {
       {/* Room Type Modal */}
       {showTypeModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 420, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 420, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 style={{ margin: 0 }}>{editingType ? 'Edit Room Type' : 'Add Room Type'}</h3>
               <button onClick={() => setShowTypeModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
@@ -142,7 +142,7 @@ export default function RoomTypes() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-              <button onClick={saveType} disabled={loading} style={{ flex: 1, padding: '11px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{loading ? 'Saving...' : editingType ? 'Update' : 'Add'}</button>
+              <button onClick={saveType} disabled={loading} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{loading ? 'Saving...' : editingType ? 'Update' : 'Add'}</button>
               <button onClick={() => setShowTypeModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
             </div>
           </div>
@@ -152,7 +152,7 @@ export default function RoomTypes() {
       {/* Room Modal */}
       {showRoomModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 28, width: 380, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 380, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 style={{ margin: 0 }}>{editingRoom ? 'Edit Room' : 'Add Room'}</h3>
               <button onClick={() => setShowRoomModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
@@ -168,7 +168,7 @@ export default function RoomTypes() {
               <div><label style={labelStyle}>Floor</label><input type="number" min="1" style={inputStyle} {...rf('floor')} /></div>
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-              <button onClick={saveRoom} disabled={loading} style={{ flex: 1, padding: '11px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{loading ? 'Saving...' : editingRoom ? 'Update' : 'Add Room'}</button>
+              <button onClick={saveRoom} disabled={loading} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{loading ? 'Saving...' : editingRoom ? 'Update' : 'Add Room'}</button>
               <button onClick={() => setShowRoomModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
             </div>
           </div>

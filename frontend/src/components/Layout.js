@@ -8,6 +8,14 @@ import {
 } from 'react-icons/md';
 import ToastContainer from './ToastContainer';
 
+const SIDEBAR    = '#0d1b4b';
+const SIDEBAR_BDR = '#1a2d6e';
+const GOLD       = '#c9a227';
+const GOLD_BG    = 'rgba(201,162,39,0.12)';
+const GOLD_DARK  = '#a07d1c';
+const NAV_TEXT   = '#8fa3d4';
+const HOVER_BG   = 'rgba(255,255,255,0.07)';
+
 const navItems = [
   { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard /> },
   { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant /> },
@@ -78,7 +86,7 @@ function LiveClock() {
   }, []);
   return (
     <div style={{ textAlign: 'right' }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b' }}>
         {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
       </div>
       <div style={{ fontSize: 11, color: '#64748b' }}>
@@ -98,7 +106,6 @@ export default function Layout({ children }) {
 
   const toggle = (label) => setExpanded(p => p === label ? '' : label);
 
-  // Poll sync status every 15s (Electron only)
   useEffect(() => {
     const isElectron = (process.env.REACT_APP_API_URL || '').includes('localhost');
     if (!isElectron) { setSyncState('online'); return; }
@@ -126,33 +133,43 @@ export default function Layout({ children }) {
   return (
     <div style={{ display: 'flex', height: '100vh', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
 
-      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
-      <aside style={{ width: collapsed ? 60 : 230, background: '#1e293b', color: '#fff', display: 'flex', flexDirection: 'column', transition: 'width 0.2s', overflow: 'hidden', flexShrink: 0 }}>
+      {/* ── Sidebar ─────────────────────────────────────────────────────── */}
+      <aside style={{
+        width: collapsed ? 60 : 230,
+        background: SIDEBAR,
+        color: '#fff',
+        display: 'flex', flexDirection: 'column',
+        transition: 'width 0.2s', overflow: 'hidden', flexShrink: 0,
+        boxShadow: '2px 0 16px rgba(0,0,0,0.25)',
+      }}>
 
-        {/* Logo area */}
-        <div style={{ padding: collapsed ? '16px 10px' : '16px 18px', borderBottom: '1px solid #334155', display: 'flex', alignItems: 'center', gap: 10, minHeight: 64 }}>
+        {/* Logo */}
+        <div style={{ padding: collapsed ? '16px 10px' : '16px 18px', borderBottom: `1px solid ${SIDEBAR_BDR}`, display: 'flex', alignItems: 'center', gap: 10, minHeight: 64 }}>
           <img
-            src="/logo.png" alt="SIDAN Hub"
+            src="/hub-icon.png" alt="SIDAN Hub"
             style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'contain', flexShrink: 0 }}
-            onError={e => { e.target.style.display='none'; e.target.nextSibling.style.display='flex'; }}
+            onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
           />
-          <div style={{ width: 34, height: 34, borderRadius: 10, background: 'linear-gradient(135deg,#f59e0b,#d97706)', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0, display: 'none' }}>🏨</div>
+          <div style={{ width: 34, height: 34, borderRadius: 10, background: `linear-gradient(135deg,${GOLD},${GOLD_DARK})`, alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0, display: 'none' }}>🏨</div>
           {!collapsed && (
             <div style={{ overflow: 'hidden' }}>
               <div style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>SIDAN Hub</div>
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>Lodge, Bar & Restaurant</div>
+              <div style={{ fontSize: 10, color: NAV_TEXT }}>Lodge, Bar & Restaurant</div>
             </div>
           )}
-          <button onClick={() => setCollapsed(p => !p)} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 18, marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+          <button
+            onClick={() => setCollapsed(p => !p)}
+            style={{ background: 'none', border: 'none', color: NAV_TEXT, cursor: 'pointer', fontSize: 18, marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center' }}
+          >
             {collapsed ? <MdMenu /> : <MdClose />}
           </button>
         </div>
 
-        {/* Nav items */}
+        {/* Nav */}
         <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
           {navItems.map(item => {
-            const isActive    = location.pathname.startsWith(item.path);
-            const isExpanded  = expanded === item.label;
+            const isActive   = location.pathname.startsWith(item.path);
+            const isExpanded = expanded === item.label;
             return (
               <div key={item.label}>
                 <div
@@ -161,12 +178,19 @@ export default function Layout({ children }) {
                     display: 'flex', alignItems: 'center', gap: 10,
                     padding: collapsed ? '10px 18px' : '9px 14px',
                     margin: '1px 8px', borderRadius: 8, cursor: 'pointer', fontSize: 14,
-                    background: isActive && !item.children ? 'rgba(245,158,11,0.15)' : 'transparent',
-                    color: isActive && !item.children ? '#f59e0b' : '#94a3b8',
-                    transition: 'background 0.15s, color 0.15s',
+                    background: isActive && !item.children ? GOLD_BG : 'transparent',
+                    color: isActive && !item.children ? GOLD : NAV_TEXT,
+                    borderLeft: isActive && !item.children ? `3px solid ${GOLD}` : '3px solid transparent',
+                    transition: 'all 0.15s',
                   }}
-                  onMouseEnter={e => { if (!isActive || item.children) e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = '#f8fafc'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = isActive && !item.children ? 'rgba(245,158,11,0.15)' : 'transparent'; e.currentTarget.style.color = isActive && !item.children ? '#f59e0b' : '#94a3b8'; }}
+                  onMouseEnter={e => {
+                    if (!isActive || item.children) e.currentTarget.style.background = HOVER_BG;
+                    e.currentTarget.style.color = '#f8fafc';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = isActive && !item.children ? GOLD_BG : 'transparent';
+                    e.currentTarget.style.color = isActive && !item.children ? GOLD : NAV_TEXT;
+                  }}
                 >
                   <span style={{ fontSize: 19, flexShrink: 0 }}>{item.icon}</span>
                   {!collapsed && <span style={{ flex: 1, fontWeight: isActive ? 600 : 400 }}>{item.label}</span>}
@@ -182,10 +206,11 @@ export default function Layout({ children }) {
                       return (
                         <Link key={child.path} to={child.path} style={{
                           display: 'block', padding: '6px 14px 6px 28px', fontSize: 13,
-                          color: childActive ? '#f59e0b' : '#64748b',
+                          color: childActive ? GOLD : '#64748b',
                           textDecoration: 'none', borderRadius: 6, margin: '1px 8px',
-                          background: childActive ? 'rgba(245,158,11,0.1)' : 'transparent',
+                          background: childActive ? GOLD_BG : 'transparent',
                           fontWeight: childActive ? 600 : 400,
+                          borderLeft: childActive ? `2px solid ${GOLD}` : '2px solid transparent',
                         }}>
                           {child.label}
                         </Link>
@@ -198,16 +223,16 @@ export default function Layout({ children }) {
           })}
         </nav>
 
-        {/* User section */}
-        <div style={{ padding: collapsed ? '12px 10px' : '12px 14px', borderTop: '1px solid #334155' }}>
+        {/* User */}
+        <div style={{ padding: collapsed ? '12px 10px' : '12px 14px', borderTop: `1px solid ${SIDEBAR_BDR}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-            <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg,#f59e0b,#d97706)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#1e293b', flexShrink: 0 }}>
+            <div style={{ width: 34, height: 34, borderRadius: '50%', background: `linear-gradient(135deg,${GOLD},${GOLD_DARK})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: '#1e293b', flexShrink: 0 }}>
               {initials}
             </div>
             {!collapsed && (
               <div style={{ overflow: 'hidden' }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.firstName} {user?.lastName}</div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>{user?.role}</div>
+                <div style={{ fontSize: 11, color: NAV_TEXT }}>{user?.role}</div>
               </div>
             )}
           </div>
@@ -217,17 +242,14 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
-      {/* ── Right side ─────────────────────────────────────────────────────── */}
+      {/* ── Right side ──────────────────────────────────────────────────── */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
-        {/* Header bar */}
-        <header style={{ height: 56, background: '#fff', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0, gap: 16 }}>
-          {/* Left — page breadcrumb */}
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#1e293b' }}>
+        {/* Header */}
+        <header style={{ height: 56, background: '#fff', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0, gap: 16, boxShadow: '0 1px 6px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: SIDEBAR }}>
             {navItems.flatMap(i => [i, ...(i.children || [])]).find(i => i.path === location.pathname)?.label || 'Dashboard'}
           </div>
-
-          {/* Right — sync badge + clock */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: syncBadge.bg, color: syncBadge.color, padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
               {syncState === 'offline' ? <MdWifiOff size={13} /> : <MdWifi size={13} />}
@@ -237,7 +259,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        {/* Main content */}
+        {/* Main */}
         <main style={{ flex: 1, overflow: 'auto', background: '#f1f5f9' }}>
           {children}
         </main>

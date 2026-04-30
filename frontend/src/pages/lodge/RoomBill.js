@@ -63,7 +63,7 @@ export default function RoomBill() {
       </div>
 
       {/* Room charge */}
-      <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', marginBottom: 12 }}>
+      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', marginBottom: 12 }}>
         <div style={{ padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <MdHotel style={{ color: '#8b5cf6', fontSize: 20 }} />
           <div style={{ flex: 1, fontWeight: 600, color: '#1e293b', fontSize: 14 }}>
@@ -75,7 +75,7 @@ export default function RoomBill() {
 
       {/* Daily food & bar breakdown */}
       {dailySummary.map(day => (
-        <div key={day.date} style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', marginBottom: 8, overflow: 'hidden' }}>
+        <div key={day.date} style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', marginBottom: 8, overflow: 'hidden' }}>
           {/* Day header */}
           <div style={{ padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', borderBottom: expanded[day.date] ? '1px solid #f1f5f9' : 'none' }}
             onClick={() => toggleDay(day.date)}>
