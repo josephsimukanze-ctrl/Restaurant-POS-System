@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdClose, MdSearch } from 'react-icons/md';
+import { MdAdd, MdClose, MdSearch, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
@@ -49,13 +50,40 @@ export default function PaymentVouchers() {
 
   const totalAmount = filtered.reduce((s, r) => s + parseFloat(r.amount || 0), 0);
 
+  const handlePrint = () => {
+    const fmt = v => parseFloat(v || 0).toFixed(2);
+    const label = dateFilter || 'All Dates';
+    const rows = filtered.map((r, i) => `
+      <tr style="${i%2===1?'background:#fafafa':''}">
+        <td>${r.pv_number}</td><td>${r.payment_date}</td>
+        <td style="font-weight:600">${r.payee}</td>
+        <td>${r.reason || '—'}</td>
+        <td style="text-align:right;font-weight:700;color:#dc2626">$${fmt(r.amount)}</td>
+      </tr>`).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header('Payment Vouchers', 'Accounting', label)}
+      <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+        <div class="stat"><div class="stat-lbl">Total Vouchers</div><div class="stat-val">${filtered.length}</div></div>
+        <div class="stat"><div class="stat-lbl">Total Amount</div><div class="stat-val" style="color:#dc2626">$${fmt(totalAmount)}</div></div>
+      </div>
+      <table><thead><tr><th>PV Number</th><th>Date</th><th>Payee</th><th>Reason</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr class="tot"><td colspan="4" style="text-align:right">Total</td><td style="text-align:right;color:#dc2626">$${fmt(totalAmount)}</td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Payment Vouchers</h2>
-        <button onClick={() => setShowModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-          <MdAdd /> New Voucher
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={handlePrint} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer', color: '#374151', fontWeight: 600 }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={() => setShowModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <MdAdd /> New Voucher
+          </button>
+        </div>
       </div>
 
       {/* Summary */}

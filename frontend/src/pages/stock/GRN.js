@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPayment } from 'react-icons/md';
+import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPayment, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 
@@ -274,11 +275,39 @@ export default function GRN() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Goods Received Notes (GRN)</h2>
-        {!showForm && (
-          <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-            <MdAdd /> New GRN
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={() => {
+            const fmt = v => parseFloat(v||0).toFixed(2);
+            const tRows = grns.map((g,i) => {
+              const apSt = {unpaid:'#dc2626',partial:'#b45309',paid:'#16a34a'}[g.ap_status]||'#dc2626';
+              return `<tr style="${i%2===1?'background:#fafafa':''}">
+                <td style="font-weight:700">${g.grn_number}</td>
+                <td>${g.supplier_name||'—'}</td><td>${g.date}</td>
+                <td style="text-align:right;font-weight:700">$${fmt(g.total_amount)}</td>
+                <td style="text-align:center;font-weight:700;color:${apSt};text-transform:capitalize">${g.ap_status||'—'}</td>
+                <td style="text-align:right;color:#dc2626">${g.ap_id&&g.ap_status!=='paid'?'$'+fmt(g.balance):''}</td>
+              </tr>`;
+            }).join('');
+            const total = grns.reduce((s,g)=>s+parseFloat(g.total_amount||0),0);
+            openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+              ${header('Goods Received Notes (GRN)', 'Stock', `${fromDate} — ${toDate}`)}
+              <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+                <div class="stat"><div class="stat-lbl">Total GRNs</div><div class="stat-val">${grns.length}</div></div>
+                <div class="stat"><div class="stat-lbl">Total Value</div><div class="stat-val" style="color:#0d1b4b">$${fmt(total)}</div></div>
+              </div>
+              <table><thead><tr><th>GRN Number</th><th>Supplier</th><th>Date</th><th style="text-align:right">Total</th><th style="text-align:center">AP Status</th><th style="text-align:right">Balance</th></tr></thead>
+              <tbody>${tRows}</tbody>
+              <tfoot><tr class="tot"><td colspan="3">Total · ${grns.length} GRNs</td><td style="text-align:right">$${fmt(total)}</td><td colspan="2"></td></tr></tfoot>
+              </table>${footer()}</body></html>`);
+          }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdPrint /> Print
           </button>
-        )}
+          {!showForm && (
+            <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <MdAdd /> New GRN
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Date filter */}

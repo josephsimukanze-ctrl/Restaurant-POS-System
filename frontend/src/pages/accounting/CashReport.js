@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
-import { MdAdd, MdEdit, MdClose, MdSave, MdRefresh } from 'react-icons/md';
+import { MdAdd, MdEdit, MdClose, MdSave, MdRefresh, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import { useAuth } from '../../context/AuthContext';
 
@@ -262,6 +263,29 @@ export default function CashReport() {
         <input type="date" value={toDate} onChange={e => handleDateChange('to', e.target.value)} style={dateInputStyle} />
         <button onClick={() => { const t = todayStr(); setFromDate(t); setToDate(t); loadReports(t, t); }}
           style={{ padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>Today</button>
+        <button onClick={() => {
+          const fmt = v => parseFloat(v||0).toFixed(2);
+          const tRows = reports.map((r,i) => {
+            const diff = parseFloat(r.difference);
+            return `<tr style="${i%2===1?'background:#fafafa':''}">
+              <td>${r.date}</td><td style="font-weight:600">${r.cashier_name}</td>
+              <td style="text-align:right;color:#2563eb">$${fmt(r.opening_float)}</td>
+              <td style="text-align:right;color:#16a34a">$${fmt(r.cash_sales)}</td>
+              <td style="text-align:right;color:#dc2626">$${fmt(r.till_expenses)}</td>
+              <td style="text-align:right;font-weight:700">$${fmt(r.expected)}</td>
+              <td style="text-align:right;color:#c9a227;font-weight:700">$${fmt(r.physical_count)}</td>
+              <td style="text-align:right;font-weight:800;color:${diff>=0?'#16a34a':'#dc2626'}">${diff>=0?'+':''}$${fmt(diff)}</td>
+              <td style="text-align:center;font-weight:700;font-size:10px">${r.status}</td>
+              <td style="font-size:10px;color:#6b7280">${r.comment||'—'}</td>
+            </tr>`;
+          }).join('');
+          openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+            ${header('Cash Reports', 'Accounting — Till Reconciliation', `${fromDate} — ${toDate}`)}
+            <table><thead><tr><th>Date</th><th>Cashier</th><th style="text-align:right">Float</th><th style="text-align:right">Cash Sales</th><th style="text-align:right">Expenses</th><th style="text-align:right">Expected</th><th style="text-align:right">Counted</th><th style="text-align:right">Difference</th><th style="text-align:center">Status</th><th>Comment</th></tr></thead>
+            <tbody>${tRows}</tbody></table>${footer()}</body></html>`);
+        }} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+          <MdPrint size={14} /> Print
+        </button>
         <button onClick={() => loadReports()} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
           <MdRefresh size={14} /> Refresh
         </button>

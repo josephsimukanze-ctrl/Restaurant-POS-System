@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { MdRefresh } from 'react-icons/md';
+import { MdRefresh, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -40,6 +41,33 @@ export default function ProfitReport() {
 
   const marginColor = margin >= 60 ? '#10b981' : margin >= 40 ? '#f59e0b' : '#ef4444';
 
+  const handlePrint = () => {
+    const fmt = v => parseFloat(v || 0).toFixed(2);
+    const tRows = rows.map((r, i) => {
+      const rev = parseFloat(r.revenue||0), cost = parseFloat(r.ingredient_cost||0);
+      const profit = rev - cost, mgn = rev > 0 ? (profit/rev*100) : 0;
+      return `<tr style="${i%2===1?'background:#fafafa':''}">
+        <td>${new Date(r.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</td>
+        <td style="text-align:right;color:#2563eb">$${fmt(rev)}</td>
+        <td style="text-align:right;color:#dc2626">$${fmt(cost)}</td>
+        <td style="text-align:right;font-weight:700;color:${profit>=0?'#16a34a':'#dc2626'}">$${fmt(profit)}</td>
+        <td style="text-align:right;font-weight:700">${mgn.toFixed(1)}%</td>
+      </tr>`;
+    }).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header('Profit Report', 'Reports', `${range.from} — ${range.to}`)}
+      <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><div class="stat-lbl">Total Revenue</div><div class="stat-val" style="color:#2563eb">$${fmt(totalRevenue)}</div></div>
+        <div class="stat"><div class="stat-lbl">Ingredient Cost</div><div class="stat-val" style="color:#dc2626">$${fmt(totalCost)}</div></div>
+        <div class="stat"><div class="stat-lbl">Gross Profit</div><div class="stat-val" style="color:${totalProfit>=0?'#16a34a':'#dc2626'}">$${fmt(totalProfit)}</div></div>
+        <div class="stat"><div class="stat-lbl">Gross Margin</div><div class="stat-val" style="color:${marginColor}">${margin.toFixed(1)}%</div></div>
+      </div>
+      <table><thead><tr><th>Date</th><th style="text-align:right">Revenue</th><th style="text-align:right">Cost</th><th style="text-align:right">Profit</th><th style="text-align:right">Margin</th></tr></thead>
+      <tbody>${tRows}</tbody>
+      <tfoot><tr class="tot"><td>Total</td><td style="text-align:right;color:#2563eb">$${fmt(totalRevenue)}</td><td style="text-align:right;color:#dc2626">$${fmt(totalCost)}</td><td style="text-align:right;color:${totalProfit>=0?'#16a34a':'#dc2626'}">$${fmt(totalProfit)}</td><td style="text-align:right">${margin.toFixed(1)}%</td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
@@ -52,6 +80,9 @@ export default function ProfitReport() {
             style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none' }} />
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             <MdRefresh /> Apply
+          </button>
+          <button onClick={handlePrint} disabled={rows.length === 0} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdPrint /> Print
           </button>
         </div>
       </div>

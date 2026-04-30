@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { MdRefresh, MdClose, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import { useAuth } from '../../context/AuthContext';
@@ -328,12 +329,45 @@ export default function SalesReport() {
   return (
     <div style={{ padding: 32, background: '#f8fafc', minHeight: '100vh' }}>
 
+  const handlePrint = () => {
+    const fmt = v => parseFloat(v||0).toFixed(2);
+    const fmtD = d => new Date(d+'Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+    const fmtT = d => new Date(d+'Z').toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const tRows = transactions.map((r,i) => {
+      const isRev = r.status==='reversed';
+      return `<tr style="${isRev?'opacity:.6;background:#fff1f2':i%2===1?'background:#fafafa':''}">
+        <td style="font-weight:700">${r.order_number}</td>
+        <td>${fmtD(r.created_at)}</td><td style="color:#9ca3af;font-size:10px">${fmtT(r.created_at)}</td>
+        <td>${r.type==='room_service'?'Room':'Table'}</td>
+        <td>${r.table_number?'Table '+r.table_number:r.guest_name||'—'}</td>
+        <td style="text-align:right">${r.item_count}</td>
+        <td style="text-align:right;font-weight:700;${isRev?'text-decoration:line-through;color:#9ca3af':'color:#16a34a'}">$${fmt(r.total_amount)}</td>
+        <td style="font-size:10px">${r.cashier_name||'—'}</td>
+      </tr>`;
+    }).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header('Sales Report', 'Reports', `${from} — ${to}`)}
+      <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><div class="stat-lbl">Total Orders</div><div class="stat-val">${closed.length}</div></div>
+        <div class="stat"><div class="stat-lbl">Total Revenue</div><div class="stat-val" style="color:#16a34a">$${fmt(totalRev)}</div></div>
+        <div class="stat"><div class="stat-lbl">Table Revenue</div><div class="stat-val" style="color:#b45309">$${fmt(tableRev)}</div></div>
+        <div class="stat"><div class="stat-lbl">Reversals</div><div class="stat-val" style="color:#dc2626">${reversed.length}</div></div>
+      </div>
+      <table><thead><tr><th>Order #</th><th>Date</th><th>Time</th><th>Type</th><th>Location</th><th style="text-align:right">Items</th><th style="text-align:right">Total</th><th>Cashier</th></tr></thead>
+      <tbody>${tRows}</tbody>
+      <tfoot><tr class="tot"><td colspan="6">Total · ${closed.length} orders</td><td style="text-align:right;color:#16a34a">$${fmt(totalRev)}</td><td></td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Sales Report</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>
         </div>
+        <button onClick={handlePrint} disabled={transactions.length===0} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+          <MdPrint /> Print
+        </button>
       </div>
 
       {/* Filter bar */}

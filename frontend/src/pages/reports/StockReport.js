@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdRefresh, MdSearch } from 'react-icons/md';
+import { MdRefresh, MdSearch, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -40,13 +41,50 @@ export default function StockReport() {
 
   const inputStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none' };
 
+  const handlePrint = () => {
+    const fmt = (v, d=2) => parseFloat(v||0).toFixed(d);
+    const filtLabel = filterLoc ? filterLoc.charAt(0).toUpperCase()+filterLoc.slice(1) : 'All Locations';
+    const filtTotal = filtered.reduce((s,r) => s+(parseFloat(r.store_stock||0)+parseFloat(r.kitchen_stock||0)+parseFloat(r.bar_stock||0))*parseFloat(r.avg_cost||0),0);
+    const tRows = filtered.map((r, i) => {
+      const tv = (parseFloat(r.store_stock||0)+parseFloat(r.kitchen_stock||0)+parseFloat(r.bar_stock||0))*parseFloat(r.avg_cost||0);
+      const isLow = r.reorder_level > 0 && r.store_stock <= r.reorder_level;
+      const isOut = r.store_stock<=0 && r.kitchen_stock<=0 && r.bar_stock<=0;
+      return `<tr style="${i%2===1?'background:#fafafa':''}${isOut?';color:#dc2626':isLow?';color:#b45309':''}">
+        <td style="font-weight:600">${r.name}${isOut?' ⚠OUT':isLow?' ⚠LOW':''}</td>
+        <td>${r.category_name||'—'}</td><td>${r.unit}</td>
+        <td style="text-align:right">${fmt(r.store_stock,3)}</td>
+        <td style="text-align:right">${fmt(r.kitchen_stock,3)}</td>
+        <td style="text-align:right">${fmt(r.bar_stock,3)}</td>
+        <td style="text-align:right">$${fmt(r.avg_cost,4)}</td>
+        <td style="text-align:right;font-weight:700;color:#4f46e5">$${fmt(tv)}</td>
+      </tr>`;
+    }).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header('Stock Report', 'Inventory Snapshot', filtLabel)}
+      <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><div class="stat-lbl">Total Value</div><div class="stat-val" style="color:#4f46e5">$${fmt(grandTotal)}</div></div>
+        <div class="stat"><div class="stat-lbl">Store</div><div class="stat-val" style="color:#1d4ed8">$${fmt(totalStoreValue)}</div></div>
+        <div class="stat"><div class="stat-lbl">Kitchen</div><div class="stat-val" style="color:#15803d">$${fmt(totalKitchenValue)}</div></div>
+        <div class="stat"><div class="stat-lbl">Bar</div><div class="stat-val" style="color:#b45309">$${fmt(totalBarValue)}</div></div>
+      </div>
+      <table><thead><tr><th>Ingredient</th><th>Category</th><th>Unit</th><th style="text-align:right">Store</th><th style="text-align:right">Kitchen</th><th style="text-align:right">Bar</th><th style="text-align:right">Avg Cost</th><th style="text-align:right">Total Value</th></tr></thead>
+      <tbody>${tRows}</tbody>
+      <tfoot><tr class="tot"><td colspan="7">Grand Total (${filtered.length} items)</td><td style="text-align:right;color:#4f46e5">$${fmt(filtTotal)}</td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Stock Report</h2>
-        <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#6366f1', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-          <MdRefresh /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={handlePrint} disabled={rows.length===0} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#6366f1', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <MdRefresh /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdPayment, MdClose, MdRefresh, MdSearch } from 'react-icons/md';
+import { MdPayment, MdClose, MdRefresh, MdSearch, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
@@ -100,13 +101,45 @@ export default function AccountPayables() {
   const totalUnpaid      = rows.filter(r => r.status === 'unpaid').length;
   const totalPartial     = rows.filter(r => r.status === 'partial').length;
 
+  const handlePrint = () => {
+    const fmt = v => parseFloat(v || 0).toFixed(2);
+    const rows = filtered.map((r, i) => {
+      const ss = STATUS_STYLE[r.status] || STATUS_STYLE.unpaid;
+      return `<tr style="${i%2===1?'background:#fafafa':''}">
+        <td style="font-weight:600">${r.grn_number}</td>
+        <td style="font-weight:600">${r.supplier_name}</td>
+        <td>${r.created_at?.slice(0,10) || ''}</td>
+        <td style="text-align:right">$${fmt(r.amount)}</td>
+        <td style="text-align:right;color:#15803d">$${fmt(r.paid_amount)}</td>
+        <td style="text-align:right;font-weight:700;color:${r.status!=='paid'?'#dc2626':'#64748b'}">$${fmt(r.balance)}</td>
+        <td style="text-align:center;font-weight:700;color:${ss.color};text-transform:capitalize">${r.status}</td>
+      </tr>`;
+    }).join('');
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+      ${header('Account Payables', 'Accounting', filter === 'all' ? 'All Statuses' : filter.charAt(0).toUpperCase()+filter.slice(1))}
+      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="stat-lbl">Total Outstanding</div><div class="stat-val" style="color:#dc2626">$${fmt(totalOutstanding)}</div></div>
+        <div class="stat"><div class="stat-lbl">Unpaid</div><div class="stat-val">${totalUnpaid}</div></div>
+        <div class="stat"><div class="stat-lbl">Partial</div><div class="stat-val">${totalPartial}</div></div>
+      </div>
+      <table><thead><tr><th>GRN</th><th>Supplier</th><th>Date</th><th style="text-align:right">Total</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th><th style="text-align:center">Status</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr class="tot"><td colspan="5" style="text-align:right">Total Outstanding</td><td style="text-align:right;color:#dc2626">$${fmt(totalOutstanding)}</td><td></td></tr></tfoot>
+      </table>${footer()}</body></html>`);
+  };
+
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Account Payables</h2>
-        <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, cursor: 'pointer', color: '#374151' }}>
-          <MdRefresh /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={handlePrint} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, cursor: 'pointer', color: '#374151', fontWeight: 600 }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, cursor: 'pointer', color: '#374151' }}>
+            <MdRefresh /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}

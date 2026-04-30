@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdRefresh, MdArrowUpward, MdArrowDownward, MdEdit, MdSave, MdClose } from 'react-icons/md';
+import { MdRefresh, MdArrowUpward, MdArrowDownward, MdEdit, MdSave, MdClose, MdPrint } from 'react-icons/md';
+import { openPrint, a4, header, footer } from '../../utils/print';
 import { useAuth } from '../../context/AuthContext';
 import toast from '../../utils/toast';
 
@@ -83,9 +84,39 @@ export default function CashBook() {
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Cash Book</h2>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>Auto-generated from Cash Receipts, Payment Vouchers &amp; AP Payments</div>
         </div>
-        <button onClick={() => load()} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
-          <MdRefresh /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={() => {
+            if (!data) return;
+            const fmt = v => parseFloat(v||0).toFixed(2);
+            const tRows = data.entries.map((e,i) => {
+              const ts = {CR:'#16a34a',PV:'#dc2626',AP:'#7c3aed'}[e.type]||'#374151';
+              return `<tr style="${i%2===1?'background:#fafafa':''}">
+                <td>${e.date}</td><td>${e.description}</td><td style="font-size:9px;color:#9ca3af">${e.ref}</td>
+                <td style="text-align:center;font-weight:700;color:${ts}">${e.type}</td>
+                <td style="text-align:right;color:#16a34a">${parseFloat(e.receipt_amount)>0?'$'+fmt(e.receipt_amount):''}</td>
+                <td style="text-align:right;color:#dc2626">${parseFloat(e.payment_amount)>0?'$'+fmt(e.payment_amount):''}</td>
+                <td style="text-align:right;font-weight:600">$${fmt(e.balance)}</td>
+              </tr>`;
+            }).join('');
+            openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+              ${header('Cash Book', 'Accounting', `${from} — ${to}`)}
+              <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+                <div class="stat"><div class="stat-lbl">Opening Balance</div><div class="stat-val" style="color:#2563eb">$${fmt(ob)}</div></div>
+                <div class="stat"><div class="stat-lbl">Total In (CR)</div><div class="stat-val" style="color:#16a34a">$${fmt(totalIn)}</div></div>
+                <div class="stat"><div class="stat-lbl">Total Out (PV+AP)</div><div class="stat-val" style="color:#dc2626">$${fmt(totalOut)}</div></div>
+                <div class="stat"><div class="stat-lbl">Current Balance</div><div class="stat-val" style="color:${balance>=0?'#16a34a':'#dc2626'}">$${fmt(balance)}</div></div>
+              </div>
+              <table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th style="text-align:center">Type</th><th style="text-align:right">Cash In</th><th style="text-align:right">Cash Out</th><th style="text-align:right">Balance</th></tr></thead>
+              <tbody><tr style="background:#eff6ff"><td>—</td><td style="font-weight:700">Opening Balance</td><td style="font-size:9px">OB</td><td style="text-align:center;font-weight:700;color:#2563eb">OB</td><td style="text-align:right;font-weight:700;color:#2563eb">$${fmt(ob)}</td><td></td><td style="text-align:right;font-weight:700">$${fmt(ob)}</td></tr>${tRows}</tbody>
+              <tfoot><tr class="tot"><td colspan="4">TOTALS · ${data.entries.length} entries</td><td style="text-align:right;color:#16a34a">$${fmt(totalIn)}</td><td style="text-align:right;color:#dc2626">$${fmt(totalOut)}</td><td style="text-align:right">$${fmt(balance)}</td></tr></tfoot>
+              </table>${footer()}</body></html>`);
+          }} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={() => load()} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
+            <MdRefresh /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Date filter */}
