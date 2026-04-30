@@ -54,6 +54,7 @@ import AccountPayables from './pages/accounting/AccountPayables';
 import PaymentVouchers from './pages/accounting/PaymentVouchers';
 import CashReceipts from './pages/accounting/CashReceipts';
 import CashBook from './pages/accounting/CashBook';
+import CashReport from './pages/accounting/CashReport';
 
 // Reports
 import SalesReport from './pages/reports/SalesReport';
@@ -162,6 +163,7 @@ function AppRoutes() {
         <Route path="/accounting/vouchers" element={<PaymentVouchers />} />
         <Route path="/accounting/receipts" element={<CashReceipts />} />
         <Route path="/accounting/cash-book" element={<CashBook />} />
+        <Route path="/accounting/cash-report" element={<CashReport />} />
 
         {/* Reports */}
         <Route path="/reports/sales" element={<SalesReport />} />

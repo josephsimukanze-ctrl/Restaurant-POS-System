@@ -414,6 +414,29 @@ function initTenantDb(db) {
       synced       INTEGER DEFAULT 0,
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- ── Cash Reports (end-of-shift till reconciliation per cashier) ────────────
+    CREATE TABLE IF NOT EXISTS cash_reports (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      date           TEXT NOT NULL,
+      cashier_id     INTEGER NOT NULL REFERENCES users(id),
+      opening_float  REAL NOT NULL DEFAULT 0,
+      cash_sales     REAL NOT NULL DEFAULT 0,
+      card_sales     REAL NOT NULL DEFAULT 0,
+      mobile_sales   REAL NOT NULL DEFAULT 0,
+      till_expenses  REAL NOT NULL DEFAULT 0,
+      expected       REAL NOT NULL DEFAULT 0,
+      physical_count REAL NOT NULL DEFAULT 0,
+      difference     REAL NOT NULL DEFAULT 0,
+      status         TEXT NOT NULL DEFAULT 'OK',
+      comment        TEXT,
+      created_by     INTEGER REFERENCES users(id),
+      sync_id        TEXT UNIQUE,
+      synced         INTEGER DEFAULT 0,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(date, cashier_id)
+    );
   `);
 
   // No default admin — Setup flow handles first-time admin creation

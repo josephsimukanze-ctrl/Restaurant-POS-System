@@ -63,6 +63,7 @@ app.use('/api/ap-payments',           require('./routes/apPayments'));
 app.use('/api/payment-vouchers',      require('./routes/paymentVouchers'));
 app.use('/api/cash-receipts',         require('./routes/cashReceipts'));
 app.use('/api/cash-book',             require('./routes/cashBook'));
+app.use('/api/cash-reports',          require('./routes/cashReport'));
 
 // Reports
 app.use('/api/reports',               require('./routes/reports'));

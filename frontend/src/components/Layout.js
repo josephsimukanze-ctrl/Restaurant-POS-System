@@ -53,6 +53,7 @@ const navItems = [
       { label: 'Account Payables', path: '/accounting/payables' },
       { label: 'Payment Vouchers', path: '/accounting/vouchers' },
       { label: 'Cash Receipts',    path: '/accounting/receipts' },
+      { label: 'Cash Reports',     path: '/accounting/cash-report' },
       { label: 'Cash Book',        path: '/accounting/cash-book' },
     ]
   },
