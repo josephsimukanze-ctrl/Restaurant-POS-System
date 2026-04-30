@@ -183,6 +183,61 @@ router.get('/item-breakdown', auth, (req, res) => {
 });
 
 // Dashboard summary
+// Z-Report — cashier end-of-shift summary
+router.get('/z-report', auth, (req, res) => {
+  try {
+    const date      = req.query.date || new Date().toISOString().slice(0, 10);
+    const cashierId = req.query.cashier_id ? parseInt(req.query.cashier_id) : null;
+
+    const baseWhere = cashierId
+      ? "o.status IN ('closed','reversed') AND date(o.created_at) = ? AND o.created_by = ?"
+      : "o.status IN ('closed','reversed') AND date(o.created_at) = ?";
+    const baseParams = cashierId ? [date, cashierId] : [date];
+
+    // Cashier info
+    const cashier = cashierId
+      ? db.prepare("SELECT id, first_name || ' ' || last_name AS full_name, role FROM users WHERE id = ?").get(cashierId)
+      : null;
+
+    // Transaction list
+    const orders = db.prepare(`
+      SELECT o.id, o.order_number, o.type, o.status, o.total_amount, o.created_at,
+             t.number as table_number, b.guest_name,
+             COUNT(oi.id) as item_count
+      FROM orders o
+      LEFT JOIN restaurant_tables t ON t.id = o.table_id
+      LEFT JOIN bookings b ON b.id = o.booking_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      WHERE ${baseWhere}
+      GROUP BY o.id ORDER BY o.created_at ASC
+    `).all(...baseParams);
+
+    // Payment method breakdown
+    const payments = db.prepare(`
+      SELECT p.method, COALESCE(SUM(p.amount), 0) as total, COUNT(*) as count
+      FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      WHERE ${baseWhere}
+      GROUP BY p.method
+    `).all(...baseParams);
+
+    const closed   = orders.filter(o => o.status === 'closed');
+    const reversed = orders.filter(o => o.status === 'reversed');
+    const totalRev = closed.reduce((s, o) => s + parseFloat(o.total_amount || 0), 0);
+
+    res.json({
+      date, cashier,
+      orders,
+      payments,
+      summary: {
+        total_orders:    closed.length,
+        total_reversals: reversed.length,
+        total_revenue:   parseFloat(totalRev.toFixed(2)),
+      },
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 router.get('/dashboard', auth, (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);

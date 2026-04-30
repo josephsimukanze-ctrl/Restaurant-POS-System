@@ -12,6 +12,7 @@ import Dashboard from './pages/Dashboard';
 
 // POS
 import FloorPlan from './pages/pos/FloorPlan';
+import ZReport from './pages/pos/ZReport';
 import OrderTaking from './pages/pos/OrderTaking';
 import Billing from './pages/pos/Billing';
 import Payment from './pages/pos/Payment';
@@ -121,6 +122,7 @@ function AppRoutes() {
 
         {/* POS */}
         <Route path="/pos" element={<FloorPlan />} />
+        <Route path="/pos/z-report" element={<ZReport />} />
         <Route path="/pos/order/:tableId" element={<OrderTaking />} />
         <Route path="/pos/billing/:orderId" element={<Billing />} />
         <Route path="/pos/payment/:orderId" element={<Payment />} />

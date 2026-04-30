@@ -18,7 +18,12 @@ const HOVER_BG   = 'rgba(255,255,255,0.07)';
 
 const navItems = [
   { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard /> },
-  { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant /> },
+  { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant />,
+    children: [
+      { label: 'Floor Plan', path: '/pos' },
+      { label: 'Z-Report',   path: '/pos/z-report' },
+    ]
+  },
   { label: 'Kitchen',    path: '/kitchen',             icon: <MdKitchen />,
     children: [
       { label: 'Kitchen Screen', path: '/kitchen' },
