@@ -34,14 +34,38 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const hasPermission = (perm) => {
+  // Administrators always have full access
+  const isAllAccess = () => {
     if (!user) return false;
     if (user.role === 'Administrator') return true;
-    return (user.permissions || []).includes(perm);
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    return perms.includes('All');
+  };
+
+  // Supports both 'Page:Action' format and legacy flat format
+  const hasPermission = (key) => {
+    if (!user) return false;
+    if (isAllAccess()) return true;
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    return perms.includes(key);
+  };
+
+  // True if user has ANY action (View/Add/Edit/Delete) on any of the given page keys
+  // Used for sidebar nav visibility
+  const hasPageAccess = (...pages) => {
+    if (!user) return false;
+    if (isAllAccess()) return true;
+    return pages.some(page =>
+      ['View', 'Add', 'Edit', 'Delete'].some(action => hasPermission(`${page}:${action}`))
+    );
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAuthenticated: !!user, login, logout, hasPermission }}>
+    <AuthContext.Provider value={{
+      user, loading, isAuthenticated: !!user,
+      login, logout,
+      hasPermission, hasPageAccess, isAllAccess,
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -24,10 +24,17 @@ router.post('/', auth, adminOnly, async (req, res) => {
 
 router.put('/:id', auth, adminOnly, async (req, res) => {
   try {
-    const { firstName, lastName, email, phone, role, permissions, status } = req.body;
-    db.prepare(
-      `UPDATE users SET first_name=?, last_name=?, email=?, phone=?, role=?, permissions=?, status=?, updated_at=datetime('now') WHERE id=?`
-    ).run(firstName, lastName, email, phone || '', role, JSON.stringify(permissions || []), status, req.params.id);
+    const { firstName, lastName, email, phone, role, permissions, status, password } = req.body;
+    if (password && password.trim()) {
+      const hash = await bcrypt.hash(password.trim(), 10);
+      db.prepare(
+        `UPDATE users SET first_name=?, last_name=?, email=?, phone=?, role=?, permissions=?, status=?, password=?, updated_at=datetime('now') WHERE id=?`
+      ).run(firstName, lastName, email, phone || '', role, JSON.stringify(permissions || []), status, hash, req.params.id);
+    } else {
+      db.prepare(
+        `UPDATE users SET first_name=?, last_name=?, email=?, phone=?, role=?, permissions=?, status=?, updated_at=datetime('now') WHERE id=?`
+      ).run(firstName, lastName, email, phone || '', role, JSON.stringify(permissions || []), status, req.params.id);
+    }
     res.json({ message: 'User updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
