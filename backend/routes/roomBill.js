@@ -16,7 +16,7 @@ router.get('/:bookingId', auth, (req, res) => {
     const orders = db.prepare(`
       SELECT o.id, o.order_number, o.total_amount, date(o.created_at) as order_date, o.created_at
       FROM orders o
-      WHERE o.booking_id = ? AND o.status = 'closed'
+      WHERE o.booking_id = ? AND o.status IN ('open','closed')
       ORDER BY o.created_at ASC
     `).all(req.params.bookingId);
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { MdRefresh, MdTableRestaurant, MdAdd, MdClose, MdCancel } from 'react-icons/md';
+import { MdRefresh, MdTableRestaurant, MdAdd, MdClose, MdCancel, MdHotel } from 'react-icons/md';
 import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
@@ -91,22 +91,33 @@ function CancelModal({ order, onCancelled, onClose }) {
 export default function FloorPlan() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [tab, setTab]             = useState('tables');
   const [tables, setTables]       = useState([]);
   const [orders, setOrders]       = useState([]);
+  const [rooms, setRooms]         = useState([]);
+  const [bookings, setBookings]   = useState([]);
+  const [roomOrders, setRoomOrders] = useState([]);
   const [loading, setLoading]     = useState(true);
-  const [contextMenu, setContextMenu] = useState(null); // { x, y, table, order }
+  const [contextMenu, setContextMenu] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const menuRef = useRef(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const [tRes, oRes] = await Promise.all([
+      const [tRes, oRes, rRes, bRes] = await Promise.all([
         axios.get(`${API}/tables`),
         axios.get(`${API}/orders?status=open`),
+        axios.get(`${API}/rooms`),
+        axios.get(`${API}/bookings?status=checked_in`),
       ]);
       setTables(tRes.data);
       setOrders(oRes.data);
+      setRooms(rRes.data);
+      setBookings(bRes.data);
+      // Room service open orders
+      const roomSvcOrders = oRes.data.filter(o => o.type === 'room_service');
+      setRoomOrders(roomSvcOrders);
     } catch (_) {}
     finally { setLoading(false); }
   };
@@ -123,6 +134,12 @@ export default function FloorPlan() {
   const tableOrderMap = {};
   orders.forEach(o => { if (o.table_id) tableOrderMap[o.table_id] = o; });
 
+  const roomBookingMap = {};
+  bookings.forEach(b => { roomBookingMap[b.room_id] = b; });
+
+  const bookingOrderMap = {};
+  roomOrders.forEach(o => { if (o.booking_id) bookingOrderMap[o.booking_id] = o; });
+
   const handleTableClick = (table) => {
     setContextMenu(null);
     navigate(`/pos/order/${table.id}`);
@@ -138,18 +155,38 @@ export default function FloorPlan() {
 
   return (
     <div style={{ padding: 32 }} onClick={() => setContextMenu(null)}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Floor Plan</h2>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>POS</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer' }}>
             <MdRefresh /> Refresh
           </button>
-          <button onClick={() => navigate('/pos/order/room')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-            <MdAdd /> Room Service
-          </button>
+          {tab === 'rooms' && (
+            <button onClick={() => navigate('/pos/order/room')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <MdAdd /> New Room Service
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Tabs */}
+      <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
+        <button onClick={() => setTab('tables')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 22px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: tab==='tables' ? '#0d1b4b' : '#64748b', borderBottom: tab==='tables' ? '3px solid #c9a227' : '3px solid transparent', marginBottom: -2 }}>
+          <MdTableRestaurant /> Tables
+          <span style={{ background: orders.filter(o=>o.table_id).length > 0 ? '#ef4444' : '#e2e8f0', color: orders.filter(o=>o.table_id).length > 0 ? '#fff' : '#64748b', borderRadius: 20, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>
+            {orders.filter(o=>o.table_id).length}
+          </span>
+        </button>
+        <button onClick={() => setTab('rooms')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 22px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: tab==='rooms' ? '#0d1b4b' : '#64748b', borderBottom: tab==='rooms' ? '3px solid #c9a227' : '3px solid transparent', marginBottom: -2 }}>
+          <MdHotel /> Rooms
+          <span style={{ background: bookings.length > 0 ? '#8b5cf6' : '#e2e8f0', color: bookings.length > 0 ? '#fff' : '#64748b', borderRadius: 20, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>
+            {bookings.length}
+          </span>
+        </button>
+      </div>
+
+      {/* ── TABLES TAB ─────────────────────────────────────────────────── */}
+      {tab === 'tables' && <>
       {/* Legend */}
       <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         {Object.entries(STATUS_STYLE).map(([s, style]) => (
@@ -225,7 +262,7 @@ export default function FloorPlan() {
           { label: 'Available',    value: tables.filter(t => t.status === 'available').length,    color: '#22c55e' },
           { label: 'Occupied',     value: tables.filter(t => t.status === 'occupied').length,     color: '#ef4444' },
           { label: 'Reserved',     value: tables.filter(t => t.status === 'reserved').length,     color: '#f59e0b' },
-          { label: 'Open Orders',  value: orders.length,                                          color: '#3b82f6' },
+          { label: 'Open Orders',  value: orders.filter(o=>o.table_id).length,                   color: '#3b82f6' },
         ].map(s => (
           <div key={s.label} style={{ background: '#fff', borderRadius: 8, padding: '10px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.value}</div>
@@ -233,6 +270,94 @@ export default function FloorPlan() {
           </div>
         ))}
       </div>
+      </>}
+
+      {/* ── ROOMS TAB ──────────────────────────────────────────────────── */}
+      {tab === 'rooms' && <>
+        {loading ? (
+          <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading rooms...</div>
+        ) : rooms.length === 0 ? (
+          <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
+            <MdHotel style={{ fontSize: 48, marginBottom: 12 }} />
+            <div style={{ fontSize: 16 }}>No rooms set up yet</div>
+            <button onClick={() => navigate('/setup/room-types')} style={{ marginTop: 16, padding: '10px 20px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
+              Set Up Rooms
+            </button>
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
+              Click an occupied room to add room service orders · {bookings.length} guest{bookings.length !== 1 ? 's' : ''} checked in
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
+              {rooms.map(room => {
+                const booking = roomBookingMap[room.id];
+                const roomOrder = booking ? bookingOrderMap[booking.id] : null;
+                const isOccupied = room.status === 'occupied' && booking;
+                const bg      = isOccupied ? '#8b5cf6' : room.status === 'maintenance' ? '#f1f5f9' : '#22c55e';
+                const textCol = isOccupied || room.status === 'occupied' ? '#fff' : '#fff';
+
+                return (
+                  <div key={room.id}
+                    onClick={() => {
+                      if (isOccupied) navigate(`/pos/order/room?bookingId=${booking.id}`);
+                    }}
+                    style={{
+                      background: bg, borderRadius: 12, padding: '16px 14px',
+                      cursor: isOccupied ? 'pointer' : 'default',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                      border: `2px solid ${isOccupied ? '#7c3aed' : room.status==='maintenance' ? '#cbd5e1' : '#16a34a'}`,
+                      transition: 'transform 0.12s, box-shadow 0.12s',
+                      textAlign: 'center',
+                    }}
+                    onMouseEnter={e => { if (isOccupied) { e.currentTarget.style.transform='scale(1.04)'; e.currentTarget.style.boxShadow='0 4px 16px rgba(0,0,0,0.2)'; } }}
+                    onMouseLeave={e => { e.currentTarget.style.transform='scale(1)'; e.currentTarget.style.boxShadow='0 2px 8px rgba(0,0,0,0.12)'; }}
+                  >
+                    <div style={{ fontSize: 22, fontWeight: 800, color: textCol }}>Room {room.number}</div>
+                    <div style={{ fontSize: 11, color: isOccupied ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.85)', marginTop: 4 }}>
+                      {room.type_name || room.status}
+                    </div>
+                    {isOccupied && booking && (
+                      <>
+                        <div style={{ fontSize: 12, color: '#e9d5ff', marginTop: 6, fontWeight: 600 }}>{booking.guest_name}</div>
+                        {roomOrder && (
+                          <div style={{ marginTop: 6, background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: '4px 8px', fontSize: 11, color: '#fff', fontWeight: 700 }}>
+                            Active order · ${parseFloat(roomOrder.total_amount || 0).toFixed(2)}
+                          </div>
+                        )}
+                        {!roomOrder && (
+                          <div style={{ marginTop: 6, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Tap to order</div>
+                        )}
+                      </>
+                    )}
+                    {!isOccupied && (
+                      <div style={{ marginTop: 6, fontSize: 11, color: room.status==='maintenance' ? '#94a3b8' : 'rgba(255,255,255,0.8)', textTransform: 'capitalize' }}>
+                        {room.status}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Room summary */}
+            <div style={{ display: 'flex', gap: 16, marginTop: 20, flexWrap: 'wrap' }}>
+              {[
+                { label: 'Total Rooms',   value: rooms.length,                                           color: '#374151' },
+                { label: 'Available',     value: rooms.filter(r=>r.status==='available').length,         color: '#22c55e' },
+                { label: 'Occupied',      value: rooms.filter(r=>r.status==='occupied').length,          color: '#8b5cf6' },
+                { label: 'Maintenance',   value: rooms.filter(r=>r.status==='maintenance').length,       color: '#64748b' },
+                { label: 'Active Orders', value: roomOrders.length,                                      color: '#f59e0b' },
+              ].map(s => (
+                <div key={s.label} style={{ background: '#fff', borderRadius: 8, padding: '10px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.value}</div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </>}
 
       {/* Right-click context menu */}
       {contextMenu && (

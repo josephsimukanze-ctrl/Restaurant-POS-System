@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { MdAdd, MdRemove, MdDelete, MdArrowBack, MdSend } from 'react-icons/md';
 import toast from '../../utils/toast';
@@ -80,9 +80,11 @@ function ModifierModal({ item, onConfirm, onCancel }) {
 }
 
 export default function OrderTaking() {
-  const { tableId } = useParams();
-  const navigate    = useNavigate();
-  const isRoom      = tableId === 'room';
+  const { tableId }       = useParams();
+  const navigate          = useNavigate();
+  const [searchParams]    = useSearchParams();
+  const isRoom            = tableId === 'room';
+  const preselectedBooking = searchParams.get('bookingId');
 
   const [table, setTable]               = useState(null);
   const [existingOrder, setExistingOrder] = useState(null);
@@ -93,7 +95,7 @@ export default function OrderTaking() {
   const [selCat, setSelCat]             = useState('all');
   const [search, setSearch]             = useState('');
   const [modalItem, setModalItem]       = useState(null);
-  const [bookingId, setBookingId]       = useState('');
+  const [bookingId, setBookingId]       = useState(preselectedBooking || '');
   const [bookings, setBookings]         = useState([]);
   const [submitting, setSubmitting]     = useState(false);
   const [confirmation, setConfirmation] = useState(null);
@@ -114,6 +116,16 @@ export default function OrderTaking() {
       }).catch(() => {});
     } else {
       axios.get(`${API}/bookings?status=checked_in`).then(r => setBookings(r.data)).catch(() => {});
+      // If bookingId pre-selected, check for existing open room service order
+      if (preselectedBooking) {
+        axios.get(`${API}/orders?status=open`).then(r => {
+          const open = r.data.find(o => o.booking_id === parseInt(preselectedBooking) && o.type === 'room_service');
+          if (open) {
+            setExistingOrder(open);
+            axios.get(`${API}/orders/${open.id}`).then(d => setExistingItems(d.data.items || [])).catch(() => {});
+          }
+        }).catch(() => {});
+      }
     }
   }, [tableId, isRoom]);
 
@@ -215,8 +227,8 @@ export default function OrderTaking() {
           )}
         </div>
 
-        {/* Room booking selector */}
-        {isRoom && (
+        {/* Room booking selector — hidden if pre-selected from Rooms tab */}
+        {isRoom && !preselectedBooking && (
           <div style={{ padding: '12px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
             <select value={bookingId} onChange={e => setBookingId(e.target.value)} style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none' }}>
               <option value="">— Select room booking —</option>
