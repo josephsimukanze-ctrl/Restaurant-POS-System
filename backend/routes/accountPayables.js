@@ -77,52 +77,20 @@ router.get('/breakdown/:supplierId', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// POST pay supplier — FIFO distribution across oldest unpaid GRNs
+// POST pay supplier
 router.post('/pay', auth, (req, res) => {
   try {
     const { supplier_id, amount, payment_date, description } = req.body;
     if (!supplier_id || !amount || parseFloat(amount) <= 0)
       return res.status(400).json({ error: 'Supplier and amount required' });
 
-    const paid = parseFloat(amount);
-    const date = payment_date || new Date().toISOString().slice(0, 10);
     const payNum = 'APR-' + Date.now();
+    const date   = payment_date || new Date().toISOString().slice(0, 10);
 
-    db.transaction(() => {
-      // Record supplier-level payment
-      db.prepare(`
-        INSERT INTO ap_supplier_payments (payment_number, supplier_id, amount, payment_date, description, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?)
-      `).run(payNum, supplier_id, paid, date, description || '', req.user.id, randomUUID());
-
-      // FIFO: apply to oldest unpaid account_payables
-      let remaining = paid;
-      const unpaidAPs = db.prepare(`
-        SELECT ap.* FROM account_payables ap
-        JOIN grn g ON g.id = ap.grn_id
-        WHERE ap.supplier_id = ? AND ap.status != 'paid'
-        ORDER BY g.date ASC, g.id ASC
-      `).all(supplier_id);
-
-      for (const ap of unpaidAPs) {
-        if (remaining <= 0) break;
-        const apBalance = parseFloat(ap.balance);
-        const apply = Math.min(remaining, apBalance);
-        const newPaid = parseFloat(ap.paid_amount) + apply;
-        const newBalance = parseFloat(ap.amount) - newPaid;
-        const status = newBalance <= 0.001 ? 'paid' : 'partial';
-        db.prepare(`UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?`)
-          .run(newPaid, Math.max(0, newBalance), status, ap.id);
-        // Legacy ap_payments record
-        db.prepare(`INSERT INTO ap_payments (ap_id, amount, payment_date, notes, created_by, sync_id) VALUES (?,?,?,?,?,?)`)
-          .run(ap.id, apply, date, description || '', req.user.id, randomUUID());
-        remaining -= apply;
-      }
-
-      // Update supplier outstanding
-      db.prepare(`UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?`)
-        .run(paid, supplier_id);
-    })();
+    db.prepare(`
+      INSERT INTO ap_supplier_payments (payment_number, supplier_id, amount, payment_date, description, created_by, sync_id)
+      VALUES (?,?,?,?,?,?,?)
+    `).run(payNum, supplier_id, parseFloat(amount), date, description || '', req.user.id, randomUUID());
 
     res.status(201).json({ message: 'Payment recorded', payment_number: payNum });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -136,25 +104,8 @@ router.put('/payment/:id', auth, (req, res) => {
     if (!pmt) return res.status(404).json({ error: 'Payment not found' });
     if (!amount || parseFloat(amount) <= 0) return res.status(400).json({ error: 'Valid amount required' });
 
-    db.transaction(() => {
-      db.prepare('UPDATE ap_supplier_payments SET amount=?, payment_date=?, description=? WHERE id=?')
-        .run(parseFloat(amount), payment_date || pmt.payment_date, description ?? pmt.description, req.params.id);
-
-      // Recalculate FIFO with updated totals
-      const totalPaid = db.prepare('SELECT COALESCE(SUM(amount),0) AS t FROM ap_supplier_payments WHERE supplier_id=?').get(pmt.supplier_id).t;
-      const grns = db.prepare('SELECT ap.* FROM account_payables ap JOIN grn g ON g.id=ap.grn_id WHERE ap.supplier_id=? ORDER BY g.date ASC, g.id ASC').all(pmt.supplier_id);
-      let remaining = parseFloat(totalPaid);
-      for (const ap of grns) {
-        const allocated = Math.min(remaining, parseFloat(ap.amount));
-        const balance   = parseFloat(ap.amount) - allocated;
-        const status    = balance <= 0.001 ? 'paid' : allocated > 0 ? 'partial' : 'unpaid';
-        db.prepare("UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?")
-          .run(allocated, Math.max(0, balance), status, ap.id);
-        remaining -= allocated;
-      }
-      db.prepare("UPDATE suppliers SET outstanding = (SELECT COALESCE(SUM(balance),0) FROM account_payables WHERE supplier_id=?), updated_at=datetime('now') WHERE id=?")
-        .run(pmt.supplier_id, pmt.supplier_id);
-    })();
+    db.prepare('UPDATE ap_supplier_payments SET amount=?, payment_date=?, description=? WHERE id=?')
+      .run(parseFloat(amount), payment_date || pmt.payment_date, description ?? pmt.description, req.params.id);
 
     res.json({ message: 'Payment updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -165,25 +116,7 @@ router.delete('/payment/:id', auth, (req, res) => {
   try {
     const pmt = db.prepare('SELECT * FROM ap_supplier_payments WHERE id=?').get(req.params.id);
     if (!pmt) return res.status(404).json({ error: 'Payment not found' });
-
-    db.transaction(() => {
-      db.prepare('DELETE FROM ap_supplier_payments WHERE id=?').run(req.params.id);
-      // Reverse FIFO on account_payables (simple: mark all as recalculated)
-      const totalPaid = db.prepare('SELECT COALESCE(SUM(amount),0) AS t FROM ap_supplier_payments WHERE supplier_id=?').get(pmt.supplier_id).t;
-      const grns = db.prepare('SELECT ap.* FROM account_payables ap JOIN grn g ON g.id=ap.grn_id WHERE ap.supplier_id=? ORDER BY g.date ASC, g.id ASC').all(pmt.supplier_id);
-      let remaining = parseFloat(totalPaid);
-      for (const ap of grns) {
-        const allocated = Math.min(remaining, parseFloat(ap.amount));
-        const balance   = parseFloat(ap.amount) - allocated;
-        const status    = balance <= 0.001 ? 'paid' : allocated > 0 ? 'partial' : 'unpaid';
-        db.prepare("UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?")
-          .run(allocated, Math.max(0, balance), status, ap.id);
-        remaining -= allocated;
-      }
-      db.prepare("UPDATE suppliers SET outstanding = (SELECT COALESCE(SUM(balance),0) FROM account_payables WHERE supplier_id=?), updated_at=datetime('now') WHERE id=?")
-        .run(pmt.supplier_id, pmt.supplier_id);
-    })();
-
+    db.prepare('DELETE FROM ap_supplier_payments WHERE id=?').run(req.params.id);
     res.json({ message: 'Payment deleted' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
 import Layout from './components/Layout';
 
 // Auth pages
@@ -49,6 +50,7 @@ import Users from './pages/setup/Users';
 import Suppliers from './pages/setup/Suppliers';
 import Categories from './pages/setup/Categories';
 import CloudSync from './pages/setup/CloudSync';
+import Settings  from './pages/setup/Settings';
 
 // Accounting
 import AccountPayables from './pages/accounting/AccountPayables';
@@ -159,6 +161,7 @@ function AppRoutes() {
         <Route path="/setup/cloud-sync" element={<CloudSync />} />
         <Route path="/setup/suppliers" element={<Suppliers />} />
         <Route path="/setup/categories" element={<Categories />} />
+        <Route path="/setup/settings"   element={<Settings />} />
 
         {/* Accounting */}
         <Route path="/accounting/payables" element={<AccountPayables />} />
@@ -181,10 +184,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Router>
-        <AppRoutes />
-      </Router>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <Router>
+          <AppRoutes />
+        </Router>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

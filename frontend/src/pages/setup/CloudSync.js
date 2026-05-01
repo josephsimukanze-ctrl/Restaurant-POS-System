@@ -39,7 +39,8 @@ export default function CloudSync() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Loading sync status...</div>;
 
   return (
-    <div style={{ padding: 32, maxWidth: 600 }}>
+    <div style={{ padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div style={{ width: '100%', maxWidth: 600 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Cloud Sync</h2>
         <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', color: '#374151' }}>
@@ -107,6 +108,7 @@ export default function CloudSync() {
           </button>
         </div>
       )}
+    </div>
     </div>
   );
 }

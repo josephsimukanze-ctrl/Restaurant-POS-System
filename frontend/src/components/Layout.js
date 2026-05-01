@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   MdDashboard, MdTableRestaurant, MdKitchen, MdLocalBar,
   MdWarehouse, MdHotel, MdSettings, MdBarChart, MdAccountBalance,
@@ -21,7 +22,7 @@ const navItems = [
   { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant />, perm: 'POS',
     children: [
       { label: 'Floor Plan', path: '/pos' },
-      { label: 'Z-Report',   path: '/pos/z-report' },
+      { label: 'Z-Report',   path: '/pos/z-report', perm: 'ZReport' },
     ]
   },
   { label: 'Kitchen',    path: '/kitchen',             icon: <MdKitchen />, perm: 'Kitchen',
@@ -80,6 +81,7 @@ const navItems = [
       { label: 'Categories',  path: '/setup/categories' },
       { label: 'Users',       path: '/setup/users' },
       { label: 'Cloud Sync',  path: '/setup/cloud-sync' },
+      { label: 'Settings',    path: '/setup/settings' },
     ]
   },
 ];
@@ -104,6 +106,7 @@ function LiveClock() {
 
 export default function Layout({ children }) {
   const { user, logout, hasPageAccess, isAllAccess } = useAuth();
+  const { lang, toggle, t } = useLanguage();
   const location  = useLocation();
   const navigate  = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -172,7 +175,7 @@ export default function Layout({ children }) {
         </div>
 
         {/* Nav */}
-        <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
+        <nav style={{ flex: 1, overflowY: 'hidden', padding: '4px 0' }}>
           {navItems.filter(item => !item.perm || isAllAccess() || hasPageAccess(item.perm)).map(item => {
             const isActive   = location.pathname.startsWith(item.path);
             const isExpanded = expanded === item.label;
@@ -182,8 +185,8 @@ export default function Layout({ children }) {
                   onClick={() => item.children ? toggle(item.label) : navigate(item.path)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 10,
-                    padding: collapsed ? '10px 18px' : '9px 14px',
-                    margin: '1px 8px', borderRadius: 8, cursor: 'pointer', fontSize: 14,
+                    padding: collapsed ? '8px 18px' : '7px 10px',
+                    margin: '1px 6px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
                     background: isActive && !item.children ? GOLD_BG : 'transparent',
                     color: isActive && !item.children ? GOLD : NAV_TEXT,
                     borderLeft: isActive && !item.children ? `3px solid ${GOLD}` : '3px solid transparent',
@@ -199,7 +202,7 @@ export default function Layout({ children }) {
                   }}
                 >
                   <span style={{ fontSize: 19, flexShrink: 0 }}>{item.icon}</span>
-                  {!collapsed && <span style={{ flex: 1, fontWeight: isActive ? 600 : 400 }}>{item.label}</span>}
+                  {!collapsed && <span style={{ flex: 1, fontWeight: isActive ? 600 : 400 }}>{t(item.label)}</span>}
                   {!collapsed && item.children && (
                     <span style={{ fontSize: 16 }}>{isExpanded ? <MdExpandLess /> : <MdExpandMore />}</span>
                   )}
@@ -207,18 +210,18 @@ export default function Layout({ children }) {
 
                 {!collapsed && item.children && isExpanded && (
                   <div style={{ paddingLeft: 12, marginBottom: 4 }}>
-                    {item.children.map(child => {
+                    {item.children.filter(child => !child.perm || isAllAccess() || hasPageAccess(child.perm)).map(child => {
                       const childActive = location.pathname === child.path;
                       return (
                         <Link key={child.path} to={child.path} style={{
                           display: 'block', padding: '6px 14px 6px 28px', fontSize: 13,
-                          color: childActive ? GOLD : '#64748b',
+                          color: childActive ? GOLD : NAV_TEXT,
                           textDecoration: 'none', borderRadius: 6, margin: '1px 8px',
                           background: childActive ? GOLD_BG : 'transparent',
                           fontWeight: childActive ? 600 : 400,
                           borderLeft: childActive ? `2px solid ${GOLD}` : '2px solid transparent',
                         }}>
-                          {child.label}
+                          {t(child.label)}
                         </Link>
                       );
                     })}
@@ -243,7 +246,7 @@ export default function Layout({ children }) {
             )}
           </div>
           <button onClick={logout} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(248,113,113,0.1)', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 13, borderRadius: 6, padding: collapsed ? '7px 10px' : '7px 12px', width: '100%' }}>
-            <MdLogout style={{ flexShrink: 0 }} /> {!collapsed && 'Logout'}
+            <MdLogout style={{ flexShrink: 0 }} /> {!collapsed && t('Logout')}
           </button>
         </div>
       </aside>
@@ -256,7 +259,10 @@ export default function Layout({ children }) {
           <div style={{ fontSize: 15, fontWeight: 700, color: SIDEBAR }}>
             {navItems.flatMap(i => [i, ...(i.children || [])]).find(i => i.path === location.pathname)?.label || 'Dashboard'}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button onClick={toggle} style={{ display: 'flex', alignItems: 'center', gap: 5, background: lang === 'am' ? '#0d1b4b' : '#f1f5f9', color: lang === 'am' ? '#c9a227' : '#374151', border: lang === 'am' ? '1px solid #1a2d6e' : '1px solid #e2e8f0', borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>
+              {lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}
+            </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: syncBadge.bg, color: syncBadge.color, padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
               {syncState === 'offline' ? <MdWifiOff size={13} /> : <MdWifi size={13} />}
               {syncBadge.label}

@@ -3,28 +3,58 @@ const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
 
+const FIFO_SQL = (extraWhere, params) => `
+  WITH supplier_paid AS (
+    SELECT supplier_id, COALESCE(SUM(amount), 0) AS total_paid
+    FROM ap_supplier_payments GROUP BY supplier_id
+  ),
+  grn_cumulative AS (
+    SELECT g.*,
+           SUM(g.total_amount) OVER (
+             PARTITION BY g.supplier_id
+             ORDER BY g.date ASC, g.id ASC
+             ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+           ) AS cumulative_amount
+    FROM grn g
+  ),
+  grn_with_avail AS (
+    SELECT gc.*, s.name AS supplier_name,
+           COALESCE(sp.total_paid, 0) AS supplier_total_paid,
+           COALESCE(sp.total_paid, 0) - (gc.cumulative_amount - gc.total_amount) AS available_for_grn
+    FROM grn_cumulative gc
+    LEFT JOIN suppliers s ON s.id = gc.supplier_id
+    LEFT JOIN supplier_paid sp ON sp.supplier_id = gc.supplier_id
+  )
+  SELECT gwa.*,
+    CASE WHEN gwa.available_for_grn <= 0 THEN 0
+         WHEN gwa.available_for_grn >= gwa.total_amount THEN gwa.total_amount
+         ELSE gwa.available_for_grn END AS amount_paid_on_grn,
+    gwa.total_amount - CASE
+         WHEN gwa.available_for_grn <= 0 THEN 0
+         WHEN gwa.available_for_grn >= gwa.total_amount THEN gwa.total_amount
+         ELSE gwa.available_for_grn END AS balance_on_grn,
+    CASE WHEN gwa.supplier_total_paid >= gwa.cumulative_amount THEN 'Paid'
+         WHEN gwa.supplier_total_paid > gwa.cumulative_amount - gwa.total_amount THEN 'Partially Paid'
+         ELSE 'Not Paid' END AS payment_status
+  FROM grn_with_avail gwa
+  ${extraWhere}
+  ORDER BY gwa.date DESC, gwa.created_at DESC
+`;
+
 // GET all GRNs with optional date filter (defaults to today)
 router.get('/', auth, (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const from  = req.query.from || today;
     const to    = req.query.to   || today;
-    const rows  = db.prepare(`
-      SELECT g.*, s.name as supplier_name,
-             ap.id as ap_id, ap.paid_amount, ap.balance, ap.status as ap_status
-      FROM grn g
-      LEFT JOIN suppliers s ON s.id = g.supplier_id
-      LEFT JOIN account_payables ap ON ap.grn_id = g.id
-      WHERE g.date BETWEEN ? AND ?
-      ORDER BY g.date DESC, g.created_at DESC
-    `).all(from, to);
+    const rows  = db.prepare(FIFO_SQL('WHERE gwa.date BETWEEN ? AND ?')).all(from, to);
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 router.get('/:id', auth, (req, res) => {
   try {
-    const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
+    const grn = db.prepare(FIFO_SQL('WHERE gwa.id = ?')).get(req.params.id);
     if (!grn) return res.status(404).json({ error: 'Not found' });
     const items = db.prepare(`
       SELECT gi.*, i.name as ingredient_name, i.unit
@@ -88,15 +118,12 @@ router.put('/:id', auth, (req, res) => {
 
     db.transaction(() => {
       // Always update header
-      db.prepare("UPDATE grn SET supplier_id=?, date=?, notes=?, updated_at=datetime('now') WHERE id=?")
+      db.prepare("UPDATE grn SET supplier_id=?, date=?, notes=? WHERE id=?")
         .run(supplier_id || null, date, notes || '', req.params.id);
 
-      // If supplier changed, move AP and supplier outstanding
+      // If supplier changed, update AP record
       if (supplier_id && supplier_id != grn.supplier_id && ap) {
-        const remaining = parseFloat(ap.balance || 0);
-        if (grn.supplier_id && remaining > 0) db.prepare("UPDATE suppliers SET outstanding = MAX(0, outstanding - ?), updated_at=datetime('now') WHERE id=?").run(remaining, grn.supplier_id);
-        db.prepare("UPDATE account_payables SET supplier_id=?, updated_at=datetime('now') WHERE id=?").run(supplier_id, ap.id);
-        if (remaining > 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(remaining, supplier_id);
+        db.prepare("UPDATE account_payables SET supplier_id=? WHERE id=?").run(supplier_id, ap.id);
       }
 
       // Always allow item editing
@@ -124,15 +151,10 @@ router.put('/:id', auth, (req, res) => {
           db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, req.params.id, 'grn');
         }
 
-        db.prepare("UPDATE grn SET total_amount=?, updated_at=datetime('now') WHERE id=?").run(newTotal, req.params.id);
+        db.prepare("UPDATE grn SET total_amount=? WHERE id=?").run(newTotal, req.params.id);
         if (ap) {
-          const newBalance = newTotal - parseFloat(ap.paid_amount || 0);
-          const status = newBalance <= 0.001 ? 'paid' : parseFloat(ap.paid_amount || 0) > 0 ? 'partial' : 'unpaid';
-          db.prepare("UPDATE account_payables SET amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?").run(newTotal, Math.max(0, newBalance), status, ap.id);
-          if (grn.supplier_id) {
-            const diff = newTotal - parseFloat(grn.total_amount);
-            if (diff !== 0) db.prepare("UPDATE suppliers SET outstanding = outstanding + ?, updated_at=datetime('now') WHERE id=?").run(diff, grn.supplier_id);
-          }
+          db.prepare("UPDATE account_payables SET amount=?, balance=? WHERE id=?")
+            .run(newTotal, Math.max(0, newTotal - parseFloat(ap.paid_amount || 0)), ap.id);
         }
       }
     })();
@@ -182,26 +204,21 @@ router.post('/:id/pay', auth, (req, res) => {
   try {
     const { amount, payment_date, notes } = req.body;
     const paid = parseFloat(amount);
+    if (!paid || paid <= 0) return res.status(400).json({ error: 'Valid amount required' });
 
     const grn = db.prepare('SELECT * FROM grn WHERE id=?').get(req.params.id);
     if (!grn) return res.status(404).json({ error: 'GRN not found' });
+    if (!grn.supplier_id) return res.status(400).json({ error: 'GRN has no supplier — cannot record payment' });
 
-    const ap = db.prepare('SELECT * FROM account_payables WHERE grn_id=?').get(req.params.id);
-    if (!ap)             return res.status(404).json({ error: 'No AP found for this GRN' });
-    if (ap.status === 'paid') return res.status(400).json({ error: 'Already fully paid' });
+    const payNum = 'APR-' + Date.now();
+    const date   = payment_date || new Date().toISOString().slice(0, 10);
 
-    db.transaction(() => {
-      db.prepare('INSERT INTO ap_payments (ap_id, amount, payment_date, notes, created_by, sync_id) VALUES (?,?,?,?,?,?)').run(ap.id, paid, payment_date || new Date().toISOString().slice(0,10), notes || '', req.user.id, randomUUID());
+    db.prepare(`
+      INSERT INTO ap_supplier_payments (payment_number, supplier_id, amount, payment_date, description, created_by, sync_id)
+      VALUES (?,?,?,?,?,?,?)
+    `).run(payNum, grn.supplier_id, paid, date, notes || '', req.user.id, randomUUID());
 
-      const newPaid    = (ap.paid_amount || 0) + paid;
-      const newBalance = ap.amount - newPaid;
-      const status     = newBalance <= 0 ? 'paid' : 'partial';
-
-      db.prepare("UPDATE account_payables SET paid_amount=?, balance=?, status=?, updated_at=datetime('now') WHERE id=?").run(newPaid, Math.max(0, newBalance), status, ap.id);
-      db.prepare("UPDATE suppliers SET outstanding = outstanding - ?, updated_at=datetime('now') WHERE id=?").run(paid, ap.supplier_id);
-    })();
-
-    res.json({ message: 'Payment recorded' });
+    res.json({ message: 'Payment recorded', payment_number: payNum });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

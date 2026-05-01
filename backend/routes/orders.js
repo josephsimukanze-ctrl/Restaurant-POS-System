@@ -6,10 +6,12 @@ const { randomUUID } = require('crypto');
 router.get('/', auth, (req, res) => {
   try {
     const { status, date } = req.query;
+    const isPrivileged = ['administrator', 'manager'].includes((req.user.role || '').toLowerCase());
     let sql = 'SELECT o.*, t.number as table_number, b.guest_name FROM orders o LEFT JOIN restaurant_tables t ON t.id=o.table_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE 1=1';
     const params = [];
     if (status) { sql += ' AND o.status=?'; params.push(status); }
     if (date)   { sql += ' AND date(o.created_at)=?'; params.push(date); }
+    if (!isPrivileged) { sql += ' AND o.created_by=?'; params.push(req.user.id); }
     sql += ' ORDER BY o.created_at DESC';
     res.json(db.prepare(sql).all(...params));
   } catch (err) { res.status(500).json({ error: err.message }); }

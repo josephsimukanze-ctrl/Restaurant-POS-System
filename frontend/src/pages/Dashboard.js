@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { MdTableRestaurant, MdShoppingCart, MdHotel, MdWarning, MdArrowForward, MdTrendingUp } from 'react-icons/md';
 import { FiAlertTriangle } from 'react-icons/fi';
+import { useLanguage } from '../context/LanguageContext';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
@@ -50,12 +51,12 @@ function StatCard({ icon, label, value, color, sub, onClick }) {
   );
 }
 
-const quickActions = [
-  { label: 'New Order',      path: '/pos',            bg: NAVY,      color: '#fff' },
-  { label: 'Check In Guest', path: '/lodge/check-in', bg: GOLD,      color: NAVY  },
-  { label: 'Kitchen Screen', path: '/kitchen',         bg: '#10b981', color: '#fff' },
-  { label: 'Bar Screen',     path: '/bar',             bg: '#7c3aed', color: '#fff' },
-  { label: 'New GRN',        path: '/stock/grn',       bg: '#0891b2', color: '#fff' },
+const quickActionDefs = [
+  { key: 'New Order',      path: '/pos',            bg: NAVY,      color: '#fff' },
+  { key: 'Check In Guest', path: '/lodge/check-in', bg: GOLD,      color: NAVY  },
+  { key: 'Kitchen Screen', path: '/kitchen',         bg: '#10b981', color: '#fff' },
+  { key: 'Bar Screen',     path: '/bar',             bg: '#7c3aed', color: '#fff' },
+  { key: 'New GRN',        path: '/stock/grn',       bg: '#0891b2', color: '#fff' },
 ];
 
 const card = { background: '#fff', borderRadius: 14, padding: '20px 24px', boxShadow: '0 2px 8px rgba(0,0,0,0.07)' };
@@ -63,6 +64,7 @@ const sectionTitle = { margin: '0 0 16px', fontSize: 13, fontWeight: 700, color:
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -92,19 +94,19 @@ export default function Dashboard() {
 
       {/* Header */}
       <div style={{ marginBottom: 28 }}>
-        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: NAVY }}>Good day 👋</h2>
+        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: NAVY }}>{t('Good day 👋')}</h2>
         <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: 14 }}>{today}</p>
       </div>
 
       {/* Stat Cards */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
-        <StatCard icon="$"                   label="Today's Sales"    value={`$${parseFloat(stats?.today_sales  || 0).toFixed(2)}`} color="#10b981" />
-        <StatCard icon={<MdTrendingUp />}    label="Weekly Revenue"   value={`$${parseFloat(stats?.weekly_revenue || 0).toFixed(2)}`} color="#7c3aed" />
-        <StatCard icon={<MdShoppingCart />}  label="Open Orders"      value={stats?.open_orders      || 0} color={NAVY} onClick={() => navigate('/pos')} />
-        <StatCard icon={<MdTableRestaurant />} label="Occupied Tables" value={stats?.occupied_tables  || 0} color={GOLD} onClick={() => navigate('/pos')} />
-        <StatCard icon={<MdHotel />}         label="Occupied Rooms"   value={stats?.occupied_rooms   || 0} color="#0891b2" onClick={() => navigate('/lodge')} />
+        <StatCard icon="$"                   label={t("Today's Sales")}   value={`$${parseFloat(stats?.today_sales  || 0).toFixed(2)}`} color="#10b981" />
+        <StatCard icon={<MdTrendingUp />}    label={t('Weekly Revenue')}  value={`$${parseFloat(stats?.weekly_revenue || 0).toFixed(2)}`} color="#7c3aed" />
+        <StatCard icon={<MdShoppingCart />}  label={t('Open Orders')}     value={stats?.open_orders      || 0} color={NAVY} onClick={() => navigate('/pos')} />
+        <StatCard icon={<MdTableRestaurant />} label={t('Occupied Tables')} value={stats?.occupied_tables  || 0} color={GOLD} onClick={() => navigate('/pos')} />
+        <StatCard icon={<MdHotel />}         label={t('Occupied Rooms')}  value={stats?.occupied_rooms   || 0} color="#0891b2" onClick={() => navigate('/lodge')} />
         {(stats?.low_stock_alerts || 0) > 0 && (
-          <StatCard icon={<MdWarning />} label="Low Stock Alerts" value={stats.low_stock_alerts} color="#ef4444" sub="Tap to view" onClick={() => navigate('/stock/store')} />
+          <StatCard icon={<MdWarning />} label={t('Low Stock Alerts')} value={stats.low_stock_alerts} color="#ef4444" sub={t('Tap to view')} onClick={() => navigate('/stock/store')} />
         )}
       </div>
 
@@ -113,9 +115,9 @@ export default function Dashboard() {
 
         {/* Sales Trend */}
         <div style={card}>
-          <h3 style={sectionTitle}>Sales Trend — Last 7 Days</h3>
+          <h3 style={sectionTitle}>{t('Sales Trend — Last 7 Days')}</h3>
           {trendData.length === 0 ? (
-            <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 13 }}>No sales data yet</div>
+            <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 13 }}>{t('No sales data yet')}</div>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={trendData}>
@@ -131,7 +133,7 @@ export default function Dashboard() {
 
         {/* Sales by Category */}
         <div style={card}>
-          <h3 style={sectionTitle}>Sales by Category</h3>
+          <h3 style={sectionTitle}>{t('Sales by Category')}</h3>
           {catData.length === 0 ? (
             <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 13 }}>No category data yet</div>
           ) : (
@@ -165,7 +167,7 @@ export default function Dashboard() {
 
         {/* Top Selling Items */}
         <div style={card}>
-          <h3 style={sectionTitle}>Top Selling Items — This Week</h3>
+          <h3 style={sectionTitle}>{t('Top Selling Items — This Week')}</h3>
           {(stats?.top_items || []).length === 0 ? (
             <div style={{ padding: '24px 0', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No sales recorded yet</div>
           ) : (
@@ -176,7 +178,7 @@ export default function Dashboard() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.item_name}</div>
-                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{parseFloat(item.units_sold).toFixed(0)} sold</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{parseFloat(item.units_sold).toFixed(0)} {t('sold')}</div>
                 </div>
                 <div style={{ fontWeight: 800, color: '#10b981', fontSize: 14, flexShrink: 0 }}>${parseFloat(item.revenue).toFixed(2)}</div>
               </div>
@@ -190,14 +192,14 @@ export default function Dashboard() {
             <FiAlertTriangle style={{ color: '#f59e0b' }} /> Low Stock Alerts
           </h3>
           {(stats?.low_stock_items || []).length === 0 ? (
-            <div style={{ padding: '24px 0', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>All stock levels are healthy</div>
+            <div style={{ padding: '24px 0', textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>{t('All stock levels are healthy')}</div>
           ) : (
             <>
               {(stats.low_stock_items).map((item, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 0', borderBottom: i < stats.low_stock_items.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 13 }}>{item.name}</div>
-                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>Reorder at {item.reorder_level} {item.unit}</div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{t('Reorder at')} {item.reorder_level} {item.unit}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 800, fontSize: 15, color: parseFloat(item.store_stock) <= 0 ? '#ef4444' : '#f59e0b' }}>{parseFloat(item.store_stock).toFixed(2)}</div>
@@ -211,7 +213,7 @@ export default function Dashboard() {
                 onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
                 onMouseLeave={e => e.currentTarget.style.background = '#f8fafc'}
               >
-                View All Inventory
+                {t('View All Inventory')}
               </button>
             </>
           )}
@@ -220,9 +222,9 @@ export default function Dashboard() {
 
       {/* Quick Actions */}
       <div style={card}>
-        <h3 style={sectionTitle}>Quick Actions</h3>
+        <h3 style={sectionTitle}>{t('Quick Actions')}</h3>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {quickActions.map(a => (
+          {quickActionDefs.map(a => (
             <button
               key={a.path}
               onClick={() => navigate(a.path)}
@@ -230,7 +232,7 @@ export default function Dashboard() {
               onMouseEnter={e => e.currentTarget.style.opacity = '0.88'}
               onMouseLeave={e => e.currentTarget.style.opacity = '1'}
             >
-              {a.label}
+              {t(a.key)}
             </button>
           ))}
         </div>

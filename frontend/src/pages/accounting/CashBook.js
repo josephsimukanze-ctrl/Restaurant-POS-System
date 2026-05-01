@@ -31,8 +31,8 @@ export default function CashBook() {
   const canEdit = user && ['manager', 'administrator', 'admin'].includes((user.role || '').toLowerCase());
 
   const [data, setData]         = useState(null);
-  const [from, setFrom]         = useState(todayStr());
-  const [to, setTo]             = useState(todayStr());
+  const [from, setFrom]         = useState('');
+  const [to, setTo]             = useState('');
   const [loading, setLoading]   = useState(true);
   const [editingOB, setEditingOB] = useState(false);
   const [obInput, setObInput]   = useState('');
@@ -40,7 +40,10 @@ export default function CashBook() {
 
   const load = (f = from, t = to) => {
     setLoading(true);
-    axios.get(`${API}/cash-book?from=${f}&to=${t}`)
+    const params = [];
+    if (f) params.push(`from=${f}`);
+    if (t) params.push(`to=${t}`);
+    axios.get(`${API}/cash-book${params.length ? '?' + params.join('&') : ''}`)
       .then(r => setData(r.data))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -130,6 +133,10 @@ export default function CashBook() {
           style={{ padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
           Today
         </button>
+        <button onClick={() => { setFrom(''); setTo(''); load('', ''); }}
+          style={{ padding: '8px 14px', background: '#fef3c7', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#b45309' }}>
+          Clear
+        </button>
       </div>
 
       {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
@@ -146,8 +153,8 @@ export default function CashBook() {
                   <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Opening Balance</span>
                   {ob !== storedOB && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Stored: ${storedOB.toFixed(2)} + prior transactions</div>}
                 </div>
-                {canEdit && !editingOB && (
-                  <button onClick={() => { setObInput(String(ob)); setEditingOB(true); }}
+                {canEdit && !editingOB && !from && !to && (
+                  <button onClick={() => { setObInput(String(storedOB)); setEditingOB(true); }}
                     style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 16, padding: 2 }}><MdEdit /></button>
                 )}
               </div>

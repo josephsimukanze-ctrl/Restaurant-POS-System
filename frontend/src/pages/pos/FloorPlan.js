@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { MdRefresh, MdTableRestaurant, MdAdd, MdClose, MdCancel, MdHotel } from 'react-icons/md';
 import toast from '../../utils/toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -13,6 +14,7 @@ const STATUS_STYLE = {
 };
 
 function CancelModal({ order, onCancelled, onClose }) {
+  const { t } = useLanguage();
   const [password, setPassword] = useState('');
   const [reason, setReason]     = useState('');
   const [saving, setSaving]     = useState(false);
@@ -43,7 +45,7 @@ function CancelModal({ order, onCancelled, onClose }) {
       <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 420, boxShadow: '0 24px 64px rgba(0,0,0,0.3)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
-            <h3 style={{ margin: 0, color: '#dc2626', fontSize: 17 }}>Cancel Order</h3>
+            <h3 style={{ margin: 0, color: '#dc2626', fontSize: 17 }}>{t('Cancel Order')}</h3>
             <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{order.order_number} · Table {order.table_number || '—'}</div>
           </div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
@@ -55,31 +57,31 @@ function CancelModal({ order, onCancelled, onClose }) {
 
         <form onSubmit={submit}>
           <div style={{ marginBottom: 14 }}>
-            <label style={labelSt}>Reason for cancellation *</label>
+            <label style={labelSt}>{t('Reason for cancellation *')}</label>
             <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3}
-              placeholder="e.g. Customer left, wrong order, duplicate entry..."
+              placeholder={t('e.g. Customer left, wrong order, duplicate entry...')}
               style={{ ...inputSt, resize: 'vertical', fontFamily: 'inherit' }} />
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label style={labelSt}>Manager Password *</label>
+            <label style={labelSt}>{t('Manager Password *')}</label>
             <div style={{ position: 'relative' }}>
               <input type={showPw ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
-                placeholder="Enter manager / administrator password"
+                placeholder={t('Enter manager / administrator password')}
                 style={{ ...inputSt, paddingRight: 40 }} />
               <button type="button" onClick={() => setShowPw(p => !p)}
                 style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: 13 }}>
-                {showPw ? 'Hide' : 'Show'}
+                {showPw ? t('Hide') : t('Show')}
               </button>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="submit" disabled={saving}
               style={{ flex: 1, padding: '12px', background: saving ? '#94a3b8' : '#dc2626', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <MdCancel /> {saving ? 'Cancelling...' : 'Confirm Cancel'}
+              <MdCancel /> {saving ? t('Cancelling...') : t('Confirm Cancel')}
             </button>
             <button type="button" onClick={onClose}
               style={{ padding: '12px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>
-              Back
+              {t('Back')}
             </button>
           </div>
         </form>
@@ -89,6 +91,7 @@ function CancelModal({ order, onCancelled, onClose }) {
 }
 
 export default function FloorPlan() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [tab, setTab]             = useState('tables');
@@ -156,14 +159,14 @@ export default function FloorPlan() {
   return (
     <div style={{ padding: 32 }} onClick={() => setContextMenu(null)}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>POS</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>{t('POS')}</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 14, cursor: 'pointer' }}>
-            <MdRefresh /> Refresh
+            <MdRefresh /> {t('Refresh')}
           </button>
           {tab === 'rooms' && (
             <button onClick={() => navigate('/pos/order/room')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              <MdAdd /> New Room Service
+              <MdAdd /> {t('New Room Service')}
             </button>
           )}
         </div>
@@ -172,13 +175,13 @@ export default function FloorPlan() {
       {/* Tabs */}
       <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
         <button onClick={() => setTab('tables')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 22px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: tab==='tables' ? '#0d1b4b' : '#64748b', borderBottom: tab==='tables' ? '3px solid #c9a227' : '3px solid transparent', marginBottom: -2 }}>
-          <MdTableRestaurant /> Tables
+          <MdTableRestaurant /> {t('Tables')}
           <span style={{ background: orders.filter(o=>o.table_id).length > 0 ? '#ef4444' : '#e2e8f0', color: orders.filter(o=>o.table_id).length > 0 ? '#fff' : '#64748b', borderRadius: 20, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>
             {orders.filter(o=>o.table_id).length}
           </span>
         </button>
         <button onClick={() => setTab('rooms')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 22px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: tab==='rooms' ? '#0d1b4b' : '#64748b', borderBottom: tab==='rooms' ? '3px solid #c9a227' : '3px solid transparent', marginBottom: -2 }}>
-          <MdHotel /> Rooms
+          <MdHotel /> {t('Rooms')}
           <span style={{ background: bookings.length > 0 ? '#8b5cf6' : '#e2e8f0', color: bookings.length > 0 ? '#fff' : '#64748b', borderRadius: 20, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>
             {bookings.length}
           </span>
@@ -195,17 +198,17 @@ export default function FloorPlan() {
             <span style={{ fontSize: 13, color: '#374151', textTransform: 'capitalize' }}>{s}</span>
           </div>
         ))}
-        <div style={{ fontSize: 12, color: '#94a3b8' }}>Right-click occupied table to cancel order</div>
+        <div style={{ fontSize: 12, color: '#94a3b8' }}>{t('Right-click occupied table to cancel order')}</div>
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading floor plan...</div>
+        <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>{t('Loading floor plan...')}</div>
       ) : tables.length === 0 ? (
         <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
           <MdTableRestaurant style={{ fontSize: 48, marginBottom: 12 }} />
-          <div style={{ fontSize: 16 }}>No tables set up yet</div>
+          <div style={{ fontSize: 16 }}>{t('No tables set up yet')}</div>
           <button onClick={() => navigate('/setup/tables')} style={{ marginTop: 16, padding: '10px 20px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
-            Set Up Tables
+            {t('Set Up Tables')}
           </button>
         </div>
       ) : (
@@ -242,7 +245,7 @@ export default function FloorPlan() {
                 onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)';    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)'; }}
               >
                 <div style={{ fontSize: 16 }}>{table.number}</div>
-                <div style={{ fontSize: 10, opacity: 0.9 }}>{table.capacity} seats</div>
+                <div style={{ fontSize: 10, opacity: 0.9 }}>{table.capacity} {t('seats')}</div>
                 {order && (
                   <div style={{ fontSize: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 4, padding: '1px 6px', marginTop: 2 }}>
                     ${parseFloat(order.total_amount || 0).toFixed(2)}
@@ -258,11 +261,11 @@ export default function FloorPlan() {
       {/* Summary bar */}
       <div style={{ display: 'flex', gap: 20, marginTop: 16, flexWrap: 'wrap' }}>
         {[
-          { label: 'Total Tables', value: tables.length,                                          color: '#374151' },
-          { label: 'Available',    value: tables.filter(t => t.status === 'available').length,    color: '#22c55e' },
-          { label: 'Occupied',     value: tables.filter(t => t.status === 'occupied').length,     color: '#ef4444' },
-          { label: 'Reserved',     value: tables.filter(t => t.status === 'reserved').length,     color: '#f59e0b' },
-          { label: 'Open Orders',  value: orders.filter(o=>o.table_id).length,                   color: '#3b82f6' },
+          { label: t('Total Tables'), value: tables.length,                                          color: '#374151' },
+          { label: t('Available'),    value: tables.filter(t => t.status === 'available').length,    color: '#22c55e' },
+          { label: t('Occupied'),     value: tables.filter(t => t.status === 'occupied').length,     color: '#ef4444' },
+          { label: t('Reserved'),     value: tables.filter(t => t.status === 'reserved').length,     color: '#f59e0b' },
+          { label: t('Open Orders'),  value: orders.filter(o=>o.table_id).length,                   color: '#3b82f6' },
         ].map(s => (
           <div key={s.label} style={{ background: '#fff', borderRadius: 8, padding: '10px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.value}</div>
@@ -275,19 +278,19 @@ export default function FloorPlan() {
       {/* ── ROOMS TAB ──────────────────────────────────────────────────── */}
       {tab === 'rooms' && <>
         {loading ? (
-          <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading rooms...</div>
+          <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>{t('Loading rooms...')}</div>
         ) : rooms.length === 0 ? (
           <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
             <MdHotel style={{ fontSize: 48, marginBottom: 12 }} />
-            <div style={{ fontSize: 16 }}>No rooms set up yet</div>
+            <div style={{ fontSize: 16 }}>{t('No rooms set up yet')}</div>
             <button onClick={() => navigate('/setup/room-types')} style={{ marginTop: 16, padding: '10px 20px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>
-              Set Up Rooms
+              {t('Set Up Rooms')}
             </button>
           </div>
         ) : (
           <>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
-              Click an occupied room to add room service orders · {bookings.length} guest{bookings.length !== 1 ? 's' : ''} checked in
+              {t('Click an occupied room to add room service orders')} · {bookings.length} guest{bookings.length !== 1 ? 's' : ''} checked in
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
               {rooms.map(room => {
@@ -322,15 +325,22 @@ export default function FloorPlan() {
                         <div style={{ fontSize: 12, color: '#e9d5ff', marginTop: 6, fontWeight: 600 }}>{booking.guest_name}</div>
                         {roomOrder && (
                           <div style={{ marginTop: 6, background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: '4px 8px', fontSize: 11, color: '#fff', fontWeight: 700 }}>
-                            Active order · ${parseFloat(roomOrder.total_amount || 0).toFixed(2)}
+                            {t('Active order')} · ${parseFloat(roomOrder.total_amount || 0).toFixed(2)}
                           </div>
                         )}
                         {!roomOrder && (
-                          <div style={{ marginTop: 6, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Tap to order</div>
+                          <div style={{ marginTop: 6, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{t('Tap to order')}</div>
                         )}
                       </>
                     )}
-                    {!isOccupied && (
+                    {!isOccupied && room.status === 'available' && (
+                      <button
+                        onClick={e => { e.stopPropagation(); navigate(`/lodge/check-in?roomId=${room.id}`); }}
+                        style={{ marginTop: 8, padding: '5px 14px', background: 'rgba(255,255,255,0.25)', color: '#fff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', width: '100%' }}>
+                        {t('Check In')}
+                      </button>
+                    )}
+                    {!isOccupied && room.status !== 'available' && (
                       <div style={{ marginTop: 6, fontSize: 11, color: room.status==='maintenance' ? '#94a3b8' : 'rgba(255,255,255,0.8)', textTransform: 'capitalize' }}>
                         {room.status}
                       </div>
@@ -343,11 +353,11 @@ export default function FloorPlan() {
             {/* Room summary */}
             <div style={{ display: 'flex', gap: 16, marginTop: 20, flexWrap: 'wrap' }}>
               {[
-                { label: 'Total Rooms',   value: rooms.length,                                           color: '#374151' },
-                { label: 'Available',     value: rooms.filter(r=>r.status==='available').length,         color: '#22c55e' },
-                { label: 'Occupied',      value: rooms.filter(r=>r.status==='occupied').length,          color: '#8b5cf6' },
-                { label: 'Maintenance',   value: rooms.filter(r=>r.status==='maintenance').length,       color: '#64748b' },
-                { label: 'Active Orders', value: roomOrders.length,                                      color: '#f59e0b' },
+                { label: t('Total Rooms'),   value: rooms.length,                                           color: '#374151' },
+                { label: t('Available'),     value: rooms.filter(r=>r.status==='available').length,         color: '#22c55e' },
+                { label: t('Occupied'),      value: rooms.filter(r=>r.status==='occupied').length,          color: '#8b5cf6' },
+                { label: t('Maintenance'),   value: rooms.filter(r=>r.status==='maintenance').length,       color: '#64748b' },
+                { label: t('Active Orders'), value: roomOrders.length,                                      color: '#f59e0b' },
               ].map(s => (
                 <div key={s.label} style={{ background: '#fff', borderRadius: 8, padding: '10px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
                   <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.value}</div>

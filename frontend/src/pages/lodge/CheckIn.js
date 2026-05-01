@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { MdArrowBack, MdHotel } from 'react-icons/md';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -9,6 +10,7 @@ const inputStyle = { width: '100%', padding: '10px 12px', border: '1.5px solid #
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 5 };
 
 export default function CheckIn() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preselectedRoom = searchParams.get('roomId');
@@ -84,7 +86,7 @@ export default function CheckIn() {
     <div style={{ padding: 32, maxWidth: 600, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 28 }}>
         <button onClick={() => navigate('/lodge')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}><MdArrowBack /></button>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Check In Guest</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>{t('Check In Guest')}</h2>
       </div>
 
       {error && (
@@ -98,16 +100,16 @@ export default function CheckIn() {
 
           {/* Room selection */}
           <div style={{ gridColumn: '1/-1' }}>
-            <label style={labelStyle}>Room *</label>
+            <label style={labelStyle}>{t('Room *')}</label>
             <select style={inputStyle} {...f('room_id')}>
-              <option value="">— Select available room —</option>
+              <option value="">{t('— Select available room —')}</option>
               {rooms.map(rm => (
                 <option key={rm.id} value={rm.id}>
                   Room {rm.number} — {rm.type_name || 'No type'} · Floor {rm.floor} · ${parseFloat(rm.rate_per_night || 0).toFixed(2)}/night
                 </option>
               ))}
             </select>
-            {rooms.length === 0 && <div style={{ fontSize: 12, color: '#f59e0b', marginTop: 4 }}>No available rooms. Check the lodge setup.</div>}
+            {rooms.length === 0 && <div style={{ fontSize: 12, color: '#f59e0b', marginTop: 4 }}>{t('No available rooms. Check the lodge setup.')}</div>}
           </div>
 
           {/* Selected room info */}
@@ -122,63 +124,63 @@ export default function CheckIn() {
 
           {/* Guest details */}
           <div style={{ gridColumn: '1/-1' }}>
-            <label style={labelStyle}>Guest Name *</label>
-            <input autoFocus style={inputStyle} {...f('guest_name')} placeholder="Full name" />
+            <label style={labelStyle}>{t('Guest Name *')}</label>
+            <input autoFocus style={inputStyle} {...f('guest_name')} placeholder={t('Full name')} />
           </div>
           <div>
-            <label style={labelStyle}>Phone</label>
-            <input style={inputStyle} {...f('guest_phone')} placeholder="+XXX XXX XXXX" />
+            <label style={labelStyle}>{t('Phone')}</label>
+            <input style={inputStyle} {...f('guest_phone')} placeholder={t('+XXX XXX XXXX')} />
           </div>
           <div>
-            <label style={labelStyle}>ID / Passport Number</label>
+            <label style={labelStyle}>{t('ID / Passport Number')}</label>
             <input style={inputStyle} {...f('guest_id_number')} />
           </div>
 
           {/* Dates */}
           <div>
-            <label style={labelStyle}>Check-In Date *</label>
+            <label style={labelStyle}>{t('Check-In Date *')}</label>
             <input type="date" style={inputStyle} {...f('check_in_date')} />
           </div>
           <div>
-            <label style={labelStyle}>Check-Out Date *</label>
+            <label style={labelStyle}>{t('Check-Out Date *')}</label>
             <input type="date" style={inputStyle} {...f('check_out_date')} min={form.check_in_date} />
           </div>
 
           {/* Rate */}
           <div>
-            <label style={labelStyle}>Rate Per Night ($) *</label>
+            <label style={labelStyle}>{t('Rate Per Night ($) *')}</label>
             <input type="number" min="0" step="0.01" style={inputStyle} {...f('rate_per_night')} placeholder="0.00" />
           </div>
           <div>
-            <label style={labelStyle}>Notes</label>
-            <input style={inputStyle} {...f('notes')} placeholder="Special requests..." />
+            <label style={labelStyle}>{t('Notes')}</label>
+            <input style={inputStyle} {...f('notes')} placeholder={t('Special requests...')} />
           </div>
         </div>
 
         {/* Summary */}
         {nights > 0 && (
           <div style={{ marginTop: 20, background: '#f8fafc', borderRadius: 10, padding: '16px 20px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 10 }}>Booking Summary</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 10 }}>{t('Booking Summary')}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontSize: 13, color: '#64748b' }}>Nights</span>
+              <span style={{ fontSize: 13, color: '#64748b' }}>{t('Nights')}</span>
               <span style={{ fontSize: 13, fontWeight: 600 }}>{nights}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontSize: 13, color: '#64748b' }}>Rate/night</span>
+              <span style={{ fontSize: 13, color: '#64748b' }}>{t('Rate/night')}</span>
               <span style={{ fontSize: 13, fontWeight: 600 }}>${rate.toFixed(2)}</span>
             </div>
             <div style={{ height: 1, background: '#e2e8f0', margin: '8px 0' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 15, fontWeight: 700, color: '#1e293b' }}>Room Charge</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: '#1e293b' }}>{t('Room Charge')}</span>
               <span style={{ fontSize: 18, fontWeight: 800, color: '#8b5cf6' }}>${roomCharge.toFixed(2)}</span>
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>+ Food & bar charges will be added during stay</div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{t('+ Food & bar charges will be added during stay')}</div>
           </div>
         )}
 
         <button onClick={save} disabled={saving}
           style={{ width: '100%', marginTop: 20, padding: '14px', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1 }}>
-          {saving ? 'Checking In...' : 'Check In Guest'}
+          {saving ? t('Checking In...') : t('Check In Guest')}
         </button>
       </div>
     </div>

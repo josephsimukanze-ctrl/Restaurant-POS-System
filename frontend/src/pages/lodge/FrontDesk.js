@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { MdAdd, MdRefresh, MdHotel, MdLogout, MdReceipt } from 'react-icons/md';
+import { MdAdd, MdRefresh, MdHotel, MdLogout, MdReceipt, MdDateRange, MdClose } from 'react-icons/md';
+import toast from '../../utils/toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -11,12 +13,64 @@ const STATUS = {
   maintenance: { bg: '#f1f5f9', color: '#64748b', border: '#cbd5e1', label: 'Maintenance' },
 };
 
+function ExtendModal({ booking, onDone, onClose }) {
+  const { t } = useLanguage();
+  const [nights, setNights] = useState('1');
+  const [saving, setSaving] = useState(false);
+  const rate = parseFloat(booking.rate_per_night || 0);
+  const extra = parseInt(nights) || 0;
+
+  const save = async () => {
+    if (extra < 1) return;
+    setSaving(true);
+    try {
+      await axios.patch(`${process.env.REACT_APP_API_URL || '/api'}/bookings/${booking.id}/extend`, { extra_nights: extra });
+      toast.success(`Stay extended by ${extra} night${extra !== 1 ? 's' : ''}`);
+      onDone();
+    } catch (err) { toast.error(err.response?.data?.error || 'Error');
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: '#fff', borderRadius: 14, padding: 28, width: 360, boxShadow: '0 24px 64px rgba(0,0,0,0.25)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h3 style={{ margin: 0, color: '#0d1b4b', fontSize: 16 }}>{t('Extend Stay')} — {booking.guest_name}</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+        </div>
+        <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#374151' }}>
+          {t('Current checkout:')} <strong>{booking.check_out_date}</strong> · {booking.num_nights} {t('night(s)')} · ${parseFloat(booking.room_charge || 0).toFixed(2)}
+        </div>
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 5 }}>{t('Extra Nights to Add *')}</label>
+          <input type="number" min="1" value={nights} onChange={e => setNights(e.target.value)}
+            style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} autoFocus />
+        </div>
+        {extra > 0 && (
+          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '8px 12px', marginBottom: 16, fontSize: 13, color: '#1d4ed8' }}>
+            {t('Additional charge:')} <strong>${(extra * rate).toFixed(2)}</strong> · {t('New total:')} <strong>${((booking.num_nights + extra) * rate).toFixed(2)}</strong>
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={save} disabled={saving || extra < 1}
+            style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+            {saving ? t('Extending...') : t('Confirm Extension')}
+          </button>
+          <button onClick={onClose} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function FrontDesk() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [rooms, setRooms]       = useState([]);
   const [bookings, setBookings] = useState([]);
   const [filter, setFilter]     = useState('all');
   const [loading, setLoading]   = useState(true);
+  const [extendModal, setExtendModal] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -58,13 +112,13 @@ export default function FrontDesk() {
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Front Desk</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>{t('Front Desk')}</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 14, cursor: 'pointer', color: '#374151' }}>
-            <MdRefresh /> Refresh
+            <MdRefresh /> {t('Refresh')}
           </button>
           <button onClick={() => navigate('/lodge/check-in')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-            <MdAdd /> Check In Guest
+            <MdAdd /> {t('Check In Guest')}
           </button>
         </div>
       </div>
@@ -72,10 +126,10 @@ export default function FrontDesk() {
       {/* Summary cards */}
       <div style={{ display: 'flex', gap: 14, marginBottom: 24, flexWrap: 'wrap' }}>
         {[
-          { label: 'Total Rooms',  value: counts.total,       color: '#374151' },
-          { label: 'Available',    value: counts.available,   color: '#15803d' },
-          { label: 'Occupied',     value: counts.occupied,    color: '#dc2626' },
-          { label: 'Maintenance',  value: counts.maintenance, color: '#64748b' },
+          { label: t('Total Rooms'),  value: counts.total,       color: '#374151' },
+          { label: t('Available'),    value: counts.available,   color: '#15803d' },
+          { label: t('Occupied'),     value: counts.occupied,    color: '#dc2626' },
+          { label: t('Maintenance'),  value: counts.maintenance, color: '#64748b' },
         ].map(s => (
           <div key={s.label} style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', minWidth: 120 }}>
             <div style={{ fontSize: 26, fontWeight: 700, color: s.color }}>{s.value}</div>
@@ -86,7 +140,7 @@ export default function FrontDesk() {
 
       {/* Filter tabs */}
       <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '1px solid #e2e8f0' }}>
-        {[['all','All'], ['available','Available'], ['occupied','Occupied'], ['maintenance','Maintenance']].map(([val, label]) => (
+        {[['all', t('All')], ['available', t('Available')], ['occupied', t('Occupied')], ['maintenance', t('Maintenance')]].map(([val, label]) => (
           <button key={val} onClick={() => setFilter(val)}
             style={{ padding: '9px 20px', background: 'none', border: 'none', borderBottom: filter === val ? '2px solid #8b5cf6' : '2px solid transparent', color: filter === val ? '#8b5cf6' : '#64748b', fontWeight: filter === val ? 700 : 400, fontSize: 14, cursor: 'pointer' }}>
             {label}
@@ -94,14 +148,14 @@ export default function FrontDesk() {
         ))}
       </div>
 
-      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading rooms...</div>}
+      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>{t('Loading rooms...')}</div>}
 
       {!loading && rooms.length === 0 && (
         <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
           <MdHotel style={{ fontSize: 48, marginBottom: 12 }} />
-          <div style={{ fontSize: 16 }}>No rooms set up yet</div>
+          <div style={{ fontSize: 16 }}>{t('No rooms set up yet')}</div>
           <button onClick={() => navigate('/setup/room-types')} style={{ marginTop: 16, padding: '10px 20px', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>
-            Set Up Rooms
+            {t('Set Up Rooms')}
           </button>
         </div>
       )}
@@ -129,23 +183,27 @@ export default function FrontDesk() {
                 {room.type_name || 'No type'} · Floor {room.floor}
               </div>
               {room.rate_per_night > 0 && (
-                <div style={{ fontSize: 13, fontWeight: 600, color: st.color }}>${parseFloat(room.rate_per_night).toFixed(2)}/night</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: st.color }}>${parseFloat(room.rate_per_night).toFixed(2)}{t('/night')}</div>
               )}
 
               {booking && (
                 <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${st.border}` }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: st.color }}>{booking.guest_name}</div>
                   <div style={{ fontSize: 11, color: st.color, marginTop: 2 }}>
-                    Day {daysIn} of {nights} · Out: {booking.check_out_date}
+                    {t('Day')} {daysIn} {t('of')} {nights} · {t('Out:')} {booking.check_out_date}
                   </div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                     <button onClick={e => { e.stopPropagation(); navigate(`/lodge/bill/${booking.id}`); }}
-                      style={{ flex: 1, padding: '7px', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, color: st.color }}>
-                      <MdReceipt size={14} /> Bill
+                      style={{ flex: 1, padding: '6px', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 7, fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, color: st.color }}>
+                      <MdReceipt size={13} /> {t('Bill')}
+                    </button>
+                    <button onClick={e => { e.stopPropagation(); setExtendModal(booking); }}
+                      style={{ flex: 1, padding: '6px', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 7, fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, color: st.color }}>
+                      <MdDateRange size={13} /> {t('Extend')}
                     </button>
                     <button onClick={e => { e.stopPropagation(); navigate(`/lodge/check-out/${booking.id}`); }}
-                      style={{ flex: 1, padding: '7px', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, color: st.color }}>
-                      <MdLogout size={14} /> Check Out
+                      style={{ flex: 1, padding: '6px', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 7, fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, color: st.color }}>
+                      <MdLogout size={13} /> {t('Out')}
                     </button>
                   </div>
                 </div>
@@ -153,13 +211,16 @@ export default function FrontDesk() {
 
               {room.status === 'available' && (
                 <div style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: st.color, fontWeight: 600 }}>
-                  Click to check in
+                  {t('Click to check in')}
                 </div>
               )}
             </div>
           );
         })}
       </div>
+      {extendModal && (
+        <ExtendModal booking={extendModal} onDone={() => { setExtendModal(null); load(); }} onClose={() => setExtendModal(null)} />
+      )}
     </div>
   );
 }

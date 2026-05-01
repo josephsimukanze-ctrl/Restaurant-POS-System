@@ -6,22 +6,23 @@ const { auth } = require('../middleware/auth');
 // Opening balance for a filtered view = stored OB + all transactions BEFORE 'from'
 router.get('/', auth, (req, res) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const from  = req.query.from || today;
-    const to    = req.query.to   || today;
+    const from = req.query.from || null;
+    const to   = req.query.to   || null;
+    const dateFrom = from || '0000-01-01';
+    const dateTo   = to   || '9999-12-31';
 
     // Stored opening balance
     const obRow = db.prepare("SELECT value FROM settings WHERE key='cash_book_opening_balance'").get();
     const storedOB = parseFloat(obRow?.value || 0);
 
     // Calculated opening balance = stored OB + all prior transactions before 'from'
-    const priorCR = db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM cash_receipts WHERE receipt_date < ?").get(from);
-    const priorPV = db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM payment_vouchers WHERE payment_date < ?").get(from);
-    const priorAP = db.prepare(`
-      SELECT COALESCE(SUM(asp.amount),0) AS t FROM ap_supplier_payments asp WHERE asp.payment_date < ?
-    `).get(from);
-
-    const openingBalance = storedOB + parseFloat(priorCR.t) - parseFloat(priorPV.t) - parseFloat(priorAP.t);
+    // When no from date, opening balance is just the stored OB
+    const openingBalance = from
+      ? storedOB
+        + parseFloat(db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM cash_receipts WHERE receipt_date < ?").get(from).t)
+        - parseFloat(db.prepare("SELECT COALESCE(SUM(amount),0) AS t FROM payment_vouchers WHERE payment_date < ?").get(from).t)
+        - parseFloat(db.prepare("SELECT COALESCE(SUM(asp.amount),0) AS t FROM ap_supplier_payments asp WHERE asp.payment_date < ?").get(from).t)
+      : storedOB;
 
     // Transactions within the date range
     const receipts = db.prepare(`
@@ -29,14 +30,14 @@ router.get('/', auth, (req, res) => {
              amount as receipt_amount, 0.0 as payment_amount,
              receipt_date as date, created_at
       FROM cash_receipts WHERE receipt_date BETWEEN ? AND ? ORDER BY created_at
-    `).all(from, to);
+    `).all(dateFrom, dateTo);
 
     const pvs = db.prepare(`
       SELECT 'PV' as type, pv_number as ref, payee as description,
              0.0 as receipt_amount, amount as payment_amount,
              payment_date as date, created_at
       FROM payment_vouchers WHERE payment_date BETWEEN ? AND ? ORDER BY created_at
-    `).all(from, to);
+    `).all(dateFrom, dateTo);
 
     const apPays = db.prepare(`
       SELECT 'AP' as type, 'AP-'||asp.id as ref,
@@ -46,7 +47,7 @@ router.get('/', auth, (req, res) => {
       FROM ap_supplier_payments asp
       JOIN suppliers s ON s.id = asp.supplier_id
       WHERE asp.payment_date BETWEEN ? AND ? ORDER BY asp.created_at
-    `).all(from, to);
+    `).all(dateFrom, dateTo);
 
     // Merge and sort
     const all = [...receipts, ...pvs, ...apPays].sort((a, b) => {

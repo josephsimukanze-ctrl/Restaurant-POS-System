@@ -59,6 +59,25 @@ router.post('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Extend stay
+router.patch('/:id/extend', auth, (req, res) => {
+  try {
+    const { extra_nights } = req.body;
+    const n = parseInt(extra_nights);
+    if (!n || n < 1) return res.status(400).json({ error: 'extra_nights must be at least 1' });
+    const booking = db.prepare('SELECT * FROM bookings WHERE id=?').get(req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Not found' });
+    const newNights = (booking.num_nights || 0) + n;
+    const checkOut  = new Date(booking.check_out_date);
+    checkOut.setDate(checkOut.getDate() + n);
+    const newCheckOut   = checkOut.toISOString().slice(0, 10);
+    const newRoomCharge = newNights * parseFloat(booking.rate_per_night || 0);
+    db.prepare("UPDATE bookings SET num_nights=?, check_out_date=?, room_charge=?, updated_at=datetime('now') WHERE id=?")
+      .run(newNights, newCheckOut, newRoomCharge, req.params.id);
+    res.json({ message: 'Stay extended', num_nights: newNights, check_out_date: newCheckOut, room_charge: newRoomCharge });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Check-out
 router.patch('/:id/checkout', auth, (req, res) => {
   try {

@@ -38,6 +38,72 @@ router.get('/:id/items', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// GET bin card summary for a location — OB, qty in, qty used, per ingredient
+router.get('/bin-card', auth, (req, res) => {
+  try {
+    const { location, from, to } = req.query;
+    if (!location) return res.status(400).json({ error: 'location required' });
+    const dateFrom = from || '0000-01-01';
+    const dateTo   = to   || '9999-12-31';
+    const stockField = location + '_stock';
+
+    // Get all active ingredients for this location
+    const ingredients = db.prepare(
+      "SELECT * FROM ingredients WHERE status='Active' AND deleted_at IS NULL ORDER BY name"
+    ).all();
+
+    const rows = ingredients.map(ing => {
+      // Opening balance = current stock MINUS all movements in range (reverse them back)
+      const movementsInRange = db.prepare(`
+        SELECT COALESCE(SUM(qty),0) AS t FROM stock_movements
+        WHERE ingredient_id=? AND location=? AND date(created_at) BETWEEN ? AND ?
+      `).get(ing.id, location, dateFrom, dateTo);
+
+      const currentStock = parseFloat(ing[stockField] || 0);
+      const netInRange   = parseFloat(movementsInRange.t || 0);
+      const openingBalance = currentStock - netInRange;
+
+      // Qty in — siv_in movements in range
+      const qtyIn = db.prepare(`
+        SELECT COALESCE(SUM(qty),0) AS t FROM stock_movements
+        WHERE ingredient_id=? AND location=? AND movement_type='siv_in'
+        AND date(created_at) BETWEEN ? AND ?
+      `).get(ing.id, location, dateFrom, dateTo).t;
+
+      // Qty used — negative movements (consumption, bom_deduction, etc.)
+      const qtyUsed = db.prepare(`
+        SELECT COALESCE(SUM(ABS(qty)),0) AS t FROM stock_movements
+        WHERE ingredient_id=? AND location=? AND qty < 0
+        AND movement_type NOT IN ('adjustment')
+        AND date(created_at) BETWEEN ? AND ?
+      `).get(ing.id, location, dateFrom, dateTo).t;
+
+      // Adjustments in range
+      const adjustments = db.prepare(`
+        SELECT COALESCE(SUM(qty),0) AS t FROM stock_movements
+        WHERE ingredient_id=? AND location=? AND movement_type='adjustment'
+        AND date(created_at) BETWEEN ? AND ?
+      `).get(ing.id, location, dateFrom, dateTo).t;
+
+      const closingBalance = parseFloat(openingBalance) + parseFloat(qtyIn) - parseFloat(qtyUsed) + parseFloat(adjustments);
+
+      return {
+        id:               ing.id,
+        name:             ing.name,
+        unit:             ing.unit,
+        opening_balance:  parseFloat(openingBalance.toFixed(4)),
+        qty_in:           parseFloat(qtyIn),
+        qty_used:         parseFloat(qtyUsed),
+        adjustments:      parseFloat(adjustments),
+        closing_balance:  parseFloat(closingBalance.toFixed(4)),
+        current_stock:    currentStock,
+      };
+    });
+
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // POST — submit a new stock count
 router.post('/', auth, (req, res) => {
   try {
