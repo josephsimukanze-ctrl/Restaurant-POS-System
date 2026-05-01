@@ -106,7 +106,7 @@ function LiveClock() {
 
 export default function Layout({ children }) {
   const { user, logout, hasPageAccess, isAllAccess } = useAuth();
-  const { lang, toggle, t } = useLanguage();
+  const { lang, toggle: toggleLang, t } = useLanguage();
   const location  = useLocation();
   const navigate  = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -260,7 +260,7 @@ export default function Layout({ children }) {
             {navItems.flatMap(i => [i, ...(i.children || [])]).find(i => i.path === location.pathname)?.label || 'Dashboard'}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button onClick={toggle} style={{ display: 'flex', alignItems: 'center', gap: 5, background: lang === 'am' ? '#0d1b4b' : '#f1f5f9', color: lang === 'am' ? '#c9a227' : '#374151', border: lang === 'am' ? '1px solid #1a2d6e' : '1px solid #e2e8f0', borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>
+            <button onClick={toggleLang} style={{ display: 'flex', alignItems: 'center', gap: 5, background: lang === 'am' ? '#0d1b4b' : '#f1f5f9', color: lang === 'am' ? '#c9a227' : '#374151', border: lang === 'am' ? '1px solid #1a2d6e' : '1px solid #e2e8f0', borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>
               {lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}
             </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: syncBadge.bg, color: syncBadge.color, padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
