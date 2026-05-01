@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MdCloud, MdCloudOff, MdRefresh } from 'react-icons/md';
+import { MdCloud, MdCloudOff, MdRefresh, MdSync } from 'react-icons/md';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,6 +15,7 @@ export default function CloudSync() {
   const [sync, setSync]         = useState(null);
   const [identity, setIdentity] = useState(null);
   const [loading, setLoading]   = useState(true);
+  const [forcing, setForcing]   = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -31,6 +33,18 @@ export default function CloudSync() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const forceResync = async () => {
+    if (!window.confirm('This will re-push ALL local records to the cloud. Continue?')) return;
+    setForcing(true);
+    try {
+      const r = await fetch(`${API}/sync/force-resync`, { method: 'POST' });
+      const d = await r.json();
+      toast.success(`Force resync triggered — ${d.total || 0} records queued`);
+    } catch {
+      toast.error('Force resync failed');
+    } finally { setForcing(false); }
+  };
 
   const branchCode  = toBranchCode(sync?.branchId);
   const subdomain   = sync?.vpsUrl ? sync.vpsUrl.replace('https://', '').split('.')[0] : null;
@@ -102,6 +116,15 @@ export default function CloudSync() {
               </div>
             </div>
           )}
+
+          <button
+            onClick={forceResync}
+            disabled={forcing}
+            style={{ width: '100%', padding: '11px', background: forcing ? '#94a3b8' : '#0d1b4b', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: forcing ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, marginBottom: 10 }}>
+            <MdSync style={{ animation: forcing ? 'spin 0.8s linear infinite' : 'none' }} />
+            {forcing ? 'Re-syncing...' : 'Force Resync'}
+          </button>
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
           <button onClick={() => navigate('/dashboard')} style={{ width: '100%', padding: '12px', background: '#f59e0b', color: '#1e293b', border: 'none', borderRadius: 8, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
             Go to Dashboard
