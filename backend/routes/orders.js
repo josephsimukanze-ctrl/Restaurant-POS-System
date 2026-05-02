@@ -120,6 +120,9 @@ router.post('/', auth, (req, res) => {
         const barIp        = settings.bar_printer_ip;
         const printerPort  = settings.kitchen_printer_port || 9100;
         const companyName  = settings.company_name || 'SIDAN HUB';
+        const address      = settings.address  || '';
+        const phone        = settings.phone    || '';
+        const tagline      = settings.tagline  || '';
 
         const waiter       = db.prepare("SELECT first_name || ' ' || last_name AS name FROM users WHERE id=?").get(order.created_by);
         const waiterName   = waiter?.name || '—';
@@ -131,11 +134,11 @@ router.post('/', auth, (req, res) => {
         const barItems     = items2.filter(i => i.routes_to === 'bar'     || i.routes_to === 'both');
 
         if (kitchenIp && kitchenItems.length > 0) {
-          const ticket = buildKitchenTicket({ order, items: kitchenItems, waiterName, tableName, companyName });
+          const ticket = buildKitchenTicket({ order, items: kitchenItems, waiterName, tableName, companyName, address, phone, tagline });
           await printTicket(kitchenIp, printerPort, ticket);
         }
         if (barIp && barItems.length > 0) {
-          const ticket = buildBarTicket({ order, items: barItems, waiterName, tableName, companyName });
+          const ticket = buildBarTicket({ order, items: barItems, waiterName, tableName, companyName, address, phone, tagline });
           await printTicket(barIp, settings.bar_printer_port || printerPort, ticket);
         }
       } catch (_) { /* printer errors never affect the order */ }
