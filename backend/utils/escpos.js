@@ -54,11 +54,17 @@ function buildKitchenTicket({ order, items, waiterName, tableName, companyName, 
   // Init
   t += CMD.INIT;
 
-  // Company name — big centered
+  // Company name — size adapts to length
   t += CMD.ALIGN_CENTER;
-  t += CMD.BOLD_ON + CMD.DBL_BOTH;
-  t += company + '\n';
-  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += CMD.BOLD_ON;
+  if (company.length <= 16) {
+    t += CMD.DBL_BOTH   + company + '\n' + CMD.NORMAL;
+  } else if (company.length <= 32) {
+    t += CMD.DBL_HEIGHT + company + '\n' + CMD.NORMAL;
+  } else {
+    t += company + '\n';
+  }
+  t += CMD.BOLD_OFF;
 
   // Tagline directly under company name (bold), then address/phone
   t += CMD.ALIGN_CENTER;
@@ -135,11 +141,17 @@ function buildCustomerBill({ order, items, tableName, companyName, address, phon
 
   t += CMD.INIT;
 
-  // Company header
+  // Company header — size adapts to name length
   t += CMD.ALIGN_CENTER;
-  t += CMD.BOLD_ON + CMD.DBL_BOTH;
-  t += company + '\n';
-  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += CMD.BOLD_ON;
+  if (company.length <= 16) {
+    t += CMD.DBL_BOTH   + company + '\n' + CMD.NORMAL;
+  } else if (company.length <= 32) {
+    t += CMD.DBL_HEIGHT + company + '\n' + CMD.NORMAL;
+  } else {
+    t += company + '\n';
+  }
+  t += CMD.BOLD_OFF;
 
   t += CMD.ALIGN_CENTER;
   if (tagline) { t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF; }
@@ -203,11 +215,17 @@ function buildCheckoutReceipt({ booking, totals, companyName, address, phone, ta
 
   t += CMD.INIT;
 
-  // Company header
+  // Company header — size adapts to name length
   t += CMD.ALIGN_CENTER;
-  t += CMD.BOLD_ON + CMD.DBL_BOTH;
-  t += company + '\n';
-  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += CMD.BOLD_ON;
+  if (company.length <= 16) {
+    t += CMD.DBL_BOTH   + company + '\n' + CMD.NORMAL;
+  } else if (company.length <= 32) {
+    t += CMD.DBL_HEIGHT + company + '\n' + CMD.NORMAL;
+  } else {
+    t += company + '\n';
+  }
+  t += CMD.BOLD_OFF;
 
   t += CMD.ALIGN_CENTER;
   if (tagline) { t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF; }

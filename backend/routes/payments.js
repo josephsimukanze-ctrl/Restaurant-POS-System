@@ -20,17 +20,6 @@ router.post('/', auth, (req, res) => {
     const { order_id, booking_id, amount, tendered, method, notes } = req.body;
     const paymentNumber = 'PAY-' + Date.now();
 
-    // Block payment if any order item is not yet ready
-    if (order_id) {
-      const notReady = db.prepare(`
-        SELECT COUNT(*) as n FROM order_items
-        WHERE order_id = ? AND status NOT IN ('ready','served')
-      `).get(order_id);
-      if (notReady.n > 0) {
-        return res.status(400).json({ error: `${notReady.n} item(s) are not ready yet. Please wait for the kitchen/bar to mark them ready before payment.` });
-      }
-    }
-
     db.transaction(() => {
       db.prepare(`
         INSERT INTO payments (payment_number, order_id, booking_id, amount, method, notes, created_by, sync_id)

@@ -41,57 +41,7 @@ export default function Billing() {
   };
 
   const printBill = () => {
-    const rows = (order.items || []).map(i => `
-      <tr>
-        <td style="padding:6px 8px;font-weight:600">${i.item_name}${i.modifier_summary ? `<br><span style="font-size:10px;color:#888">${i.modifier_summary}</span>` : ''}</td>
-        <td style="padding:6px 8px;text-align:center">${i.qty}</td>
-        <td style="padding:6px 8px;text-align:right">$${parseFloat(i.unit_price).toFixed(2)}</td>
-        <td style="padding:6px 8px;text-align:right;font-weight:700">$${parseFloat(i.line_total).toFixed(2)}</td>
-      </tr>
-    `).join('');
-
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <style>
-      @page { size: 80mm auto; margin: 3mm; }
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { width: 74mm; font-family: 'Courier New', monospace; font-size: 11px; color: #000; font-weight: 700; }
-      .c { text-align: center; }
-      .div { text-align: center; margin: 4px 0; font-size: 10px; }
-      table { width: 100%; border-collapse: collapse; font-size: 11px; }
-      td { vertical-align: top; }
-    </style></head><body>
-    <div class="c" style="font-size:15px;letter-spacing:1px">SIDAN Lodge & Restaurant</div>
-    <div class="div">========================================</div>
-    <div class="c" style="font-size:12px">BILL</div>
-    <div class="div">========================================</div>
-    <table>
-      <tr><td>Order #</td><td style="text-align:right">${order.order_number}</td></tr>
-      <tr><td>${order.table_number ? 'Table' : 'Room'}</td><td style="text-align:right">${order.table_number ? `Table ${order.table_number}` : order.guest_name || '—'}</td></tr>
-      <tr><td>Time</td><td style="text-align:right">${new Date(order.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td></tr>
-    </table>
-    <div class="div">----------------------------------------</div>
-    <table>
-      <tr style="font-size:10px;border-bottom:1px solid #000">
-        <td style="padding:2px 8px">ITEM</td>
-        <td style="text-align:center;padding:2px 8px">QTY</td>
-        <td style="text-align:right;padding:2px 8px">PRICE</td>
-        <td style="text-align:right;padding:2px 8px">TOTAL</td>
-      </tr>
-      ${rows}
-    </table>
-    <div class="div">----------------------------------------</div>
-    <table>
-      <tr style="font-size:15px;font-weight:800"><td>TOTAL</td><td style="text-align:right">$${parseFloat(order.total_amount || 0).toFixed(2)}</td></tr>
-    </table>
-    <div class="div">========================================</div>
-    <div class="c">Thank you for dining with us!</div>
-    </body></html>`;
-
-    const w = window.open('', '_blank', 'width=420,height=600');
-    if (!w) return;
-    w.document.write(html);
-    w.document.close();
-    setTimeout(() => w.print(), 250);
+    axios.post(`${API}/orders/${orderId}/print-bill`).catch(() => {});
   };
 
   if (loading && !order) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>{t('Loading order...')}</div>;
