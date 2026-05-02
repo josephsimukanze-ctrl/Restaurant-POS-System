@@ -100,6 +100,7 @@ export default function Billing() {
   const items    = order.items || [];
   const isOpen   = order.status === 'open';
   const readyCount  = items.filter(i => ['ready', 'served'].includes(i.status)).length;
+  const notReady    = items.filter(i => !['ready', 'served'].includes(i.status));
   const canPay      = items.length > 0;
   const allReady    = readyCount === items.length && items.length > 0;
   const progressPct = items.length > 0 ? (readyCount / items.length) * 100 : 0;
