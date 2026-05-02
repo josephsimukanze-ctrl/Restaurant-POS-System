@@ -38,6 +38,7 @@ export default function Payment() {
       await axios.post(`${API}/payments`, {
         order_id: parseInt(orderId),
         amount:   total,
+        tendered: tenAmt,
         method,
         notes,
       });

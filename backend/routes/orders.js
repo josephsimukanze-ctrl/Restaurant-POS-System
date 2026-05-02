@@ -2,7 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
-const { buildKitchenTicket, buildBarTicket, printTicket } = require('../utils/escpos');
+const { buildKitchenTicket, buildBarTicket, buildCustomerBill, printReceiptPrinter, printTicket } = require('../utils/escpos');
 
 router.get('/', auth, (req, res) => {
   try {
@@ -119,10 +119,10 @@ router.post('/', auth, (req, res) => {
         const kitchenIp    = settings.kitchen_printer_ip;
         const barIp        = settings.bar_printer_ip;
         const printerPort  = settings.kitchen_printer_port || 9100;
-        const companyName  = settings.company_name || 'SIDAN HUB';
-        const address      = settings.address  || '';
-        const phone        = settings.phone    || '';
-        const tagline      = settings.tagline  || '';
+        const companyName  = settings.company_name    || 'SIDAN HUB';
+        const address      = settings.company_address || '';
+        const phone        = settings.company_phone   || '';
+        const tagline      = settings.company_tagline || '';
 
         const waiter       = db.prepare("SELECT first_name || ' ' || last_name AS name FROM users WHERE id=?").get(order.created_by);
         const waiterName   = waiter?.name || '—';
@@ -311,6 +311,39 @@ router.patch('/:id/status', auth, (req, res) => {
       if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available' WHERE id=?").run(order.table_id);
     }
     res.json({ message: 'Status updated' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Silent thermal print of customer bill
+router.post('/:id/print-bill', auth, async (req, res) => {
+  try {
+    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Not found' });
+
+    const settings = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+
+    const items = db.prepare(`
+      SELECT oi.*, mi.name as item_name
+      FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id
+      WHERE oi.order_id=?
+    `).all(order.id);
+
+    const table   = order.table_id   ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id) : null;
+    const booking = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id)    : null;
+    const tableName = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+
+    const ticket = buildCustomerBill({
+      order,
+      items,
+      tableName,
+      companyName: settings.company_name    || 'SIDAN HUB',
+      address:     settings.company_address || '',
+      phone:       settings.company_phone   || '',
+      tagline:     settings.company_tagline || '',
+    });
+
+    await printReceiptPrinter(ticket, settings);
+    res.json({ message: 'Printed' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

@@ -1,4 +1,8 @@
-const net = require('net');
+const net  = require('net');
+const fs   = require('fs');
+const os   = require('os');
+const path = require('path');
+const { execSync } = require('child_process');
 
 const ESC = '\x1B';
 const GS  = '\x1D';
@@ -125,6 +129,137 @@ function buildBarTicket(args) {
   return buildKitchenTicket({ ...args, location: 'bar' });
 }
 
+function buildCustomerBill({ order, items, tableName, companyName, address, phone, tagline, tendered, change }) {
+  const company = cleanName(companyName) || 'SIDAN HUB';
+  let t = '';
+
+  t += CMD.INIT;
+
+  // Company header
+  t += CMD.ALIGN_CENTER;
+  t += CMD.BOLD_ON + CMD.DBL_BOTH;
+  t += company + '\n';
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  t += CMD.ALIGN_CENTER;
+  if (tagline) { t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF; }
+  if (address) t += cleanName(address) + '\n';
+  if (phone)   t += cleanName(phone)   + '\n';
+
+  t += LINE;
+
+  t += CMD.ALIGN_CENTER;
+  t += CMD.BOLD_ON;
+  t += 'BILL\n';
+  t += CMD.BOLD_OFF;
+  t += LINE;
+
+  // Order info
+  t += CMD.ALIGN_LEFT;
+  t += pad('Order :', order.order_number, WIDTH);
+  t += pad('Table :', tableName || 'Take Away', WIDTH);
+  t += pad('Time  :', new Date(order.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), WIDTH);
+  t += LINE;
+
+  // Items
+  for (const item of items) {
+    const name = cleanName(item.item_name || item.name);
+    t += pad(item.qty + 'x ' + name, fmt(item.line_total), WIDTH);
+    if (item.modifier_summary) {
+      const mod = cleanName(item.modifier_summary);
+      if (mod) t += '   ' + mod + '\n';
+    }
+  }
+
+  t += LINE;
+
+  // Total (big)
+  t += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += pad('TOTAL', fmt(order.total_amount || 0), WIDTH);
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  if (tendered !== undefined) {
+    t += pad('Tendered', fmt(tendered), WIDTH);
+    t += CMD.BOLD_ON;
+    t += pad('Change', fmt(change || 0), WIDTH);
+    t += CMD.BOLD_OFF;
+  }
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER;
+  t += 'Thank you for dining with us!\n';
+  t += '\n\n';
+  t += CMD.CUT;
+  return t;
+}
+
+function fmt(amount) {
+  return '$' + parseFloat(amount || 0).toFixed(2);
+}
+
+function buildCheckoutReceipt({ booking, totals, companyName, address, phone, tagline }) {
+  const company = cleanName(companyName) || 'SIDAN HUB';
+  let t = '';
+
+  t += CMD.INIT;
+
+  // Company header
+  t += CMD.ALIGN_CENTER;
+  t += CMD.BOLD_ON + CMD.DBL_BOTH;
+  t += company + '\n';
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  t += CMD.ALIGN_CENTER;
+  if (tagline) { t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF; }
+  if (address) t += cleanName(address) + '\n';
+  if (phone)   t += cleanName(phone)   + '\n';
+
+  t += LINE;
+
+  // Title
+  t += CMD.ALIGN_CENTER;
+  t += CMD.BOLD_ON;
+  t += 'CHECKOUT RECEIPT\n';
+  t += CMD.BOLD_OFF;
+  t += LINE;
+
+  // Guest info
+  t += CMD.ALIGN_LEFT;
+  t += pad('Guest :', cleanName(booking.guest_name), WIDTH);
+  t += pad('Room  :', 'Room ' + booking.room_number, WIDTH);
+  t += pad('In    :', booking.check_in_date,          WIDTH);
+  t += pad('Out   :', booking.check_out_date,         WIDTH);
+  t += pad('Nights:', String(booking.num_nights),     WIDTH);
+  t += LINE;
+
+  // Charges
+  t += pad('Room Charge',   fmt(totals.room_charge), WIDTH);
+  if (totals.food_total > 0) t += pad('Food & Bev', fmt(totals.food_total), WIDTH);
+  if (totals.bar_total  > 0) t += pad('Bar',        fmt(totals.bar_total),  WIDTH);
+  t += LINE;
+
+  // Total (big)
+  t += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += pad('TOTAL', fmt(totals.grand_total), WIDTH);
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  t += pad('Paid',    fmt(totals.total_paid), WIDTH);
+
+  const balance = parseFloat(totals.balance || 0);
+  if (balance > 0) {
+    t += CMD.BOLD_ON;
+    t += pad('BALANCE', fmt(balance), WIDTH);
+    t += CMD.BOLD_OFF;
+  }
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER;
+  t += 'Thank you for your stay!\n';
+  t += '\n\n';
+  t += CMD.CUT;
+  return t;
+}
+
 function printTicket(ip, port, ticket) {
   if (!ip) return Promise.resolve();
   return new Promise((resolve) => {
@@ -142,4 +277,25 @@ function printTicket(ip, port, ticket) {
   });
 }
 
-module.exports = { buildKitchenTicket, buildBarTicket, printTicket };
+function printReceiptPrinter(ticket, settings) {
+  const type = (settings.receipt_printer_type || 'lan').toLowerCase();
+  if (type === 'usb') {
+    const portName = settings.receipt_printer_name;
+    if (!portName) return Promise.resolve();
+    return new Promise((resolve) => {
+      const tmp = path.join(os.tmpdir(), `receipt_${Date.now()}.bin`);
+      try {
+        fs.writeFileSync(tmp, Buffer.from(ticket, 'binary'));
+        execSync(`copy /b "${tmp}" ${portName}`, { shell: 'cmd.exe', stdio: 'ignore' });
+      } catch (_) {}
+      try { fs.unlinkSync(tmp); } catch (_) {}
+      resolve();
+    });
+  }
+  // LAN
+  const ip   = settings.receipt_printer_ip;
+  const port = settings.receipt_printer_port || 9100;
+  return printTicket(ip, port, ticket);
+}
+
+module.exports = { buildKitchenTicket, buildBarTicket, buildCustomerBill, buildCheckoutReceipt, printReceiptPrinter, printTicket };

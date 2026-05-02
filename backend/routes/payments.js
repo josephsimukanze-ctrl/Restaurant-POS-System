@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
+const { buildCustomerBill, printReceiptPrinter } = require('../utils/escpos');
 
 router.get('/', auth, (req, res) => {
   try {
@@ -16,7 +17,7 @@ router.get('/', auth, (req, res) => {
 
 router.post('/', auth, (req, res) => {
   try {
-    const { order_id, booking_id, amount, method, notes } = req.body;
+    const { order_id, booking_id, amount, tendered, method, notes } = req.body;
     const paymentNumber = 'PAY-' + Date.now();
 
     // Block payment if any order item is not yet ready
@@ -63,6 +64,38 @@ router.post('/', auth, (req, res) => {
     })();
 
     res.status(201).json({ message: 'Payment recorded', payment_number: paymentNumber });
+
+    // Silent receipt print for order payments (fire and forget)
+    if (order_id) {
+      setImmediate(async () => {
+        try {
+          const settings = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+          const order    = db.prepare('SELECT * FROM orders WHERE id=?').get(order_id);
+          const items    = db.prepare(`
+            SELECT oi.*, mi.name as item_name
+            FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id
+            WHERE oi.order_id=?
+          `).all(order_id);
+          const table    = order.table_id   ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id)   : null;
+          const booking  = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id)      : null;
+          const tableName = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+          const paidAmt   = parseFloat(amount);
+          const tenderedAmt = tendered ? parseFloat(tendered) : paidAmt;
+          const changeAmt   = Math.max(0, tenderedAmt - paidAmt);
+
+          const ticket = buildCustomerBill({
+            order, items, tableName,
+            companyName: settings.company_name    || 'SIDAN HUB',
+            address:     settings.company_address || '',
+            phone:       settings.company_phone   || '',
+            tagline:     settings.company_tagline || '',
+            tendered:    tenderedAmt,
+            change:      changeAmt,
+          });
+          await printReceiptPrinter(ticket, settings);
+        } catch (_) {}
+      });
+    }
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

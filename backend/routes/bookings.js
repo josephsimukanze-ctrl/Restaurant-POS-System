@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
+const { buildCheckoutReceipt, printReceiptPrinter } = require('../utils/escpos');
 
 router.get('/', auth, (req, res) => {
   try {
@@ -81,11 +82,64 @@ router.patch('/:id/extend', auth, (req, res) => {
 // Check-out
 router.patch('/:id/checkout', auth, (req, res) => {
   try {
-    const booking = db.prepare('SELECT * FROM bookings WHERE id=?').get(req.params.id);
+    const booking = db.prepare(`
+      SELECT b.*, r.number as room_number
+      FROM bookings b JOIN rooms r ON r.id=b.room_id
+      WHERE b.id=?
+    `).get(req.params.id);
     if (!booking) return res.status(404).json({ error: 'Not found' });
+
     db.prepare("UPDATE bookings SET status='checked_out', updated_at=datetime('now') WHERE id=?").run(req.params.id);
     db.prepare("UPDATE rooms SET status='available' WHERE id=?").run(booking.room_id);
+
     res.json({ message: 'Checked out' });
+
+    // Silent receipt print (fire and forget)
+    setImmediate(async () => {
+      try {
+        const settings   = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+
+        const orders = db.prepare(`
+          SELECT o.id, o.total_amount FROM orders o
+          WHERE o.booking_id=? AND o.status IN ('open','closed')
+        `).all(booking.id);
+
+        let foodTotal = 0, barTotal = 0;
+        for (const order of orders) {
+          const items = db.prepare(`
+            SELECT oi.line_total, mi.routes_to
+            FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id
+            WHERE oi.order_id=?
+          `).all(order.id);
+          foodTotal += items.filter(i => i.routes_to === 'kitchen').reduce((s, i) => s + i.line_total, 0);
+          barTotal  += items.filter(i => i.routes_to === 'bar').reduce((s, i) => s + i.line_total, 0);
+        }
+
+        const payments  = db.prepare('SELECT * FROM payments WHERE booking_id=?').all(booking.id);
+        const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+        const grandTotal = booking.room_charge + foodTotal + barTotal;
+
+        const totals = {
+          room_charge: booking.room_charge,
+          food_total:  foodTotal,
+          bar_total:   barTotal,
+          grand_total: grandTotal,
+          total_paid:  totalPaid,
+          balance:     grandTotal - totalPaid,
+        };
+
+        const ticket = buildCheckoutReceipt({
+          booking,
+          totals,
+          companyName: settings.company_name    || 'SIDAN HUB',
+          address:     settings.company_address || '',
+          phone:       settings.company_phone   || '',
+          tagline:     settings.company_tagline || '',
+        });
+
+        await printReceiptPrinter(ticket, settings);
+      } catch (_) { /* printer errors never affect checkout */ }
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
