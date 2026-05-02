@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { MdSave, MdCheck, MdHistory, MdExpandMore, MdExpandLess, MdTableChart } from 'react-icons/md';
 import toast from '../utils/toast';
+import BinCardModal from './BinCardModal';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,12 +15,19 @@ export default function StockCountView({ location, color }) {
   const [history, setHistory]     = useState([]);
   const [expanded, setExpanded]   = useState(null);
   const [detail, setDetail]       = useState({});
-  const [binCard, setBinCard]     = useState([]);
-  const [bcLoading, setBcLoading] = useState(false);
-  const [bcFrom, setBcFrom]       = useState('');
-  const [bcTo, setBcTo]           = useState('');
+  const [binCardIngredient, setBinCardIngredient] = useState(null);
+  const [summaryMap, setSummaryMap] = useState({});
   const locationLabel = location.charAt(0).toUpperCase() + location.slice(1);
   const stockField    = location + '_stock';
+
+  const loadSummary = () => {
+    axios.get(`${API}/stock-counts/bin-card?location=${location}`)
+      .then(r => {
+        const map = {};
+        r.data.forEach(row => { map[row.id] = row; });
+        setSummaryMap(map);
+      }).catch(() => {});
+  };
 
   const loadIngredients = () => {
     axios.get(`${API}/inventory?location=${location}`)
@@ -38,7 +46,7 @@ export default function StockCountView({ location, color }) {
       .catch(() => {});
   };
 
-  useEffect(() => { loadIngredients(); loadHistory(); }, [location]); // eslint-disable-line
+  useEffect(() => { loadIngredients(); loadHistory(); loadSummary(); }, [location]); // eslint-disable-line
 
   const toggleExpand = async (id) => {
     if (expanded === id) { setExpanded(null); return; }
@@ -62,16 +70,6 @@ export default function StockCountView({ location, color }) {
     } catch (err) {
       toast.error(err.response?.data?.error || 'Error posting count');
     } finally { setSaving(false); }
-  };
-
-  const loadBinCard = (f = bcFrom, t = bcTo) => {
-    setBcLoading(true);
-    const params = [`location=${location}`];
-    if (f) params.push(`from=${f}`);
-    if (t) params.push(`to=${t}`);
-    axios.get(`${API}/stock-counts/bin-card?${params.join('&')}`)
-      .then(r => setBinCard(r.data)).catch(() => {})
-      .finally(() => setBcLoading(false));
   };
 
   const tabStyle = (active) => ({
@@ -110,9 +108,11 @@ export default function StockCountView({ location, color }) {
         <button style={tabStyle(tab === 'history')} onClick={() => { setTab('history'); loadHistory(); }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><MdHistory size={15} /> History ({history.length})</span>
         </button>
-        <button style={tabStyle(tab === 'bincard')} onClick={() => { setTab('bincard'); loadBinCard(); }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><MdTableChart size={15} /> Bin Card</span>
-        </button>
+        {location !== 'store' && (
+          <button style={tabStyle(tab === 'bincard')} onClick={() => setTab('bincard')}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><MdTableChart size={15} /> Bin Card</span>
+          </button>
+        )}
       </div>
 
       {/* Count tab */}
@@ -125,23 +125,27 @@ export default function StockCountView({ location, color }) {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#f8fafc' }}>
-                  {['Ingredient', 'Unit', 'System Qty', 'Physical Count', 'Variance'].map(h => (
-                    <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+                  {['Ingredient', 'Unit', 'Opening Bal.', 'Total In', 'Total Out', 'System Qty', 'Physical Count', 'Variance'].map((h, i) => (
+                    <th key={h} style={{ padding: '12px 16px', textAlign: i >= 2 ? 'right' : 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {ingredients.length === 0 && <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No active ingredients for {locationLabel}</td></tr>}
+                {ingredients.length === 0 && <tr><td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No active ingredients for {locationLabel}</td></tr>}
                 {ingredients.map(ing => {
                   const systemQty   = parseFloat(ing[stockField] || 0);
                   const hasEntry    = counts[ing.id] !== '';
                   const physicalQty = hasEntry ? parseFloat(counts[ing.id] || 0) : systemQty;
                   const variance    = physicalQty - systemQty;
+                  const s           = summaryMap[ing.id];
                   return (
                     <tr key={ing.id} style={{ borderBottom: '1px solid #f1f5f9', background: hasEntry && variance !== 0 ? (variance < 0 ? '#fff7ed' : '#f0fdf4') : 'transparent' }}>
                       <td style={{ padding: '10px 16px', fontWeight: 600, color: '#0d1b4b', fontSize: 14 }}>{ing.name}</td>
                       <td style={{ padding: '10px 16px', fontSize: 13, color: '#64748b' }}>{ing.unit}</td>
-                      <td style={{ padding: '10px 16px', fontSize: 14, fontWeight: 500 }}>{systemQty.toFixed(3)}</td>
+                      <td style={{ padding: '10px 16px', textAlign: 'right', fontSize: 13, color: '#2563eb', fontWeight: 600 }}>{s ? parseFloat(s.opening_balance).toFixed(3) : '—'}</td>
+                      <td style={{ padding: '10px 16px', textAlign: 'right', fontSize: 13, color: '#15803d', fontWeight: 600 }}>{s ? parseFloat(s.qty_in).toFixed(3) : '—'}</td>
+                      <td style={{ padding: '10px 16px', textAlign: 'right', fontSize: 13, color: '#dc2626', fontWeight: 600 }}>{s ? parseFloat(s.qty_used).toFixed(3) : '—'}</td>
+                      <td style={{ padding: '10px 16px', textAlign: 'right', fontSize: 14, fontWeight: 500 }}>{systemQty.toFixed(3)}</td>
                       <td style={{ padding: '10px 16px' }}>
                         <input type="number" min="0" step="0.001"
                           value={counts[ing.id]}
@@ -150,7 +154,7 @@ export default function StockCountView({ location, color }) {
                           style={{ width: 110, padding: '7px 10px', border: `1.5px solid ${hasEntry ? color : '#e2e8f0'}`, borderRadius: 8, fontSize: 14, outline: 'none' }}
                         />
                       </td>
-                      <td style={{ padding: '10px 16px', fontSize: 14, fontWeight: 700, color: !hasEntry ? '#94a3b8' : variance < 0 ? '#dc2626' : variance > 0 ? '#16a34a' : '#64748b' }}>
+                      <td style={{ padding: '10px 16px', textAlign: 'right', fontSize: 14, fontWeight: 700, color: !hasEntry ? '#94a3b8' : variance < 0 ? '#dc2626' : variance > 0 ? '#16a34a' : '#64748b' }}>
                         {!hasEntry ? '—' : variance === 0 ? '✓ 0' : `${variance > 0 ? '+' : ''}${variance.toFixed(3)}`}
                       </td>
                     </tr>
@@ -223,53 +227,47 @@ export default function StockCountView({ location, color }) {
           })}
         </div>
       )}
-      {/* Bin Card tab */}
+      {/* Bin Card tab — per-ingredient, same as Store */}
       {tab === 'bincard' && (
         <>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
-            <input type="date" value={bcFrom} onChange={e => { setBcFrom(e.target.value); loadBinCard(e.target.value, bcTo); }}
-              style={{ padding: '7px 10px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
-            <span style={{ color: '#94a3b8' }}>to</span>
-            <input type="date" value={bcTo} onChange={e => { setBcTo(e.target.value); loadBinCard(bcFrom, e.target.value); }}
-              style={{ padding: '7px 10px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
-            <button onClick={() => { setBcFrom(''); setBcTo(''); loadBinCard('', ''); }}
-              style={{ padding: '7px 12px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-              All Time
-            </button>
-          </div>
+          <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16 }}>Click any ingredient to view its full movement history.</p>
           <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-            {bcLoading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
-            {!bcLoading && (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                <thead>
-                  <tr style={{ background: '#1e293b' }}>
-                    {['Ingredient', 'Unit', 'Opening Balance', 'Qty In (SIV)', 'Qty Used', 'Adjustments', 'Closing Balance'].map((h, i) => (
-                      <th key={h} style={{ padding: '11px 14px', textAlign: i >= 2 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5 }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {binCard.length === 0 && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No data</td></tr>}
-                  {binCard.map((row, i) => (
-                    <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9', background: i % 2 === 0 ? '#fff' : '#f8fafc' }}>
-                      <td style={{ padding: '10px 14px', fontWeight: 600, color: '#0d1b4b' }}>{row.name}</td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>{row.unit}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', color: '#2563eb', fontWeight: 600 }}>{parseFloat(row.opening_balance).toFixed(3)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', color: '#15803d', fontWeight: 600 }}>{parseFloat(row.qty_in).toFixed(3)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', color: '#dc2626', fontWeight: 600 }}>{parseFloat(row.qty_used).toFixed(3)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', color: parseFloat(row.adjustments) >= 0 ? '#15803d' : '#dc2626', fontWeight: 600 }}>
-                        {parseFloat(row.adjustments) >= 0 ? '+' : ''}{parseFloat(row.adjustments).toFixed(3)}
-                      </td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: parseFloat(row.closing_balance) < 0 ? '#dc2626' : '#0d1b4b' }}>
-                        {parseFloat(row.closing_balance).toFixed(3)}
-                      </td>
-                    </tr>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: '#f8fafc' }}>
+                  {['Ingredient', 'Unit', `${locationLabel} Stock`, ''].map(h => (
+                    <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
                   ))}
-                </tbody>
-              </table>
-            )}
+                </tr>
+              </thead>
+              <tbody>
+                {ingredients.length === 0 && <tr><td colSpan={4} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No ingredients for {locationLabel}</td></tr>}
+                {ingredients.map((ing, i) => {
+                  const stock = parseFloat(ing[stockField] || 0);
+                  return (
+                    <tr key={ing.id}
+                      onClick={() => setBinCardIngredient(ing)}
+                      style={{ borderBottom: '1px solid #f1f5f9', background: i % 2 === 0 ? '#fff' : '#f8fafc', cursor: 'pointer' }}
+                      onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}
+                      onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}>
+                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0d1b4b' }}>{ing.name}</td>
+                      <td style={{ padding: '12px 16px', color: '#64748b' }}>{ing.unit}</td>
+                      <td style={{ padding: '12px 16px', fontWeight: 700, color: stock <= 0 ? '#ef4444' : color }}>{stock.toFixed(3)}</td>
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: 12, color: '#3b82f6', fontWeight: 600 }}>View →</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+          {binCardIngredient && (
+            <BinCardModal
+              ingredient={binCardIngredient}
+              location={location}
+              color={color}
+              onClose={() => setBinCardIngredient(null)}
+            />
+          )}
         </>
       )}
     </div>

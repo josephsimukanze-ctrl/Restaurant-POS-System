@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
+const { buildKitchenTicket, buildBarTicket, printTicket } = require('../utils/escpos');
 
 router.get('/', auth, (req, res) => {
   try {
@@ -104,12 +105,41 @@ router.post('/', auth, (req, res) => {
     })();
 
     // Emit to kitchen/bar screens
-    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
+    const order  = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
     const items2 = db.prepare('SELECT oi.*, mi.name as item_name, mi.routes_to FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id WHERE oi.order_id=?').all(orderId);
     if (io) {
       io.to('kitchen').emit('new-order', { ...order, items: items2.filter(i => i.routes_to === 'kitchen') });
       io.to('bar').emit('new-order',     { ...order, items: items2.filter(i => i.routes_to === 'bar') });
     }
+
+    // Auto-print to kitchen/bar printers (fire and forget — never blocks the response)
+    setImmediate(async () => {
+      try {
+        const settings     = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+        const kitchenIp    = settings.kitchen_printer_ip;
+        const barIp        = settings.bar_printer_ip;
+        const printerPort  = settings.kitchen_printer_port || 9100;
+        const companyName  = settings.company_name || 'SIDAN HUB';
+
+        const waiter       = db.prepare("SELECT first_name || ' ' || last_name AS name FROM users WHERE id=?").get(order.created_by);
+        const waiterName   = waiter?.name || '—';
+        const table        = order.table_id ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id) : null;
+        const booking      = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id) : null;
+        const tableName    = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+
+        const kitchenItems = items2.filter(i => i.routes_to === 'kitchen' || i.routes_to === 'both');
+        const barItems     = items2.filter(i => i.routes_to === 'bar'     || i.routes_to === 'both');
+
+        if (kitchenIp && kitchenItems.length > 0) {
+          const ticket = buildKitchenTicket({ order, items: kitchenItems, waiterName, tableName, companyName });
+          await printTicket(kitchenIp, printerPort, ticket);
+        }
+        if (barIp && barItems.length > 0) {
+          const ticket = buildBarTicket({ order, items: barItems, waiterName, tableName, companyName });
+          await printTicket(barIp, settings.bar_printer_port || printerPort, ticket);
+        }
+      } catch (_) { /* printer errors never affect the order */ }
+    });
 
     res.status(201).json({ id: orderId, order_number: order.order_number, message: 'Order placed' });
   } catch (err) { res.status(500).json({ error: err.message }); }

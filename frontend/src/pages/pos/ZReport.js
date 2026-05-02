@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { MdPrint, MdRefresh } from 'react-icons/md';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -12,6 +13,7 @@ const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit',
 const METHOD_COLOR = { Cash: '#15803d', Card: '#2563eb', 'Mobile Money': '#7c3aed' };
 
 export default function ZReport() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const isManager = user && ['Administrator', 'Manager'].includes(user.role);
 
@@ -130,15 +132,15 @@ export default function ZReport() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Z-Report</h2>
-          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>End-of-shift sales summary</div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Z-Report')}</h2>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{t('End-of-shift sales summary')}</div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={() => load()} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 16px', background: '#f1f5f9', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-            <MdRefresh /> Refresh
+            <MdRefresh /> {t('Refresh')}
           </button>
           <button onClick={print} disabled={!data} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
-            <MdPrint /> Print Z-Report
+            <MdPrint /> {t('Print Z-Report')}
           </button>
         </div>
       </div>
@@ -146,12 +148,12 @@ export default function ZReport() {
       {/* Filters */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 24, background: '#fff', padding: '14px 18px', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', flexWrap: 'wrap', alignItems: 'center' }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>Date</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>{t('Date')}</div>
           <input type="date" value={date} onChange={e => handleDateChange(e.target.value)} style={inputSt} />
         </div>
         {isManager && (
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>Cashier</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>{t('Cashier')}</div>
             <select value={cashierId} onChange={e => handleCashierChange(e.target.value)} style={{ ...inputSt, minWidth: 180 }}>
               {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
               {cashiers.length === 0 && <option value={user?.id}>{user?.firstName} {user?.lastName}</option>}
@@ -160,22 +162,22 @@ export default function ZReport() {
         )}
         <button onClick={() => { const t = todayStr(); setDate(t); load(t, cashierId); if (isManager) loadCashiers(t); }}
           style={{ marginTop: 18, padding: '9px 16px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-          Today
+          {t('Today')}
         </button>
       </div>
 
-      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
+      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</div>}
 
       {!loading && data && (
         <>
           {/* Summary cards */}
           <div style={{ display: 'flex', gap: 14, marginBottom: 24, flexWrap: 'wrap' }}>
             <div style={{ background: '#fff', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 140, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: '4px solid #0d1b4b', textAlign: 'center' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Orders</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{t('Orders')}</div>
               <div style={{ fontSize: 30, fontWeight: 800, color: '#0d1b4b' }}>{data.summary.total_orders}</div>
             </div>
             <div style={{ background: '#fff', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 160, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: '4px solid #10b981', textAlign: 'center' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Net Revenue</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{t('Net Revenue')}</div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#15803d' }}>${data.summary.total_revenue.toFixed(2)}</div>
             </div>
             {(data.payments || []).map(p => (
@@ -187,7 +189,7 @@ export default function ZReport() {
             ))}
             {data.summary.total_reversals > 0 && (
               <div style={{ background: '#fff', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 120, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: '4px solid #ef4444', textAlign: 'center' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Voids</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{t('Voids')}</div>
                 <div style={{ fontSize: 28, fontWeight: 800, color: '#dc2626' }}>{data.summary.total_reversals}</div>
               </div>
             )}
@@ -218,7 +220,7 @@ export default function ZReport() {
               </thead>
               <tbody>
                 {data.orders.length === 0 && (
-                  <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No transactions for this date</td></tr>
+                  <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No transactions for this date')}</td></tr>
                 )}
                 {data.orders.map((o, i) => {
                   const isRev = o.status === 'reversed';

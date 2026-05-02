@@ -4,6 +4,7 @@ import { MdRefresh, MdArrowUpward, MdArrowDownward, MdEdit, MdSave, MdClose, MdP
 import { openPrint, a4, header, footer } from '../../utils/print';
 import { useAuth } from '../../context/AuthContext';
 import toast from '../../utils/toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API     = process.env.REACT_APP_API_URL || '/api';
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -27,12 +28,13 @@ function SummaryCard({ label, value, color, borderColor, icon }) {
 }
 
 export default function CashBook() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const canEdit = user && ['manager', 'administrator', 'admin'].includes((user.role || '').toLowerCase());
 
   const [data, setData]         = useState(null);
-  const [from, setFrom]         = useState('');
-  const [to, setTo]             = useState('');
+  const [from, setFrom]         = useState(todayStr());
+  const [to, setTo]             = useState(todayStr());
   const [loading, setLoading]   = useState(true);
   const [editingOB, setEditingOB] = useState(false);
   const [obInput, setObInput]   = useState('');
@@ -85,8 +87,8 @@ export default function CashBook() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Cash Book</h2>
-          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>Auto-generated from Cash Receipts, Payment Vouchers &amp; AP Payments</div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Cash Book')}</h2>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{t('Auto-generated from Cash Receipts, Payment Vouchers & AP Payments')}</div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={() => {
@@ -115,31 +117,27 @@ export default function CashBook() {
               <tfoot><tr class="tot"><td colspan="4">TOTALS · ${data.entries.length} entries</td><td style="text-align:right;color:#16a34a">$${fmt(totalIn)}</td><td style="text-align:right;color:#dc2626">$${fmt(totalOut)}</td><td style="text-align:right">$${fmt(balance)}</td></tr></tfoot>
               </table>${footer()}</body></html>`);
           }} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
-            <MdPrint /> Print
+            <MdPrint /> {t('Print')}
           </button>
           <button onClick={() => load()} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151' }}>
-            <MdRefresh /> Refresh
+            <MdRefresh /> {t('Refresh')}
           </button>
         </div>
       </div>
 
       {/* Date filter */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24, background: '#fff', padding: '14px 18px', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>{t('Date:')}</span>
         <input type="date" value={from} onChange={e => handleDateChange('from', e.target.value)} style={dateInputStyle} />
-        <span style={{ color: '#94a3b8' }}>to</span>
+        <span style={{ color: '#94a3b8' }}>{t('to')}</span>
         <input type="date" value={to} onChange={e => handleDateChange('to', e.target.value)} style={dateInputStyle} />
-        <button onClick={() => { const t = todayStr(); setFrom(t); setTo(t); load(t, t); }}
-          style={{ padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-          Today
-        </button>
         <button onClick={() => { setFrom(''); setTo(''); load('', ''); }}
           style={{ padding: '8px 14px', background: '#fef3c7', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#b45309' }}>
-          Clear
+          {t('Clear')}
         </button>
       </div>
 
-      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
+      {loading && <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</div>}
 
       {!loading && data && (
         <>
@@ -150,7 +148,7 @@ export default function CashBook() {
             <div style={{ background: '#fff', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 180, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: '4px solid #2563eb' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <div style={{ flex: 1 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Opening Balance</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('Opening Balance')}</span>
                   {ob !== storedOB && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Stored: ${storedOB.toFixed(2)} + prior transactions</div>}
                 </div>
                 {canEdit && !editingOB && !from && !to && (
@@ -171,29 +169,29 @@ export default function CashBook() {
               )}
             </div>
 
-            <SummaryCard label="Total In (CR)"  value={`$${totalIn.toFixed(2)}`}  color="#15803d" borderColor="#10b981" icon={<MdArrowUpward />} />
-            <SummaryCard label="Total Out (PV+AP)" value={`$${totalOut.toFixed(2)}`} color="#dc2626" borderColor="#ef4444" icon={<MdArrowDownward />} />
+            <SummaryCard label={t('Total In (CR)')}  value={`$${totalIn.toFixed(2)}`}  color="#15803d" borderColor="#10b981" icon={<MdArrowUpward />} />
+            <SummaryCard label={t('Total Out (PV+AP)')} value={`$${totalOut.toFixed(2)}`} color="#dc2626" borderColor="#ef4444" icon={<MdArrowDownward />} />
             <div style={{ background: balance >= 0 ? '#f0fdf4' : '#fef2f2', borderRadius: 14, padding: '18px 22px', flex: 1, minWidth: 160, boxShadow: '0 2px 8px rgba(0,0,0,0.07)', borderLeft: `4px solid ${balance >= 0 ? '#22c55e' : '#ef4444'}` }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Current Balance</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{t('Current Balance')}</div>
               <div style={{ fontSize: 26, fontWeight: 800, color: balance >= 0 ? '#15803d' : '#dc2626' }}>
                 {balance >= 0 ? '' : '-'}${Math.abs(balance).toFixed(2)}
               </div>
-              <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>OB + In − Out</div>
+              <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>{t('OB + In − Out')}</div>
             </div>
           </div>
 
           {/* Transaction table */}
           <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
             <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 700, fontSize: 15, color: '#0d1b4b' }}>Transactions</div>
-              <div style={{ fontSize: 12, color: '#64748b' }}>{data.entries.length} entries</div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: '#0d1b4b' }}>{t('Transactions')}</div>
+              <div style={{ fontSize: 12, color: '#64748b' }}>{data.entries.length} {t('entries')}</div>
             </div>
 
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: '#0d1b4b' }}>
-                    {['Date', 'Description', 'Reference', 'Type', 'Cash In', 'Cash Out', 'Balance'].map((h, i) => (
+                    {[t('Date'), t('Description'), t('Reference'), t('Type'), t('Cash In'), t('Cash Out'), t('Balance')].map((h, i) => (
                       <th key={h} style={{ padding: '11px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
                     ))}
                   </tr>
@@ -202,7 +200,7 @@ export default function CashBook() {
                   {/* Opening Balance row */}
                   <tr style={{ background: '#eff6ff', borderBottom: '1px solid #e2e8f0' }}>
                     <td style={{ padding: '10px 14px', color: '#64748b' }}>—</td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0d1b4b' }}>Opening Balance</td>
+                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0d1b4b' }}>{t('Opening Balance')}</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8', fontSize: 11 }}>OB</td>
                     <td style={{ padding: '10px 14px' }}>
                       <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 9px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>OB</span>
@@ -213,7 +211,7 @@ export default function CashBook() {
                   </tr>
 
                   {data.entries.length === 0 && (
-                    <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No transactions for selected period.</td></tr>
+                    <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No transactions for selected period.')}</td></tr>
                   )}
 
                   {data.entries.map((e, i) => {

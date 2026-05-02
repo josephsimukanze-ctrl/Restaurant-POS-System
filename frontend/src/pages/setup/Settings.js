@@ -26,8 +26,18 @@ const FIELDS = [
     icon: <MdPrint />,
     items: [
       { key: 'receipt_footer',  label: 'Receipt Footer',  placeholder: 'Thank you for your visit!' },
-      { key: 'printer_port',    label: 'Printer Port',    placeholder: 'e.g. USB001, COM3, LPT1' },
+      { key: 'printer_port',    label: 'Billing Printer Port', placeholder: 'e.g. USB001, COM3, LPT1' },
       { key: 'receipt_copies',  label: 'Receipt Copies',  placeholder: '1', type: 'number' },
+    ],
+  },
+  {
+    group: 'Kitchen & Bar Printers',
+    icon: <MdPrint />,
+    items: [
+      { key: 'kitchen_printer_ip',   label: 'Kitchen Printer IP',   placeholder: 'e.g. 192.168.1.50' },
+      { key: 'kitchen_printer_port', label: 'Kitchen Printer Port', placeholder: '9100', type: 'number' },
+      { key: 'bar_printer_ip',       label: 'Bar Printer IP',       placeholder: 'e.g. 192.168.1.51' },
+      { key: 'bar_printer_port',     label: 'Bar Printer Port',     placeholder: '9100', type: 'number' },
     ],
   },
 ];

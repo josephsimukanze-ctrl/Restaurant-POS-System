@@ -153,7 +153,7 @@ export default function Layout({ children }) {
       }}>
 
         {/* Logo */}
-        <div style={{ padding: collapsed ? '16px 10px' : '16px 18px', borderBottom: `1px solid ${SIDEBAR_BDR}`, display: 'flex', alignItems: 'center', gap: 10, minHeight: 64 }}>
+        <div style={{ padding: '14px 12px', borderBottom: `1px solid ${SIDEBAR_BDR}`, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60 }}>
           <img
             src="/hub-icon.png" alt="SIDAN Hub"
             style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'contain', flexShrink: 0 }}
@@ -166,16 +166,16 @@ export default function Layout({ children }) {
               <div style={{ fontSize: 10, color: NAV_TEXT }}>Lodge, Bar & Restaurant</div>
             </div>
           )}
-          <button
-            onClick={() => setCollapsed(p => !p)}
-            style={{ background: 'none', border: 'none', color: NAV_TEXT, cursor: 'pointer', fontSize: 18, marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center' }}
-          >
-            {collapsed ? <MdMenu /> : <MdClose />}
-          </button>
         </div>
 
         {/* Nav */}
-        <nav style={{ flex: 1, overflowY: 'hidden', padding: '4px 0' }}>
+        <style>{`
+          .sidan-nav::-webkit-scrollbar { width: 4px; }
+          .sidan-nav::-webkit-scrollbar-track { background: transparent; }
+          .sidan-nav::-webkit-scrollbar-thumb { background: rgba(201,162,39,0.3); border-radius: 2px; }
+          .sidan-nav::-webkit-scrollbar-thumb:hover { background: rgba(201,162,39,0.6); }
+        `}</style>
+        <nav className="sidan-nav" style={{ flex: 1, overflowY: 'auto', padding: '4px 0' }}>
           {navItems.filter(item => !item.perm || isAllAccess() || hasPageAccess(item.perm)).map(item => {
             const isActive   = location.pathname.startsWith(item.path);
             const isExpanded = expanded === item.label;
@@ -256,12 +256,22 @@ export default function Layout({ children }) {
 
         {/* Header */}
         <header style={{ height: 56, background: '#fff', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0, gap: 16, boxShadow: '0 1px 6px rgba(0,0,0,0.05)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              onClick={() => { const next = !collapsed; setCollapsed(next); if (next) setExpanded(''); }}
+              style={{ background: 'none', border: 'none', color: SIDEBAR, cursor: 'pointer', fontSize: 20, display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6 }}
+              onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+              onMouseLeave={e => e.currentTarget.style.background = 'none'}
+            >
+              <MdMenu />
+            </button>
           <div style={{ fontSize: 15, fontWeight: 700, color: SIDEBAR }}>
             {navItems.flatMap(i => [i, ...(i.children || [])]).find(i => i.path === location.pathname)?.label || 'Dashboard'}
           </div>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button onClick={toggleLang} style={{ display: 'flex', alignItems: 'center', gap: 5, background: lang === 'am' ? '#0d1b4b' : '#f1f5f9', color: lang === 'am' ? '#c9a227' : '#374151', border: lang === 'am' ? '1px solid #1a2d6e' : '1px solid #e2e8f0', borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>
-              {lang === 'en' ? '🇪🇹 አማ' : '🇬🇧 EN'}
+            <button onClick={toggleLang} style={{ display: 'flex', alignItems: 'center', gap: 5, background: lang !== 'en' ? '#0d1b4b' : '#f1f5f9', color: lang !== 'en' ? '#c9a227' : '#374151', border: lang !== 'en' ? '1px solid #1a2d6e' : '1px solid #e2e8f0', borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>
+              {lang === 'en' ? '🇪🇹 አማ' : lang === 'am' ? '🇪🇹 ትግ' : '🇬🇧 EN'}
             </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: syncBadge.bg, color: syncBadge.color, padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
               {syncState === 'offline' ? <MdWifiOff size={13} /> : <MdWifi size={13} />}

@@ -5,6 +5,7 @@ import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API     = process.env.REACT_APP_API_URL || '/api';
 const todayStr = new Date().toISOString().slice(0, 10);
@@ -267,6 +268,7 @@ function BreakdownModal({ item, from, to, onClose }) {
 
 // ── Main SalesReport ──────────────────────────────────────────────────────────
 export default function SalesReport() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const canReverse = user && (user.role === 'Administrator' || user.role === 'Manager');
 
@@ -400,28 +402,28 @@ export default function SalesReport() {
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Sales Report</h2>
-          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>View and filter completed sales transactions</div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Sales Report')}</h2>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{t('View and filter completed sales transactions')}</div>
         </div>
         <button onClick={handlePrint} disabled={tab === 'byItem' ? itemSummary.length === 0 : transactions.length === 0} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-          <MdPrint /> Print
+          <MdPrint /> {t('Print')}
         </button>
       </div>
 
       {/* Filter bar */}
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: '18px 20px', marginBottom: 24, display: 'flex', gap: 14, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>From</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>{t('From')}</div>
           <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle} />
         </div>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>To</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>{t('To')}</div>
           <input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle} />
         </div>
         <div>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Location</div>
           <select value={location} onChange={e => setLocation(e.target.value)} style={{ ...inputStyle, paddingRight: 28 }}>
-            <option value="all">All Locations</option>
+            <option value="all">{t('All Locations')}</option>
             <option value="kitchen">Kitchen</option>
             <option value="bar">Bar</option>
             <option value="lodge">Lodge (Room Service)</option>
@@ -431,13 +433,13 @@ export default function SalesReport() {
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 5 }}>Cashier</div>
             <select value={cashierId} onChange={e => setCashierId(e.target.value)} style={{ ...inputStyle, paddingRight: 28 }}>
-              <option value="all">All Cashiers</option>
+              <option value="all">{t('All Cashiers')}</option>
               {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
             </select>
           </div>
         )}
         <button onClick={() => { setFrom(todayStr); setTo(todayStr); setCashierId('all'); setLocation('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-          Reset Today
+          {t('Reset Today')}
         </button>
       </div>
 
@@ -451,28 +453,28 @@ export default function SalesReport() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0', marginBottom: 20 }}>
-        <button style={tabStyle(tab === 'transactions')} onClick={() => setTab('transactions')}>Transactions</button>
-        <button style={tabStyle(tab === 'byItem')}       onClick={() => { setTab('byItem'); if (itemSummary.length === 0) loadItemSummary(); }}>By Item</button>
+        <button style={tabStyle(tab === 'transactions')} onClick={() => setTab('transactions')}>{t('Transactions')}</button>
+        <button style={tabStyle(tab === 'byItem')}       onClick={() => { setTab('byItem'); if (itemSummary.length === 0) loadItemSummary(); }}>{t('By Item')}</button>
       </div>
 
       {/* ── Transactions Tab ── */}
       {tab === 'transactions' && (
         <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales Transactions</div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>{t('Sales Transactions')}</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{transactions.length} records · {closed.length} active</div>
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ background: '#1e293b' }}>
-                {['Order #', 'Date', 'Time', 'Type', 'Table / Room', 'Items', 'Total', 'Cashier', 'Status', ''].map((h, i) => (
+                {[t('Order #'), t('Date'), t('Time'), t('Type'), t('Location'), t('Items'), t('Total'), t('Cashier'), 'Status', ''].map((h, i) => (
                   <th key={h} style={{ padding: '11px 14px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {txLoading && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-              {!txLoading && transactions.length === 0 && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No transactions found.</td></tr>}
+              {txLoading && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</td></tr>}
+              {!txLoading && transactions.length === 0 && <tr><td colSpan={10} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No transactions found.')}</td></tr>}
               {transactions.map((row, i) => {
                 const isRev = row.status === 'reversed';
                 return (
@@ -493,7 +495,7 @@ export default function SalesReport() {
                       </span>
                     </td>
                     <td style={{ padding: '11px 14px' }}>
-                      <button onClick={() => setViewId(row.id)} style={{ background: '#1e293b', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>View</button>
+                      <button onClick={() => setViewId(row.id)} style={{ background: '#1e293b', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{t('View')}</button>
                     </td>
                   </tr>
                 );
@@ -516,20 +518,20 @@ export default function SalesReport() {
       {tab === 'byItem' && (
         <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>Sales by Item</div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b' }}>{t('Sales by Item')}</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{itemSummary.length} menu items · Click a row to see breakdown</div>
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ background: '#1e293b' }}>
-                {['#', 'Item', 'Category', 'Routes To', 'Qty Sold', 'Avg Price', 'Total Revenue', 'Unit Cost', 'Total Cost', 'Gross Profit', 'Margin %'].map((h, i) => (
+                {['#', t('Item'), t('Category'), t('Routes To'), t('Qty Sold'), t('Avg Price'), t('Total Revenue'), t('Unit Cost'), t('Total Cost'), t('Gross Profit'), t('Margin %')].map((h, i) => (
                   <th key={h} style={{ padding: '11px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: 0.5 }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {itemLoading && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-              {!itemLoading && itemSummary.length === 0 && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No items sold in this period.</td></tr>}
+              {itemLoading && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</td></tr>}
+              {!itemLoading && itemSummary.length === 0 && <tr><td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No items sold in this period.')}</td></tr>}
               {itemSummary.map((item, i) => (
                 <tr key={item.id} onClick={() => setBreakdown(item)} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}

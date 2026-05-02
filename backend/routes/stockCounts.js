@@ -10,7 +10,7 @@ router.get('/', auth, (req, res) => {
       SELECT sc.*, u.first_name || ' ' || u.last_name as created_by_name,
              COUNT(sci.id) as item_count,
              SUM(CASE WHEN sci.variance <> 0 THEN 1 ELSE 0 END) as variance_count,
-             COALESCE(SUM(ABS(sci.variance) * COALESCE(i.avg_cost, 0)), 0) as variance_value
+             COALESCE(SUM(sci.variance * COALESCE(i.avg_cost, 0)), 0) as variance_value
       FROM stock_counts sc
       LEFT JOIN users u ON u.id = sc.created_by
       LEFT JOIN stock_count_items sci ON sci.count_id = sc.id

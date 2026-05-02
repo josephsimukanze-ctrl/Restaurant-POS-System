@@ -3,6 +3,7 @@ import axios from 'axios';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { MdRefresh, MdPrint } from 'react-icons/md';
 import { openPrint, a4, header, footer } from '../../utils/print';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -13,6 +14,7 @@ function getDefaults() {
 }
 
 export default function ProfitReport() {
+  const { t } = useLanguage();
   const [rows, setRows]   = useState([]);
   const [range, setRange] = useState(getDefaults());
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,7 @@ export default function ProfitReport() {
   return (
     <div style={{ padding: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Profit Report</h2>
+        <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>{t('Profit Report')}</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <input type="date" value={range.from} onChange={e => setRange(p => ({ ...p, from: e.target.value }))}
             style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none' }} />
@@ -92,10 +94,10 @@ export default function ProfitReport() {
           <input type="date" value={range.to} onChange={e => setRange(p => ({ ...p, to: e.target.value }))}
             style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none' }} />
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-            <MdRefresh /> Apply
+            <MdRefresh /> {t('Apply')}
           </button>
           <button onClick={handlePrint} disabled={rows.length === 0} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-            <MdPrint /> Print
+            <MdPrint /> {t('Print')}
           </button>
         </div>
       </div>
@@ -104,23 +106,23 @@ export default function ProfitReport() {
       <div style={{ display: 'flex', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
         <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: '4px solid #3b82f6', minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: '#3b82f6' }}>${totalRevenue.toFixed(2)}</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Total Revenue</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{t('Total Revenue')}</div>
         </div>
         <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: '4px solid #ef4444', minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444' }}>${totalCost.toFixed(2)}</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Ingredient Cost</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{t('Ingredient Cost')}</div>
         </div>
         <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalGross >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: totalGross >= 0 ? '#10b981' : '#ef4444' }}>${totalGross.toFixed(2)}</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Gross Profit</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{t('Gross Profit')}</div>
         </div>
         <div style={{ background: totalProfit >= 0 ? '#f0fdf4' : '#fef2f2', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${totalProfit >= 0 ? '#10b981' : '#ef4444'}`, minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 800, color: totalProfit >= 0 ? '#15803d' : '#dc2626' }}>${totalProfit.toFixed(2)}</div>
-          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>Net Profit</div>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>{t('Net Profit')}</div>
         </div>
         <div style={{ background: '#fff', borderRadius: 10, padding: '14px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', borderLeft: `4px solid ${marginColor}`, minWidth: 140 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: marginColor }}>{margin.toFixed(1)}%</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Net Margin</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{t('Net Margin')}</div>
           <div style={{ fontSize: 11, color: marginColor, marginTop: 2 }}>{margin >= 60 ? 'Excellent' : margin >= 40 ? 'Good' : 'Low'}</div>
         </div>
       </div>
@@ -128,7 +130,7 @@ export default function ProfitReport() {
       {/* Chart */}
       {chartData.length > 0 && (
         <div style={{ background: '#fff', borderRadius: 12, padding: '20px 24px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)', marginBottom: 24 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#374151', marginBottom: 16 }}>Revenue vs Cost vs Profit</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#374151', marginBottom: 16 }}>{t('Revenue vs Cost vs Profit')}</div>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={chartData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -136,9 +138,9 @@ export default function ProfitReport() {
               <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => `$${v}`} />
               <Tooltip formatter={(v, name) => [`$${parseFloat(v).toFixed(2)}`, name.charAt(0).toUpperCase() + name.slice(1)]} />
               <Legend />
-              <Bar dataKey="revenue"    fill="#3b82f6" radius={[3, 3, 0, 0]} name="Revenue" />
-              <Bar dataKey="cost"       fill="#ef4444" radius={[3, 3, 0, 0]} name="COGS" />
-              <Bar dataKey="net_profit" fill="#10b981" radius={[3, 3, 0, 0]} name="Net Profit" />
+              <Bar dataKey="revenue"    fill="#3b82f6" radius={[3, 3, 0, 0]} name={t('Revenue')} />
+              <Bar dataKey="cost"       fill="#ef4444" radius={[3, 3, 0, 0]} name={t('COGS')} />
+              <Bar dataKey="net_profit" fill="#10b981" radius={[3, 3, 0, 0]} name={t('Net Profit')} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -149,14 +151,14 @@ export default function ProfitReport() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Date', 'Revenue', 'Ingredient Cost', 'Cash Diff', 'Stock Variance', 'Gross Profit', 'PV Expenses', 'Net Profit', 'Margin'].map(h => (
+              {[t('Date'), t('Revenue'), 'Ingredient Cost', 'Cash Diff', 'Stock Variance', 'Gross Profit', 'PV Expenses', t('Net Profit'), t('Margin')].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No data in this period</td></tr>}
+            {loading && <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No data in this period')}</td></tr>}
             {rows.map(row => {
               const rev    = parseFloat(row.revenue || 0);
               const cost   = parseFloat(row.ingredient_cost || 0);
@@ -194,7 +196,7 @@ export default function ProfitReport() {
           {rows.length > 0 && (
             <tfoot>
               <tr style={{ background: '#f8fafc', borderTop: '2px solid #e2e8f0' }}>
-                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13 }}>Total</td>
+                <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13 }}>{t('Total')}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 800, fontSize: 14, color: '#3b82f6' }}>${totalRevenue.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 14, color: '#ef4444' }}>${totalCost.toFixed(2)}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13, color: totalCashDiff >= 0 ? '#15803d' : '#dc2626' }}>{totalCashDiff !== 0 ? `${totalCashDiff >= 0 ? '+' : ''}$${totalCashDiff.toFixed(2)}` : '—'}</td>

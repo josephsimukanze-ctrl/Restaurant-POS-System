@@ -77,6 +77,25 @@ router.get('/breakdown/:supplierId', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// GET all payments with optional date filter
+router.get('/payments', auth, (req, res) => {
+  try {
+    const { from, to, supplier_id } = req.query;
+    let sql = `
+      SELECT asp.*, s.name AS supplier_name
+      FROM ap_supplier_payments asp
+      JOIN suppliers s ON s.id = asp.supplier_id
+      WHERE 1=1
+    `;
+    const params = [];
+    if (from)        { sql += ' AND asp.payment_date >= ?'; params.push(from); }
+    if (to)          { sql += ' AND asp.payment_date <= ?'; params.push(to); }
+    if (supplier_id) { sql += ' AND asp.supplier_id = ?';  params.push(parseInt(supplier_id)); }
+    sql += ' ORDER BY asp.payment_date DESC, asp.id DESC';
+    res.json(db.prepare(sql).all(...params));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // POST pay supplier
 router.post('/pay', auth, (req, res) => {
   try {

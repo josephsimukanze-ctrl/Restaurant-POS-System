@@ -4,6 +4,7 @@ import axios from 'axios';
 import { MdRefresh, MdTableRestaurant, MdAdd, MdClose, MdCancel, MdHotel } from 'react-icons/md';
 import toast from '../../utils/toast';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -92,6 +93,8 @@ function CancelModal({ order, onCancelled, onClose }) {
 
 export default function FloorPlan() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const isPrivileged = ['administrator', 'manager'].includes((user?.role || '').toLowerCase());
   const navigate = useNavigate();
   const location = useLocation();
   const [tab, setTab]             = useState('tables');
@@ -136,6 +139,11 @@ export default function FloorPlan() {
 
   const tableOrderMap = {};
   orders.forEach(o => { if (o.table_id) tableOrderMap[o.table_id] = o; });
+
+  // Non-privileged users only see available tables + their own occupied tables
+  const visibleTables = isPrivileged
+    ? tables
+    : tables.filter(t => t.status !== 'occupied' || tableOrderMap[t.id]);
 
   const roomBookingMap = {};
   bookings.forEach(b => { roomBookingMap[b.room_id] = b; });
@@ -213,7 +221,7 @@ export default function FloorPlan() {
         </div>
       ) : (
         <div style={{ background: '#fff', border: '2px solid #e2e8f0', borderRadius: 12, position: 'relative', width: '100%', minHeight: CANVAS_H, backgroundImage: 'radial-gradient(circle, #e2e8f0 1px, transparent 1px)', backgroundSize: '24px 24px', overflow: 'hidden' }}>
-          {tables.map(table => {
+          {visibleTables.map(table => {
             const st    = STATUS_STYLE[table.status] || STATUS_STYLE.available;
             const w     = table.width  || 80;
             const h     = table.height || 80;
@@ -261,11 +269,11 @@ export default function FloorPlan() {
       {/* Summary bar */}
       <div style={{ display: 'flex', gap: 20, marginTop: 16, flexWrap: 'wrap' }}>
         {[
-          { label: t('Total Tables'), value: tables.length,                                          color: '#374151' },
-          { label: t('Available'),    value: tables.filter(t => t.status === 'available').length,    color: '#22c55e' },
-          { label: t('Occupied'),     value: tables.filter(t => t.status === 'occupied').length,     color: '#ef4444' },
-          { label: t('Reserved'),     value: tables.filter(t => t.status === 'reserved').length,     color: '#f59e0b' },
-          { label: t('Open Orders'),  value: orders.filter(o=>o.table_id).length,                   color: '#3b82f6' },
+          { label: t('Total Tables'), value: visibleTables.length,                                          color: '#374151' },
+          { label: t('Available'),    value: visibleTables.filter(t => t.status === 'available').length,    color: '#22c55e' },
+          { label: t('Occupied'),     value: visibleTables.filter(t => t.status === 'occupied').length,     color: '#ef4444' },
+          { label: t('Reserved'),     value: visibleTables.filter(t => t.status === 'reserved').length,     color: '#f59e0b' },
+          { label: t('Open Orders'),  value: orders.filter(o=>o.table_id).length,                          color: '#3b82f6' },
         ].map(s => (
           <div key={s.label} style={{ background: '#fff', borderRadius: 8, padding: '10px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.value}</div>

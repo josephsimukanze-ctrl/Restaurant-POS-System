@@ -4,6 +4,7 @@ import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, M
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,6 +15,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const DEST_COLORS = { kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' } };
 
 function SIVForm({ ingredients, onSaved, onCancel }) {
+  const { t } = useLanguage();
   const [toLocation, setToLocation] = useState('kitchen');
   const [date, setDate]   = useState(today());
   const [notes, setNotes] = useState('');
@@ -58,7 +60,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
         <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
-        <div><label style={labelStyle}>Issue To *</label>
+        <div><label style={labelStyle}>{t('Issue To')} *</label>
           <div style={{ display: 'flex', gap: 8 }}>
             {['kitchen', 'bar'].map(loc => {
               const c = DEST_COLORS[loc];
@@ -71,8 +73,8 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
             })}
           </div>
         </div>
-        <div><label style={labelStyle}>Date *</label><input type="date" style={inputStyle} value={date} onChange={e => setDate(e.target.value)} /></div>
-        <div><label style={labelStyle}>Notes</label><input style={inputStyle} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" /></div>
+        <div><label style={labelStyle}>{t('Date')} *</label><input type="date" style={inputStyle} value={date} onChange={e => setDate(e.target.value)} /></div>
+        <div><label style={labelStyle}>{t('Notes')}</label><input style={inputStyle} value={notes} onChange={e => setNotes(e.target.value)} placeholder={t('Optional')} /></div>
       </div>
       <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
         <span style={{ fontWeight: 700, color: '#6366f1' }}>Store</span>
@@ -82,7 +84,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
       <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 12 }}>
         <thead>
           <tr style={{ background: '#f8fafc' }}>
-            {['Ingredient *', 'Store Available', 'Qty to Issue *', 'Unit', ''].map(h => (
+            {[t('Ingredient *'), t('Store Available'), t('Qty to Issue *'), t('Unit'), ''].map(h => (
               <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
             ))}
           </tr>
@@ -94,7 +96,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
               <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style={{ padding: '6px 4px' }}>
                   <select value={row.ingredient_id} onChange={e => updateItem(i, 'ingredient_id', e.target.value)} style={{ ...inputStyle, minWidth: 160 }}>
-                    <option value="">— Select —</option>
+                    <option value="">{t('— Select —')}</option>
                     {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
                   </select>
                 </td>
@@ -116,10 +118,10 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
         </tbody>
       </table>
       <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', color: '#374151', marginBottom: 20 }}>
-        <MdAdd /> Add Row
+        <MdAdd /> {t('Add Row')}
       </button>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-        <button onClick={onCancel} style={{ padding: '10px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+        <button onClick={onCancel} style={{ padding: '10px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
         <button onClick={save} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', background: dc.color, color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
           <MdSave /> {saving ? 'Issuing...' : `Issue to ${toLocation.charAt(0).toUpperCase() + toLocation.slice(1)}`}
         </button>
@@ -129,6 +131,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
 }
 
 function EditModal({ siv, ingredients, onSaved, onCancel }) {
+  const { t } = useLanguage();
   const [date, setDate]       = useState(siv.date);
   const [notes, setNotes]     = useState(siv.notes || '');
   const [toLocation, setToLocation] = useState(siv.to_location || 'kitchen');
@@ -165,7 +168,7 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
     setSaving(true);
     try {
       await axios.put(`${API}/siv/${siv.id}`, { date, notes, to_location: toLocation, items: validItems });
-      toast.success('SIV updated');
+      toast.success(t('SIV updated'));
       onSaved();
     } catch (err) { toast.error(err.response?.data?.error || 'Error');
     } finally { setSaving(false); }
@@ -180,7 +183,7 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 14, marginBottom: 20 }}>
-          <div><label style={labelStyle}>Issue To</label>
+          <div><label style={labelStyle}>{t('Issue To')}</label>
             <div style={{ display: 'flex', gap: 8 }}>
               {['kitchen','bar'].map(loc => {
                 const c = DEST_COLORS[loc];
@@ -189,14 +192,14 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
               })}
             </div>
           </div>
-          <div><label style={labelStyle}>Date *</label><input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} /></div>
-          <div><label style={labelStyle}>Notes</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" style={inputStyle} /></div>
+          <div><label style={labelStyle}>{t('Date')} *</label><input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} /></div>
+          <div><label style={labelStyle}>{t('Notes')}</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder={t('Optional')} style={inputStyle} /></div>
         </div>
 
         <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
         <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
           <thead><tr style={{ background: '#f8fafc' }}>
-            {['Ingredient *','Store Available','Qty *','Unit',''].map(h => (
+            {[t('Ingredient *'),t('Store Available'),'Qty *',t('Unit'),''].map(h => (
               <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
             ))}
           </tr></thead>
@@ -207,7 +210,7 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
                 <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '5px 4px' }}>
                     <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
-                      <option value="">— Select —</option>
+                      <option value="">{t('— Select —')}</option>
                       {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
                     </select>
                   </td>
@@ -226,14 +229,14 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
           </tbody>
         </table>
         <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', marginBottom: 16 }}>
-          <MdAdd /> Add Row
+          <MdAdd /> {t('Add Row')}
         </button>
 
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: dc.color, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-            {saving ? 'Saving...' : 'Update SIV'}
+            {saving ? t('Loading...') : t('Update SIV')}
           </button>
-          <button onClick={onCancel} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+          <button onClick={onCancel} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
         </div>
       </div>
     </div>
@@ -241,6 +244,7 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
 }
 
 export default function SIV() {
+  const { t } = useLanguage();
   const [sivs, setSivs]           = useState([]);
   const [ingredients, setIngredients] = useState([]);
   const [showForm, setShowForm]   = useState(false);
@@ -279,10 +283,10 @@ export default function SIV() {
   };
 
   const deleteSiv = async (siv) => {
-    if (!await confirm(`Delete ${siv.siv_number}? This will reverse all stock movements.`, { confirmText: 'Delete', danger: true })) return;
+    if (!await confirm(`Delete ${siv.siv_number}? ${t('This will reverse all stock movements')}`, { confirmText: 'Delete', danger: true })) return;
     try {
       await axios.delete(`${API}/siv/${siv.id}`);
-      toast.success('SIV deleted');
+      toast.success(t('SIV deleted'));
       setDetails(p => { const n = { ...p }; delete n[siv.id]; return n; });
       loadSivs();
     } catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
@@ -295,7 +299,7 @@ export default function SIV() {
       {ConfirmDialog}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Store Issue Vouchers (SIV)</h2>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Store Issue Vouchers (SIV)')}</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={() => {
             const fmt = v => parseFloat(v||0).toFixed(3);
@@ -321,11 +325,11 @@ export default function SIV() {
               <tbody>${tRows}</tbody>
               </table>${footer()}</body></html>`);
           }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-            <MdPrint /> Print
+            <MdPrint /> {t('Print')}
           </button>
           {!showForm && (
             <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              <MdAdd /> New SIV
+              <MdAdd /> {t('New SIV')}
             </button>
           )}
         </div>
@@ -333,13 +337,13 @@ export default function SIV() {
 
       {/* Date filter */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, background: '#fff', padding: '12px 16px', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>{t('Date:')}</span>
         <input type="date" value={fromDate} onChange={e => handleDateChange('from', e.target.value)} style={dateInputStyle} />
-        <span style={{ color: '#94a3b8' }}>to</span>
+        <span style={{ color: '#94a3b8' }}>{t('to')}</span>
         <input type="date" value={toDate} onChange={e => handleDateChange('to', e.target.value)} style={dateInputStyle} />
         <button onClick={() => { setFromDate(today()); setToDate(today()); loadSivs(today(), today()); }}
           style={{ padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
-          Today
+          {t('Today')}
         </button>
       </div>
 
@@ -351,8 +355,8 @@ export default function SIV() {
       )}
 
       <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-        {loading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>Loading...</div>}
-        {!loading && sivs.length === 0 && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No SIVs for selected date range</div>}
+        {loading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</div>}
+        {!loading && sivs.length === 0 && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No SIVs for selected date range')}</div>}
         {sivs.map((siv, idx) => {
           const isOpen = expanded === siv.id;
           const det    = details[siv.id];
@@ -384,7 +388,7 @@ export default function SIV() {
 
               {isOpen && (
                 <div style={{ padding: '0 20px 16px', background: '#fafafa', borderTop: '1px solid #f1f5f9' }}>
-                  {!det && <div style={{ padding: '16px 0', color: '#94a3b8', fontSize: 13 }}>Loading...</div>}
+                  {!det && <div style={{ padding: '16px 0', color: '#94a3b8', fontSize: 13 }}>{t('Loading...')}</div>}
                   {det && (
                     <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 12 }}>
                       <thead>

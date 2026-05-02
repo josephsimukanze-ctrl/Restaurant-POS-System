@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { MdCheck, MdRefresh, MdLocalBar } from 'react-icons/md';
 import { io } from 'socket.io-client';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API    = process.env.REACT_APP_API_URL || '/api';
 const SOCKET = process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : '';
@@ -21,6 +22,7 @@ function urgencyColor(createdAt) {
 }
 
 export default function BarScreen() {
+  const { t } = useLanguage();
   const [orders, setOrders]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState(null);
@@ -68,14 +70,14 @@ export default function BarScreen() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <MdLocalBar style={{ fontSize: 32, color: '#7c3aed' }} />
           <div>
-            <h1 style={{ margin: 0, fontSize: 22, color: '#fff' }}>Bar Screen</h1>
-            <div style={{ fontSize: 12, color: '#64748b' }}>{lastUpdate ? `Updated ${elapsed(lastUpdate)}` : 'Loading...'}</div>
+            <h1 style={{ margin: 0, fontSize: 22, color: '#fff' }}>{t('Bar Screen')}</h1>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{lastUpdate ? `Updated ${elapsed(lastUpdate)}` : t('Loading...')}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <div style={{ background: '#1e293b', borderRadius: 10, padding: '8px 16px', fontSize: 14, color: '#94a3b8' }}>{new Date().toLocaleTimeString()}</div>
           <button onClick={load} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#1e293b', border: 'none', color: '#94a3b8', borderRadius: 8, padding: '8px 14px', cursor: 'pointer', fontSize: 14 }}>
-            <MdRefresh /> Refresh
+            <MdRefresh /> {t('Refresh')}
           </button>
         </div>
       </div>
@@ -89,18 +91,18 @@ export default function BarScreen() {
         ].map(s => (
           <div key={s.label} style={{ background: '#1e293b', borderRadius: 10, padding: '12px 20px' }}>
             <div style={{ fontSize: 24, fontWeight: 800, color: s.color }}>{s.value}</div>
-            <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{t(s.label)}</div>
           </div>
         ))}
       </div>
 
-      {loading && <div style={{ textAlign: 'center', color: '#64748b', padding: 40 }}>Loading orders...</div>}
+      {loading && <div style={{ textAlign: 'center', color: '#64748b', padding: 40 }}>{t('Loading orders...')}</div>}
 
       {!loading && orders.length === 0 && (
         <div style={{ textAlign: 'center', padding: 60, color: '#334155' }}>
           <MdLocalBar style={{ fontSize: 64, marginBottom: 12, color: '#7c3aed' }} />
-          <div style={{ fontSize: 18, fontWeight: 600, color: '#64748b' }}>No active bar orders</div>
-          <div style={{ fontSize: 14, color: '#475569', marginTop: 6 }}>New drink orders will appear here automatically</div>
+          <div style={{ fontSize: 18, fontWeight: 600, color: '#64748b' }}>{t('No active bar orders')}</div>
+          <div style={{ fontSize: 14, color: '#475569', marginTop: 6 }}>{t('New drink orders will appear here automatically')}</div>
         </div>
       )}
 
@@ -155,13 +157,13 @@ export default function BarScreen() {
               {!allReady && (
                 <div style={{ padding: '0 16px 16px' }}>
                   <button onClick={() => markAllReady(order)} style={{ width: '100%', padding: '10px', background: '#7c3aed', border: 'none', borderRadius: 8, color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <MdCheck /> Mark All Ready
+                    <MdCheck /> {t('Mark All Ready')}
                   </button>
                 </div>
               )}
               {allReady && (
                 <div style={{ padding: '0 16px 16px', textAlign: 'center', fontSize: 13, color: '#10b981', fontWeight: 700 }}>
-                  ✓ All drinks ready — waiting for service
+                  ✓ {t('All drinks ready — waiting for service')}
                 </div>
               )}
             </div>

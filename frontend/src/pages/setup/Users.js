@@ -3,6 +3,7 @@ import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdShield, MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -17,7 +18,8 @@ const ROLE_COLORS = {
 
 const PAGE_GROUPS = [
   { group: 'POS', pages: [
-    { key: 'POS', label: 'Point of Sale' },
+    { key: 'POS',     label: 'Point of Sale' },
+    { key: 'ZReport', label: 'Z-Report' },
   ]},
   { group: 'Kitchen', pages: [
     { key: 'Kitchen',             label: 'Kitchen Screen' },
@@ -71,6 +73,7 @@ const EMPTY = { firstName: '', lastName: '', email: '', password: '', phone: '',
 
 // ── Permissions Modal ────────────────────────────────────────────────────────
 function PermissionsModal({ user, onSaved, onCancel }) {
+  const { t } = useLanguage();
   const isAdmin   = user.role === 'Administrator';
   const initPerms = Array.isArray(user.permissions) ? user.permissions : [];
   const [fullAccess, setFullAccess] = useState(isAdmin || initPerms.includes('All'));
@@ -137,7 +140,7 @@ function PermissionsModal({ user, onSaved, onCancel }) {
             <input type="checkbox" checked={fullAccess} disabled={isAdmin}
               onChange={e => { setFullAccess(e.target.checked); if (e.target.checked) setPerms(new Set()); }}
               style={{ width: 18, height: 18, accentColor: '#c9a227', cursor: isAdmin ? 'not-allowed' : 'pointer' }} />
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#c9a227' }}>Full Access (All Pages)</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: '#c9a227' }}>{t('Full Access (All Pages)')}</span>
           </label>
           {isAdmin && <span style={{ fontSize: 12, color: '#94a3b8' }}>Administrators always have full access</span>}
           {fullAccess && !isAdmin && <span style={{ fontSize: 12, color: '#64748b' }}>All permissions granted. Uncheck to set custom permissions.</span>}
@@ -164,7 +167,7 @@ function PermissionsModal({ user, onSaved, onCancel }) {
                   {/* Action headers */}
                   <div />
                   {ACTIONS.map(a => (
-                    <div key={a} style={{ textAlign: 'center', fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', paddingBottom: 4 }}>{a}</div>
+                    <div key={a} style={{ textAlign: 'center', fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', paddingBottom: 4 }}>{t(a)}</div>
                   ))}
 
                   {pages.map(({ key, label }) => {
@@ -199,9 +202,9 @@ function PermissionsModal({ user, onSaved, onCancel }) {
 
         {/* Footer */}
         <div style={{ padding: '16px 28px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: 10, flexShrink: 0 }}>
-          <button onClick={onCancel} style={{ padding: '10px 22px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+          <button onClick={onCancel} style={{ padding: '10px 22px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
           <button onClick={save} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 24px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}>
-            <MdShield size={16} /> {saving ? 'Saving...' : 'Save Permissions'}
+            <MdShield size={16} /> {saving ? t('Saving...') : t('Permissions')}
           </button>
         </div>
       </div>
@@ -211,6 +214,7 @@ function PermissionsModal({ user, onSaved, onCancel }) {
 
 // ── Main Users page ──────────────────────────────────────────────────────────
 export default function Users() {
+  const { t } = useLanguage();
   const [rows, setRows]           = useState([]);
   const [search, setSearch]       = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -251,7 +255,7 @@ export default function Users() {
         });
       }
       setShowModal(false);
-      toast.success(editing ? 'User updated' : 'User created');
+      toast.success(editing ? t('User updated') : t('User created'));
       load();
     } catch (err) { toast.error(err.response?.data?.error || 'Error saving');
     } finally { setLoading(false); }
@@ -270,15 +274,15 @@ export default function Users() {
       {ConfirmDialog}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>Users</h2>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Users')}</h2>
         <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-          <MdAdd /> Add User
+          <MdAdd /> {t('Add User')}
         </button>
       </div>
 
       <div style={{ position: 'relative', marginBottom: 20, maxWidth: 320 }}>
         <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search users..." style={{ ...inputStyle, paddingLeft: 36 }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search users...')} style={{ ...inputStyle, paddingLeft: 36 }} />
       </div>
 
       <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
@@ -291,7 +295,7 @@ export default function Users() {
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>No users found</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No users found')}</td></tr>}
             {filtered.map(row => {
               const rc = ROLE_COLORS[row.role] || '#64748b';
               return (
@@ -303,7 +307,7 @@ export default function Users() {
                     <span style={{ background: rc + '18', color: rc, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>{row.role}</span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
-                    <span style={{ background: row.status === 'Active' ? '#dcfce7' : '#fee2e2', color: row.status === 'Active' ? '#15803d' : '#dc2626', padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600 }}>{row.status}</span>
+                    <span style={{ background: row.status === 'Active' ? '#dcfce7' : '#fee2e2', color: row.status === 'Active' ? '#15803d' : '#dc2626', padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600 }}>{row.status === 'Active' ? t('Active') : t('Inactive')}</span>
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 12, color: '#64748b' }}>{row.last_login ? new Date(row.last_login).toLocaleString() : 'Never'}</td>
                   <td style={{ padding: '12px 16px' }}>
@@ -328,17 +332,17 @@ export default function Users() {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
           <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 480, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ margin: 0, color: '#0d1b4b' }}>{editing ? 'Edit User' : 'Add User'}</h3>
+              <h3 style={{ margin: 0, color: '#0d1b4b' }}>{editing ? t('Edit User') : t('Add User')}</h3>
               <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-              <div><label style={labelStyle}>First Name *</label><input autoFocus style={inputStyle} {...f('firstName')} /></div>
-              <div><label style={labelStyle}>Last Name</label><input style={inputStyle} {...f('lastName')} /></div>
-              <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>Username *</label><input type="text" style={inputStyle} {...f('email')} /></div>
+              <div><label style={labelStyle}>{t('First Name *')}</label><input autoFocus style={inputStyle} {...f('firstName')} /></div>
+              <div><label style={labelStyle}>{t('Last Name')}</label><input style={inputStyle} {...f('lastName')} /></div>
+              <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>{t('Username *')}</label><input type="text" style={inputStyle} {...f('email')} /></div>
 
               {/* Password field — required for Add, optional for Edit */}
               <div style={{ gridColumn: '1/-1' }}>
-                <label style={labelStyle}>{editing ? 'New Password' : 'Password *'}</label>
+                <label style={labelStyle}>{editing ? t('New Password') : 'Password *'}</label>
                 <div style={{ position: 'relative' }}>
                   <input
                     type={showPw ? 'text' : 'password'}
@@ -353,15 +357,15 @@ export default function Users() {
                 </div>
               </div>
 
-              <div><label style={labelStyle}>Phone</label><input style={inputStyle} {...f('phone')} /></div>
-              <div><label style={labelStyle}>Role</label>
+              <div><label style={labelStyle}>{t('Phone')}</label><input style={inputStyle} {...f('phone')} /></div>
+              <div><label style={labelStyle}>{t('Role')}</label>
                 <select style={inputStyle} {...f('role')}>
                   {ROLES.map(r => <option key={r}>{r}</option>)}
                 </select>
               </div>
               {editing && (
-                <div><label style={labelStyle}>Status</label>
-                  <select style={inputStyle} {...f('status')}><option>Active</option><option>Inactive</option></select>
+                <div><label style={labelStyle}>{t('Status')}</label>
+                  <select style={inputStyle} {...f('status')}><option>{t('Active')}</option><option>{t('Inactive')}</option></select>
                 </div>
               )}
             </div>
@@ -372,9 +376,9 @@ export default function Users() {
             )}
             <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
               <button onClick={save} disabled={loading} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-                {loading ? 'Saving...' : editing ? 'Update User' : 'Add User'}
+                {loading ? t('Saving...') : editing ? t('Update User') : t('Add User')}
               </button>
-              <button onClick={() => setShowModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => setShowModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
             </div>
           </div>
         </div>

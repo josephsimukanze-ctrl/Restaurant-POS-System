@@ -40,14 +40,23 @@ router.get('/:id/movements', auth, (req, res) => {
       LEFT JOIN bookings b       ON o.booking_id = b.id
     `;
 
-    // Opening balance = sum of all movements strictly before fromDate
-    let obSql = `SELECT COALESCE(SUM(sm.qty), 0) as total ${joinSql} WHERE sm.ingredient_id = ? AND date(sm.created_at) < ?`;
-    const obParams = [req.params.id, fromDate];
+    // Opening balance (Butchery approach):
+    // ALL opening_balance movements (any date) + non-opening movements before fromDate
+    let obSql, obParams;
+    if (from) {
+      obSql = `SELECT COALESCE(SUM(sm.qty), 0) as total ${joinSql}
+        WHERE sm.ingredient_id = ?
+        AND (sm.movement_type = 'opening_balance' OR date(sm.created_at) < ?)`;
+      obParams = [req.params.id, fromDate];
+    } else {
+      obSql = `SELECT COALESCE(SUM(sm.qty), 0) as total ${joinSql} WHERE sm.ingredient_id = ?`;
+      obParams = [req.params.id];
+    }
     if (location) { obSql += ' AND sm.location = ?'; obParams.push(location); }
     const obRow = db.prepare(obSql).get(...obParams);
     const opening_balance = obRow ? obRow.total : 0;
 
-    // Period movements: fromDate to toDate inclusive
+    // Period movements: exclude opening_balance records (folded into OB number above)
     let sql = `
       SELECT sm.*,
         CASE sm.reference_type
@@ -61,7 +70,9 @@ router.get('/:id/movements', auth, (req, res) => {
         t.number as table_number,
         b.guest_name
       ${joinSql}
-      WHERE sm.ingredient_id = ? AND date(sm.created_at) >= ? AND date(sm.created_at) <= ?
+      WHERE sm.ingredient_id = ?
+        AND sm.movement_type != 'opening_balance'
+        AND date(sm.created_at) >= ? AND date(sm.created_at) <= ?
     `;
     const params = [req.params.id, fromDate, toDate];
     if (location) { sql += ' AND sm.location = ?'; params.push(location); }

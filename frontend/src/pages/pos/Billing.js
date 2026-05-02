@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { MdArrowBack, MdPayment, MdAdd, MdPrint, MdRefresh, MdCheckCircle, MdHourglassEmpty } from 'react-icons/md';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,6 +15,7 @@ const STATUS_META = {
 };
 
 export default function Billing() {
+  const { t } = useLanguage();
   const { orderId } = useParams();
   const navigate    = useNavigate();
   const [order, setOrder]   = useState(null);
@@ -92,15 +94,14 @@ export default function Billing() {
     setTimeout(() => w.print(), 250);
   };
 
-  if (loading && !order) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Loading order...</div>;
-  if (!order) return <div style={{ padding: 40, color: '#ef4444' }}>Order not found</div>;
+  if (loading && !order) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>{t('Loading order...')}</div>;
+  if (!order) return <div style={{ padding: 40, color: '#ef4444' }}>{t('Order not found')}</div>;
 
   const items    = order.items || [];
   const isOpen   = order.status === 'open';
-  const readyCount = items.filter(i => ['ready', 'served'].includes(i.status)).length;
-  const notReady   = items.filter(i => !['ready', 'served'].includes(i.status));
-  const canPay     = notReady.length === 0 && items.length > 0;
-  const allReady   = canPay;
+  const readyCount  = items.filter(i => ['ready', 'served'].includes(i.status)).length;
+  const canPay      = items.length > 0;
+  const allReady    = readyCount === items.length && items.length > 0;
   const progressPct = items.length > 0 ? (readyCount / items.length) * 100 : 0;
 
   return (
@@ -141,7 +142,7 @@ export default function Billing() {
                   : <MdHourglassEmpty style={{ color: '#f59e0b', fontSize: 20 }} />
                 }
                 <span style={{ fontWeight: 700, fontSize: 14, color: '#1e293b' }}>
-                  {allReady ? 'All items ready!' : `Waiting for ${notReady.length} item${notReady.length !== 1 ? 's' : ''}...`}
+                  {allReady ? t('All items ready!') : `Waiting for ${notReady.length} item${notReady.length !== 1 ? 's' : ''}...`}
                 </span>
               </div>
               <span style={{ fontSize: 13, fontWeight: 700, color: allReady ? '#10b981' : '#f59e0b' }}>
@@ -162,7 +163,7 @@ export default function Billing() {
         {/* Items card */}
         <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', overflow: 'hidden', marginBottom: 16 }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#374151' }}>Order Items</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: '#374151' }}>{t('Order Items')}</span>
             <span style={{ fontSize: 12, color: '#94a3b8' }}>{items.length} item{items.length !== 1 ? 's' : ''}</span>
           </div>
 
@@ -191,7 +192,7 @@ export default function Billing() {
                     ${parseFloat(item.line_total).toFixed(2)}
                   </div>
                   <span style={{ fontSize: 11, background: ss.bg, color: ss.color, padding: '3px 9px', borderRadius: 20, fontWeight: 700 }}>
-                    {ss.icon} {ss.label}
+                    {ss.icon} {t(ss.label)}
                   </span>
                 </div>
               </div>
@@ -202,12 +203,12 @@ export default function Billing() {
         {/* Totals card */}
         <div style={{ background: '#fff', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', padding: '16px 20px', marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13, color: '#64748b' }}>
-            <span>Subtotal</span>
+            <span>{t('Subtotal')}</span>
             <span style={{ fontWeight: 600 }}>${parseFloat(order.subtotal || 0).toFixed(2)}</span>
           </div>
           <div style={{ height: 1, background: '#e2e8f0', margin: '12px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 18, fontWeight: 800, color: '#1e293b' }}>Total</span>
+            <span style={{ fontSize: 18, fontWeight: 800, color: '#1e293b' }}>{t('Total')}</span>
             <span style={{ fontSize: 28, fontWeight: 900, color: '#1e293b' }}>${parseFloat(order.total_amount || 0).toFixed(2)}</span>
           </div>
         </div>
@@ -219,7 +220,7 @@ export default function Billing() {
         <div style={{ background: '#fff', borderTop: '1px solid #e2e8f0', padding: '16px 20px', flexShrink: 0, maxWidth: 560, width: '100%', margin: '0 auto' }}>
           <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
             <button onClick={addMoreItems} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              <MdAdd /> Add Items
+              <MdAdd /> {t('Add Items')}
             </button>
             <button onClick={printBill} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px 16px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 20, cursor: 'pointer' }}>
               <MdPrint />
@@ -230,7 +231,7 @@ export default function Billing() {
             disabled={!canPay}
             style={{ width: '100%', padding: '15px', background: canPay ? 'linear-gradient(135deg,#10b981,#059669)' : '#cbd5e1', color: '#fff', border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 800, cursor: canPay ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: canPay ? '0 4px 16px rgba(16,185,129,0.35)' : 'none', transition: 'all 0.3s' }}>
             <MdPayment size={22} />
-            {canPay ? 'Proceed to Payment' : `Waiting — ${readyCount}/${items.length} Ready`}
+            {canPay ? t('Proceed to Payment') : `Waiting — ${readyCount}/${items.length} ${t('Ready')}`}
           </button>
         </div>
       )}

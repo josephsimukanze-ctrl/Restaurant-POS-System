@@ -3,10 +3,12 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { MdAdd, MdRemove, MdDelete, MdArrowBack, MdSend } from 'react-icons/md';
 import toast from '../../utils/toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
 function ModifierModal({ item, onConfirm, onCancel }) {
+  const { t } = useLanguage();
   const [selections, setSelections] = useState({});
   const [note, setNote] = useState('');
 
@@ -38,7 +40,7 @@ function ModifierModal({ item, onConfirm, onCancel }) {
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 440, maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 17 }}>{item.name}</h3>
-        <p style={{ margin: '0 0 20px', fontSize: 13, color: '#64748b' }}>Customize your order</p>
+        <p style={{ margin: '0 0 20px', fontSize: 13, color: '#64748b' }}>{t('Customize your order')}</p>
 
         {(item.modifiers || []).map(mod => (
           <div key={mod.id} style={{ marginBottom: 18 }}>
@@ -60,18 +62,18 @@ function ModifierModal({ item, onConfirm, onCancel }) {
         ))}
 
         <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 6 }}>Special Instructions</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 6 }}>{t('Special Instructions')}</div>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. no onions, well done..." style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' }} />
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>
-            Total: ${(parseFloat(item.price) + extraPrice).toFixed(2)}
+            {t('Total')}: ${(parseFloat(item.price) + extraPrice).toFixed(2)}
             {extraPrice > 0 && <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}> (+${extraPrice.toFixed(2)} modifiers)</span>}
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={onCancel} style={{ padding: '10px 18px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>Cancel</button>
-            <button onClick={confirm} style={{ padding: '10px 18px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Add to Order</button>
+            <button onClick={onCancel} style={{ padding: '10px 18px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
+            <button onClick={confirm} style={{ padding: '10px 18px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{t('Add to Order')}</button>
           </div>
         </div>
       </div>
@@ -80,6 +82,7 @@ function ModifierModal({ item, onConfirm, onCancel }) {
 }
 
 export default function OrderTaking() {
+  const { t } = useLanguage();
   const { tableId }       = useParams();
   const navigate          = useNavigate();
   const [searchParams]    = useSearchParams();
@@ -214,7 +217,7 @@ export default function OrderTaking() {
         <div style={{ padding: '16px 20px', background: '#1e293b', color: '#fff', display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
           <button onClick={() => navigate('/pos')} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 22 }}><MdArrowBack /></button>
           <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{isRoom ? 'Room Service' : `Table ${table?.number || tableId}`}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{isRoom ? t('Room Service') : `Table ${table?.number || tableId}`}</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>
               {existingOrder ? `Order ${existingOrder.order_number} — adding items` : isRoom ? 'Select a booking' : `${table?.capacity || '—'} seats`}
             </div>
@@ -239,12 +242,12 @@ export default function OrderTaking() {
 
         {/* Search */}
         <div style={{ padding: '12px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', flexShrink: 0 }}>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu..." style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search menu...')} style={{ width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
         </div>
 
         {/* Category tabs */}
         <div style={{ display: 'flex', gap: 0, overflowX: 'auto', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', flexShrink: 0 }}>
-          {[{ id: 'all', name: 'All' }, ...categories].map(cat => (
+          {[{ id: 'all', name: t('All') }, ...categories].map(cat => (
             <button key={cat.id} onClick={() => setSelCat(String(cat.id))}
               style={{ padding: '10px 18px', background: 'none', border: 'none', borderBottom: selCat === String(cat.id) ? '3px solid #3b82f6' : '3px solid transparent', color: selCat === String(cat.id) ? '#3b82f6' : '#64748b', fontSize: 13, fontWeight: selCat === String(cat.id) ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {cat.name}
@@ -270,7 +273,7 @@ export default function OrderTaking() {
               {(item.modifiers || []).length > 0 && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 4 }}>+ {item.modifiers.length} modifier(s)</div>}
             </div>
           ))}
-          {filteredItems.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', color: '#94a3b8', padding: '40px 0', fontSize: 14 }}>No items found</div>}
+          {filteredItems.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', color: '#94a3b8', padding: '40px 0', fontSize: 14 }}>{t('No items found')}</div>}
         </div>
       </div>
 
@@ -278,7 +281,7 @@ export default function OrderTaking() {
       <div style={{ width: 340, background: '#fff', borderLeft: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid #f1f5f9', flexShrink: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>
-            {existingOrder ? `Adding to ${existingOrder.order_number}` : `New Order`}
+            {existingOrder ? `Adding to ${existingOrder.order_number}` : t('New Order')}
           </div>
           {existingOrder && (
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
@@ -292,7 +295,7 @@ export default function OrderTaking() {
           {/* Existing items — read only */}
           {existingItems.length > 0 && (
             <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Already Ordered</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>{t('Already Ordered')}</div>
               {existingItems.map(item => (
                 <div key={item.id} style={{ marginBottom: 8, background: '#f1f5f9', borderRadius: 8, padding: '8px 10px', opacity: 0.75 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -308,13 +311,13 @@ export default function OrderTaking() {
                 </div>
               ))}
               <div style={{ borderTop: '1px dashed #e2e8f0', margin: '12px 0 8px' }} />
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>New Items</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>{t('New Items')}</div>
             </div>
           )}
 
           {cart.length === 0 && (
             <div style={{ textAlign: 'center', color: '#94a3b8', padding: existingItems.length > 0 ? '16px 0' : '40px 0', fontSize: 14 }}>
-              {existingItems.length > 0 ? 'Tap items to add more.' : 'No items added yet.\nTap a menu item to add.'}
+              {existingItems.length > 0 ? t('Tap items to add more.') : t('No items added yet. Tap a menu item to add.')}
             </div>
           )}
 
@@ -360,13 +363,13 @@ export default function OrderTaking() {
             </>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-              <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>Total</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>{t('Total')}</span>
               <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b' }}>${subtotal.toFixed(2)}</span>
             </div>
           )}
           <button onClick={submitOrder} disabled={cart.length === 0 || submitting}
             style={{ width: '100%', padding: '14px', background: cart.length === 0 ? '#e2e8f0' : '#3b82f6', color: cart.length === 0 ? '#94a3b8' : '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: cart.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <MdSend /> {submitting ? 'Sending...' : existingOrder ? 'Add to Order' : 'Send to Kitchen / Bar'}
+            <MdSend /> {submitting ? t('Sending...') : existingOrder ? t('Add to Order') : t('Send to Kitchen / Bar')}
           </button>
         </div>
       </div>
@@ -387,7 +390,7 @@ export default function OrderTaking() {
             {/* Green success header */}
             <div style={{ background: '#10b981', padding: '24px 28px', textAlign: 'center' }}>
               <div style={{ fontSize: 48, marginBottom: 8 }}>✓</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>Order Sent!</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>{t('Order Sent!')}</div>
               <div style={{ fontSize: 15, color: '#d1fae5', marginTop: 4, fontWeight: 600 }}>{confirmation.orderNumber}</div>
             </div>
 
@@ -395,7 +398,7 @@ export default function OrderTaking() {
             <div style={{ padding: '20px 28px' }}>
               {confirmation.barItems.length > 0 && (
                 <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍺 Bar — Collect when ready</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍺 {t('Bar — Collect when ready')}</div>
                   {confirmation.barItems.map((i, idx) => (
                     <div key={idx} style={{ fontSize: 14, color: '#92400e', fontWeight: 600 }}>
                       {i.qty}× {i.name}{i.modifier_summary ? ` (${i.modifier_summary})` : ''}
@@ -406,7 +409,7 @@ export default function OrderTaking() {
 
               {confirmation.kitchenItems.length > 0 && (
                 <div style={{ background: '#dbeafe', border: '1px solid #93c5fd', borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍽️ Kitchen — Collect when ready</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>🍽️ {t('Kitchen — Collect when ready')}</div>
                   {confirmation.kitchenItems.map((i, idx) => (
                     <div key={idx} style={{ fontSize: 14, color: '#1e3a8a', fontWeight: 600 }}>
                       {i.qty}× {i.name}{i.modifier_summary ? ` (${i.modifier_summary})` : ''}
@@ -421,13 +424,13 @@ export default function OrderTaking() {
               <button
                 onClick={() => navigate(`/pos/billing/${confirmation.orderId}`)}
                 style={{ width: '100%', padding: '13px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
-                Pay Now
+                {t('Pay Now')}
               </button>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button
                   onClick={() => setConfirmation(null)}
                   style={{ flex: 1, padding: '12px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-                  + Add Items
+                  {t('+ Add Items')}
                 </button>
                 <button
                   onClick={() => navigate('/pos')}
