@@ -47,11 +47,9 @@ const navItems = [
   },
   { label: 'Stock',      path: '/stock/store',         icon: <MdWarehouse />, perm: 'StoreInventory',
     children: [
-      { label: 'Store Inventory',   path: '/stock/store' },
-      { label: 'Kitchen Inventory', path: '/stock/kitchen' },
-      { label: 'Bar Inventory',     path: '/stock/bar' },
-      { label: 'GRN',               path: '/stock/grn' },
-      { label: 'SIV',               path: '/stock/siv' },
+      { label: 'Store Inventory', path: '/stock/store' },
+      { label: 'GRN',             path: '/stock/grn' },
+      { label: 'SIV',             path: '/stock/siv' },
     ]
   },
   { label: 'Accounting', path: '/accounting/payables', icon: <MdAccountBalance />, perm: 'AccountPayables',

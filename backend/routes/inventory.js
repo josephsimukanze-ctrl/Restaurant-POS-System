@@ -12,10 +12,10 @@ router.get('/', auth, (req, res) => {
     `;
     const params = [];
 
-    // Filter by stock quantity in the given location, not by primary location
-    if (location === 'store')   { sql += ' AND i.store_stock > 0';   }
-    if (location === 'kitchen') { sql += ' AND i.kitchen_stock > 0'; }
-    if (location === 'bar')     { sql += ' AND i.bar_stock > 0';     }
+    // Show all items that have ever had stock in this location (including negatives)
+    if (location === 'store')   { sql += ' AND i.store_stock != 0';   }
+    if (location === 'kitchen') { sql += ' AND i.kitchen_stock != 0'; }
+    if (location === 'bar')     { sql += ' AND i.bar_stock != 0';     }
 
     sql += ' ORDER BY i.name';
     res.json(db.prepare(sql).all(...params));
