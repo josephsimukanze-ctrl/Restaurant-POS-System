@@ -2,7 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 
-router.get('/', auth, (req, res) => {
+router.get('/', (req, res) => {
   try {
     const rows = db.prepare('SELECT * FROM settings').all();
     const settings = {};
