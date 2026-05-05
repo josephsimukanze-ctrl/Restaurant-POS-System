@@ -4,6 +4,7 @@ import { MdAdd, MdEdit, MdClose, MdSave, MdRefresh, MdPrint } from 'react-icons/
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import { useAuth } from '../../context/AuthContext';
+import PVModal from '../../components/PVModal';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -28,11 +29,22 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
   const [cashSales, setCashSales]         = useState(0);
   const [cardSales, setCardSales]         = useState(0);
   const [mobileSales, setMobileSales]     = useState(0);
-  const [tillExpenses, setTillExpenses]   = useState(existing?.till_expenses ?? 0);
+  const [tableCash, setTableCash]         = useState(0);
+  const [roomServiceCash, setRoomServiceCash] = useState(0);
+  const [lodgeCash, setLodgeCash]         = useState(0);
+  const [tillExpenses, setTillExpenses]   = useState(0);
+  const [pvList, setPvList]               = useState([]);
+  const [showPVModal, setShowPVModal]     = useState(false);
   const [physicalCount, setPhysicalCount] = useState(existing?.physical_count ?? '');
   const [comment, setComment]             = useState(existing?.comment ?? '');
   const [loading, setLoading]             = useState(true);
   const [saving, setSaving]               = useState(false);
+
+  const loadPVs = () => {
+    axios.get(`${API}/payment-vouchers?date=${date}&cashier_id=${cashierId}`)
+      .then(r => { setPvList(r.data); setTillExpenses(r.data.reduce((s, p) => s + parseFloat(p.amount || 0), 0)); })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     axios.get(`${API}/cash-reports/daily?date=${date}&cashier_id=${cashierId}`)
@@ -40,15 +52,19 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
         setCashSales(r.data.cash_sales || 0);
         setCardSales(r.data.card_sales || 0);
         setMobileSales(r.data.mobile_sales || 0);
+        setTableCash(r.data.table_cash || 0);
+        setRoomServiceCash(r.data.room_service_cash || 0);
+        setLodgeCash(r.data.lodge_cash || 0);
+        setTillExpenses(r.data.till_expenses || 0);
         if (r.data.existing && !existing) {
           setOpeningFloat(r.data.existing.opening_float ?? '');
-          setTillExpenses(r.data.existing.till_expenses ?? 0);
           setPhysicalCount(r.data.existing.physical_count ?? '');
           setComment(r.data.existing.comment ?? '');
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    loadPVs();
   }, [date, cashierId]); // eslint-disable-line
 
   const float_    = parseFloat(openingFloat  || 0);
@@ -76,7 +92,7 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
         date, cashier_id: cashierId,
         opening_float: float_, cash_sales: cashSales,
         card_sales: cardSales, mobile_sales: mobileSales,
-        till_expenses: expenses_, physical_count: count_, comment,
+        till_expenses: tillExpenses, physical_count: count_, comment,
       });
       toast.success('Cash report saved');
       onSaved();
@@ -116,12 +132,27 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
               style={inputStyle} />
           </div>
           <div style={{ marginBottom: 14 }}>
-            <label style={labelStyle}>Till Expenses ($)</label>
-            <input type="number" min="0" step="0.01"
-              value={tillExpenses} onChange={e => setTillExpenses(e.target.value)}
-              placeholder="Cash paid out from till (PVs)"
-              style={inputStyle} />
-            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>Cash paid out of till during shift (payment vouchers)</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <label style={{ ...labelStyle, marginBottom: 0 }}>Till Expenses (from PVs)</label>
+              <button onClick={() => setShowPVModal(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <MdAdd size={14} /> Add
+              </button>
+            </div>
+            <div style={{ background: '#f8fafc', borderRadius: 8, padding: '8px 12px', fontSize: 14, fontWeight: 700, color: '#dc2626', border: '1.5px solid #e2e8f0' }}>
+              ${parseFloat(tillExpenses || 0).toFixed(2)}
+            </div>
+            {pvList.length > 0 && (
+              <div style={{ marginTop: 8, border: '1px solid #f1f5f9', borderRadius: 8, overflow: 'hidden' }}>
+                {pvList.map(pv => (
+                  <div key={pv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid #f8fafc', fontSize: 12 }}>
+                    <span style={{ color: '#374151', fontWeight: 600 }}>{pv.payee}</span>
+                    <span style={{ color: '#64748b', flex: 1, marginLeft: 8 }}>{pv.reason || '—'}</span>
+                    <span style={{ color: '#dc2626', fontWeight: 700 }}>${parseFloat(pv.amount).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div style={{ marginBottom: 14 }}>
             <label style={labelStyle}>Physical Closing Count ($) *</label>
@@ -144,11 +175,13 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
             <span style={{ marginLeft: 6, background: '#dcfce7', color: '#15803d', padding: '1px 7px', borderRadius: 10, fontSize: 10, fontWeight: 600 }}>Live</span>
           </div>
           <div style={{ background: '#f8fafc', borderRadius: 10, padding: '4px 16px', marginBottom: 20 }}>
-            {row('Opening Float',    openingFloat || 0, '#2563eb')}
-            {row('Cash Sales',       cashSales,    '#15803d')}
-            {row('Card Sales',       cardSales,    '#6366f1')}
-            {row('Mobile / Transfer', mobileSales, '#0891b2')}
-            {row('Till Expenses',    expenses_,    '#dc2626')}
+            {row('Opening Float',       openingFloat || 0, '#2563eb')}
+            {row('Tables (Rest./Bar)', tableCash,         '#15803d')}
+            {row('Room Service',        roomServiceCash,   '#15803d')}
+            {row('Rooms (Lodge)',        lodgeCash,         '#15803d')}
+            {row('Card Sales',          cardSales,         '#6366f1')}
+            {row('Mobile / Transfer',   mobileSales,       '#0891b2')}
+            {row('Till Expenses',       expenses_,         '#dc2626')}
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f1f5f9' }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>Expected in Till</span>
               <span style={{ fontSize: 15, fontWeight: 800, color: '#0d1b4b' }}>${expected.toFixed(2)}</span>
@@ -181,6 +214,14 @@ function ReportForm({ date, cashierId, cashierName, onSaved, onCancel, existing 
           <MdSave /> {saving ? 'Saving...' : 'Save Report'}
         </button>
       </div>
+
+      {showPVModal && (
+        <PVModal
+          defaultDate={date}
+          onSaved={() => { setShowPVModal(false); loadPVs(); }}
+          onClose={() => setShowPVModal(false)}
+        />
+      )}
     </div>
   );
 }

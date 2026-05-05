@@ -38,44 +38,67 @@ router.get('/daily', auth, (req, res) => {
     const date      = req.query.date || new Date().toISOString().slice(0, 10);
     const cashierId = parseInt(req.query.cashier_id) || req.user.id;
 
-    // Cash sales by this cashier (payments.method = 'Cash')
-    const cashSales = db.prepare(`
+    const byMethod = (method, tableId, bookingId) => {
+      let sql = `SELECT COALESCE(SUM(p.amount), 0) AS total
+        FROM payments p
+        JOIN orders o ON o.id = p.order_id
+        WHERE DATE(o.created_at) = ? AND o.created_by = ? AND o.status != 'open'`;
+      const params = [date, cashierId];
+      if (method === 'Cash')   sql += ` AND p.method = 'Cash'`;
+      if (method === 'Card')   sql += ` AND p.method = 'Card'`;
+      if (method === 'Mobile') sql += ` AND p.method NOT IN ('Cash','Card')`;
+      if (tableId === true)    sql += ` AND o.table_id IS NOT NULL`;
+      if (bookingId === true)  sql += ` AND o.booking_id IS NOT NULL AND o.table_id IS NULL`;
+      return parseFloat(db.prepare(sql).get(...params).total);
+    };
+
+    // Lodge room payments (booking_id payments, no order)
+    const lodgeCash = parseFloat(db.prepare(`
       SELECT COALESCE(SUM(p.amount), 0) AS total
       FROM payments p
-      JOIN orders o ON o.id = p.order_id
-      WHERE DATE(o.created_at) = ? AND o.created_by = ?
-        AND p.method = 'Cash' AND o.status != 'open'
-    `).get(date, cashierId);
+      WHERE p.order_id IS NULL AND p.booking_id IS NOT NULL
+        AND DATE(p.created_at) = ? AND p.created_by = ? AND p.method = 'Cash'
+    `).get(date, cashierId).total);
 
-    // Card sales
-    const cardSales = db.prepare(`
+    const lodgeCard = parseFloat(db.prepare(`
       SELECT COALESCE(SUM(p.amount), 0) AS total
       FROM payments p
-      JOIN orders o ON o.id = p.order_id
-      WHERE DATE(o.created_at) = ? AND o.created_by = ?
-        AND p.method = 'Card' AND o.status != 'open'
-    `).get(date, cashierId);
+      WHERE p.order_id IS NULL AND p.booking_id IS NOT NULL
+        AND DATE(p.created_at) = ? AND p.created_by = ? AND p.method = 'Card'
+    `).get(date, cashierId).total);
 
-    // Mobile/transfer sales
-    const mobileSales = db.prepare(`
+    const lodgeMobile = parseFloat(db.prepare(`
       SELECT COALESCE(SUM(p.amount), 0) AS total
       FROM payments p
-      JOIN orders o ON o.id = p.order_id
-      WHERE DATE(o.created_at) = ? AND o.created_by = ?
-        AND p.method NOT IN ('Cash', 'Card') AND o.status != 'open'
-    `).get(date, cashierId);
+      WHERE p.order_id IS NULL AND p.booking_id IS NOT NULL
+        AND DATE(p.created_at) = ? AND p.created_by = ? AND p.method NOT IN ('Cash','Card')
+    `).get(date, cashierId).total);
 
-    // Existing saved report for this date+cashier (if any)
-    const existing = db.prepare(
-      'SELECT * FROM cash_reports WHERE date = ? AND cashier_id = ?'
-    ).get(date, cashierId);
+    const tableCash       = byMethod('Cash',   true,  false);
+    const roomServiceCash = byMethod('Cash',   false, true);
+    const tableCard       = byMethod('Card',   true,  false);
+    const roomServiceCard = byMethod('Card',   false, true);
+    const tableMobile     = byMethod('Mobile', true,  false);
+    const roomServiceMob  = byMethod('Mobile', false, true);
+
+    // Till expenses = sum of PVs created by this cashier on this date
+    const pvExpenses = parseFloat(db.prepare(`
+      SELECT COALESCE(SUM(amount), 0) AS total FROM payment_vouchers
+      WHERE payment_date = ? AND created_by = ?
+    `).get(date, cashierId).total);
+
+    const existing = db.prepare('SELECT * FROM cash_reports WHERE date = ? AND cashier_id = ?').get(date, cashierId);
 
     res.json({
       date,
-      cashier_id:   cashierId,
-      cash_sales:   parseFloat(cashSales.total),
-      card_sales:   parseFloat(cardSales.total),
-      mobile_sales: parseFloat(mobileSales.total),
+      cashier_id:        cashierId,
+      table_cash:        tableCash,
+      room_service_cash: roomServiceCash,
+      lodge_cash:        lodgeCash,
+      cash_sales:        tableCash + roomServiceCash + lodgeCash,
+      card_sales:        tableCard + roomServiceCard + lodgeCard,
+      mobile_sales:      tableMobile + roomServiceMob + lodgeMobile,
+      till_expenses:     pvExpenses,
       existing,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -86,7 +109,7 @@ router.get('/cashiers', auth, (req, res) => {
   try {
     const rows = db.prepare(`
       SELECT id, first_name || ' ' || last_name AS full_name
-      FROM users WHERE status = 'active' OR status IS NULL
+      FROM users WHERE status = 'Active' OR status IS NULL
       ORDER BY first_name
     `).all();
     res.json(rows);

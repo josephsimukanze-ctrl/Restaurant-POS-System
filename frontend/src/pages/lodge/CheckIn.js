@@ -25,6 +25,8 @@ export default function CheckIn() {
     check_out_date: '',
     rate_per_night: '',
     notes:          '',
+    amount_paid:    '',
+    payment_method: 'Cash',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState('');
@@ -76,7 +78,20 @@ export default function CheckIn() {
     setSaving(true);
     try {
       const res = await axios.post(`${API}/bookings`, { ...form, rate_per_night: rate });
-      navigate(`/lodge/bill/${res.data.id}`);
+      const bookingId = res.data.id;
+
+      // Record upfront payment if provided
+      const paid = parseFloat(form.amount_paid);
+      if (paid > 0) {
+        await axios.post(`${API}/payments`, {
+          booking_id: bookingId,
+          amount:     paid,
+          method:     form.payment_method,
+          notes:      'Check-in payment',
+        });
+      }
+
+      navigate(`/lodge/bill/${bookingId}`);
     } catch (err) {
       setError(err.response?.data?.error || 'Error checking in');
     } finally { setSaving(false); }
@@ -175,6 +190,24 @@ export default function CheckIn() {
               <span style={{ fontSize: 18, fontWeight: 800, color: '#8b5cf6' }}>${roomCharge.toFixed(2)}</span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{t('+ Food & bar charges will be added during stay')}</div>
+
+            {/* Payment at check-in */}
+            <div style={{ height: 1, background: '#e2e8f0', margin: '12px 0' }} />
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 10 }}>Payment at Check-In</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div>
+                <label style={labelStyle}>Amount Paid ($)</label>
+                <input type="number" min="0" step="0.01" style={inputStyle} {...f('amount_paid')} placeholder="0.00" />
+              </div>
+              <div>
+                <label style={labelStyle}>Payment Method</label>
+                <select style={inputStyle} {...f('payment_method')}>
+                  {['Cash', 'Card', 'Mobile Money', 'Bank Transfer'].map(m => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
         )}
 

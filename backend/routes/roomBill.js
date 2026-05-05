@@ -42,7 +42,14 @@ router.get('/:bookingId', auth, (req, res) => {
     const dailySummary = Object.values(ordersByDate);
     const totalFood    = dailySummary.reduce((s, d) => s + d.food_total, 0);
     const totalBar     = dailySummary.reduce((s, d) => s + d.bar_total, 0);
-    const grandTotal   = booking.room_charge + totalFood + totalBar;
+
+    // Use actual nights stayed (today vs check-in) if guest has overstayed
+    const today        = new Date().toISOString().slice(0, 10);
+    const checkInDate  = new Date(booking.check_in_date);
+    const endDate      = new Date(today > booking.check_out_date ? today : booking.check_out_date);
+    const actualNights = Math.max(booking.num_nights, Math.ceil((endDate - checkInDate) / (1000 * 60 * 60 * 24)));
+    const actualRoomCharge = actualNights * parseFloat(booking.rate_per_night || 0);
+    const grandTotal   = actualRoomCharge + totalFood + totalBar;
 
     const payments = db.prepare('SELECT * FROM payments WHERE booking_id=?').all(req.params.bookingId);
 
@@ -59,7 +66,8 @@ router.get('/:bookingId', auth, (req, res) => {
       booking,
       dailySummary,
       totals: {
-        room_charge:    booking.room_charge,
+        room_charge:    actualRoomCharge,
+        actual_nights:  actualNights,
         food_total:     totalFood,
         bar_total:      totalBar,
         grand_total:    grandTotal,

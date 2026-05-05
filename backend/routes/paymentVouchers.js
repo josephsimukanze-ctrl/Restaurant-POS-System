@@ -5,12 +5,21 @@ const { randomUUID } = require('crypto');
 
 router.get('/', auth, (req, res) => {
   try {
-    const { date } = req.query;
+    const { date, cashier_id } = req.query;
     let sql = 'SELECT * FROM payment_vouchers WHERE 1=1';
     const params = [];
-    if (date) { sql += ' AND payment_date=?'; params.push(date); }
+    if (date)       { sql += ' AND payment_date=?';  params.push(date); }
+    if (cashier_id) { sql += ' AND created_by=?';    params.push(cashier_id); }
     sql += ' ORDER BY created_at DESC';
     res.json(db.prepare(sql).all(...params));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET distinct past reasons for autocomplete
+router.get('/reasons', auth, (req, res) => {
+  try {
+    const rows = db.prepare(`SELECT DISTINCT reason FROM payment_vouchers WHERE reason IS NOT NULL AND reason != '' ORDER BY reason`).all();
+    res.json(rows.map(r => r.reason));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

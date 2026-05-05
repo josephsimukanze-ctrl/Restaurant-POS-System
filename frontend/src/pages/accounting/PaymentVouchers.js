@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdClose, MdSearch, MdPrint } from 'react-icons/md';
+import { MdAdd, MdSearch, MdPrint } from 'react-icons/md';
 import { openPrint, a4, header, footer } from '../../utils/print';
-import toast from '../../utils/toast';
 import { useLanguage } from '../../context/LanguageContext';
+import PVModal from '../../components/PVModal';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
 const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' };
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
-
-const EMPTY = { payee: '', amount: '', reason: '', payment_date: new Date().toISOString().slice(0, 10) };
 
 export default function PaymentVouchers() {
   const { t } = useLanguage();
@@ -18,8 +16,6 @@ export default function PaymentVouchers() {
   const [search, setSearch]     = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm]         = useState(EMPTY);
-  const [saving, setSaving]     = useState(false);
   const [loading, setLoading]   = useState(true);
 
   const load = () => {
@@ -30,19 +26,6 @@ export default function PaymentVouchers() {
 
   useEffect(() => { load(); }, [dateFilter]);
 
-  const f = k => ({ value: form[k], onChange: e => setForm(p => ({ ...p, [k]: e.target.value })) });
-
-  const save = async () => {
-    if (!form.payee || !form.amount || !form.payment_date) { toast.warning('Fill in all required fields'); return; }
-    setSaving(true);
-    try {
-      await axios.post(`${API}/payment-vouchers`, form);
-      setShowModal(false);
-      setForm(EMPTY);
-      load();
-    } catch (err) { toast.error(err.response?.data?.error || 'Error');
-    } finally { setSaving(false); }
-  };
 
   const filtered = rows.filter(r =>
     (r.payee || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -144,29 +127,7 @@ export default function PaymentVouchers() {
         </table>
       </div>
 
-      {/* Modal */}
-      {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: 440, boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ margin: 0, fontSize: 17 }}>{t('New Payment Voucher')}</h3>
-              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div><label style={labelStyle}>{t('Payee *')}</label><input autoFocus style={inputStyle} {...f('payee')} placeholder={t('e.g. GECOL, Landlord, Staff')} /></div>
-              <div><label style={labelStyle}>{t('Amount ($) *')}</label><input type="number" min="0" step="0.01" style={inputStyle} {...f('amount')} /></div>
-              <div><label style={labelStyle}>{t('Reason / Description')}</label><input style={inputStyle} {...f('reason')} placeholder={t('e.g. Monthly electricity bill')} /></div>
-              <div><label style={labelStyle}>{t('Payment Date *')}</label><input type="date" style={inputStyle} {...f('payment_date')} /></div>
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-              <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-                {saving ? t('Saving...') : t('Create Voucher')}
-              </button>
-              <button onClick={() => setShowModal(false)} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showModal && <PVModal onSaved={() => { setShowModal(false); load(); }} onClose={() => setShowModal(false)} />}
     </div>
   );
 }
