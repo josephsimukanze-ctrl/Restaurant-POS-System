@@ -37,7 +37,7 @@ router.post('/', auth, (req, res) => {
     if (!['kitchen', 'bar'].includes(to_location)) return res.status(400).json({ error: 'to_location must be kitchen or bar' });
 
     db.transaction(() => {
-      const sivNumber = 'SIV-' + Date.now();
+      const sivNumber = require('../config/numberGen').generateNumber('SIV', 'siv');
       const sivInfo   = db.prepare(`
         INSERT INTO siv (siv_number, from_location, to_location, date, notes, created_by, sync_id)
         VALUES (?,?,?,?,?,?,?)

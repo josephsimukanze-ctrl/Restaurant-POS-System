@@ -161,7 +161,7 @@ export default function Layout({ children }) {
           {!collapsed && (
             <div style={{ overflow: 'hidden' }}>
               <div style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>SIDAN Hub</div>
-              <div style={{ fontSize: 10, color: NAV_TEXT }}>Lodge, Bar & Restaurant</div>
+              <div style={{ fontSize: 10, color: NAV_TEXT }}>Lodge, Bar & Restaurant Management System</div>
             </div>
           )}
         </div>

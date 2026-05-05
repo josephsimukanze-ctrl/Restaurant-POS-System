@@ -17,7 +17,7 @@ router.get('/', auth, (req, res) => {
 router.post('/', auth, (req, res) => {
   try {
     const { payee, amount, reason, payment_date } = req.body;
-    const pvNumber = 'PV-' + Date.now();
+    const pvNumber = require('../config/numberGen').generateNumber('PV', 'pv');
     db.prepare('INSERT INTO payment_vouchers (pv_number, payee, amount, reason, payment_date, created_by, sync_id) VALUES (?,?,?,?,?,?,?)').run(pvNumber, payee, parseFloat(amount), reason || '', payment_date, req.user.id, randomUUID());
     res.status(201).json({ message: 'PV created', pv_number: pvNumber });
   } catch (err) { res.status(500).json({ error: err.message }); }

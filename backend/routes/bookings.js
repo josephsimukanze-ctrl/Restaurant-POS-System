@@ -48,7 +48,7 @@ router.post('/', auth, (req, res) => {
     const rate      = parseFloat(rate_per_night || 0);
     const roomCharge = numNights * rate;
 
-    const bookingNumber = 'BKG-' + Date.now();
+    const bookingNumber = require('../config/numberGen').generateNumber('BKG', 'booking');
     const info = db.prepare(`
       INSERT INTO bookings (booking_number, room_id, guest_name, guest_phone, guest_id_number, check_in_date, check_out_date, num_nights, rate_per_night, room_charge, notes, created_by, sync_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)

@@ -51,7 +51,7 @@ router.post('/', auth, (req, res) => {
     }
 
     const orderId = db.transaction(() => {
-      const orderNumber = 'ORD-' + Date.now();
+      const orderNumber = require('../config/numberGen').generateNumber('ORD', 'order');
       let subtotal = 0;
 
       const orderInfo = db.prepare(`
@@ -127,8 +127,8 @@ router.post('/', auth, (req, res) => {
         const waiter       = db.prepare("SELECT first_name || ' ' || last_name AS name FROM users WHERE id=?").get(order.created_by);
         const waiterName   = waiter?.name || '—';
         const table        = order.table_id ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id) : null;
-        const booking      = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id) : null;
-        const tableName    = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+        const booking      = order.booking_id ? db.prepare('SELECT r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?').get(order.booking_id) : null;
+        const tableName    = table ? `Table ${table.number}` : booking ? `Room ${booking.room_number}` : 'Take Away';
 
         const kitchenItems = items2.filter(i => i.routes_to === 'kitchen' || i.routes_to === 'both');
         const barItems     = items2.filter(i => i.routes_to === 'bar'     || i.routes_to === 'both');
@@ -329,8 +329,8 @@ router.post('/:id/print-bill', auth, async (req, res) => {
     `).all(order.id);
 
     const table   = order.table_id   ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id) : null;
-    const booking = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id)    : null;
-    const tableName = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+    const booking = order.booking_id ? db.prepare('SELECT r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?').get(order.booking_id) : null;
+    const tableName = table ? `Table ${table.number}` : booking ? `Room ${booking.room_number}` : 'Take Away';
 
     const ticket = buildCustomerBill({
       order,

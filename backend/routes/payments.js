@@ -18,7 +18,7 @@ router.get('/', auth, (req, res) => {
 router.post('/', auth, (req, res) => {
   try {
     const { order_id, booking_id, amount, tendered, method, notes } = req.body;
-    const paymentNumber = 'PAY-' + Date.now();
+    const paymentNumber = require('../config/numberGen').generateNumber('PAY', 'payment');
 
     db.transaction(() => {
       db.prepare(`
@@ -32,7 +32,7 @@ router.post('/', auth, (req, res) => {
         if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available' WHERE id=?").run(order.table_id);
 
         // Auto-create CR entry for table order payment
-        const crNumber = 'CR-' + Date.now();
+        const crNumber = require('../config/numberGen').generateNumber('CR', 'cr');
         const source   = order.table_id
           ? `Table Order ${paymentNumber}`
           : `Room Service ${paymentNumber}`;
@@ -44,7 +44,7 @@ router.post('/', auth, (req, res) => {
 
       if (booking_id) {
         // Auto-create CR entry for room checkout payment
-        const crNumber = 'CR-' + Date.now();
+        const crNumber = require('../config/numberGen').generateNumber('CR', 'cr');
         db.prepare(`
           INSERT INTO cash_receipts (cr_number, source, amount, notes, receipt_date, created_by, sync_id)
           VALUES (?,?,?,?,date('now'),?,?)
@@ -66,8 +66,8 @@ router.post('/', auth, (req, res) => {
             WHERE oi.order_id=?
           `).all(order_id);
           const table    = order.table_id   ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id)   : null;
-          const booking  = order.booking_id ? db.prepare('SELECT guest_name FROM bookings WHERE id=?').get(order.booking_id)      : null;
-          const tableName = table ? `Table ${table.number}` : booking ? `Room — ${booking.guest_name}` : 'Take Away';
+          const booking  = order.booking_id ? db.prepare('SELECT r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?').get(order.booking_id) : null;
+          const tableName = table ? `Table ${table.number}` : booking ? `Room ${booking.room_number}` : 'Take Away';
           const paidAmt   = parseFloat(amount);
           const tenderedAmt = tendered ? parseFloat(tendered) : paidAmt;
           const changeAmt   = Math.max(0, tenderedAmt - paidAmt);

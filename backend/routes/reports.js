@@ -62,19 +62,24 @@ router.get('/profit', auth, (req, res) => {
 // Room revenue report
 router.get('/room-revenue', auth, (req, res) => {
   try {
-    const { from, to } = req.query;
-    const rows = db.prepare(`
+    const { from, to, cashier_id } = req.query;
+    let sql = `
       SELECT b.check_in_date as date, r.number as room_number,
              rt.name as room_type, b.guest_name, b.num_nights,
-             b.rate_per_night, b.room_charge, b.status
+             b.rate_per_night, b.room_charge, b.status,
+             u.first_name || ' ' || u.last_name as checked_in_by
       FROM bookings b
       JOIN rooms r ON r.id=b.room_id
       LEFT JOIN room_types rt ON rt.id=r.room_type_id
-      WHERE (? IS NULL OR b.check_in_date >= ?)
-      AND (? IS NULL OR b.check_in_date <= ?)
-      ORDER BY b.created_at DESC
-    `).all(from || null, from || null, to || null, to || null);
-    res.json(rows);
+      LEFT JOIN users u ON u.id=b.created_by
+      WHERE 1=1
+    `;
+    const params = [];
+    if (from)       { sql += ' AND b.check_in_date >= ?'; params.push(from); }
+    if (to)         { sql += ' AND b.check_in_date <= ?'; params.push(to); }
+    if (cashier_id) { sql += ' AND b.created_by = ?';     params.push(cashier_id); }
+    sql += ' ORDER BY b.created_at DESC';
+    res.json(db.prepare(sql).all(...params));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

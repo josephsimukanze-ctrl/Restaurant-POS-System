@@ -71,7 +71,7 @@ router.post('/', auth, (req, res) => {
 
     db.transaction(() => {
       const totalAmount = items.reduce((sum, i) => sum + parseFloat(i.total_cost || 0), 0);
-      const grnNumber   = 'GRN-' + Date.now();
+      const grnNumber = require('../config/numberGen').generateNumber('GRN', 'grn');
 
       const grnInfo = db.prepare(`
         INSERT INTO grn (grn_number, supplier_id, date, total_amount, notes, created_by, sync_id)

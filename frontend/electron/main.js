@@ -159,6 +159,22 @@ function createWindow() {
     log('page loaded OK');
     mainWindow.show();
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
+
+    // Set dynamic title from settings
+    http.get('http://localhost:5000/api/settings', (res) => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        try {
+          const s        = JSON.parse(data);
+          const company  = s.company_name    || '';
+          const tagline  = s.company_tagline || '';
+          const parts    = [company, tagline, 'Management System'].filter(Boolean);
+          const suffix   = parts.join(' - ');
+          mainWindow.setTitle(suffix ? `SIDAN Hub  |  ${suffix}` : 'SIDAN Hub');
+        } catch (_) {}
+      });
+    }).on('error', () => {});
   });
 
   mainWindow.webContents.on('did-fail-load', (_e, code, desc) => {

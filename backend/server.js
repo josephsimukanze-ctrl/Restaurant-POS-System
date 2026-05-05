@@ -16,6 +16,9 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.set('io', io);
 
+// Initialise number generator (sequence counters stored in settings table)
+require('./config/numberGen').init(require('./config/database'));
+
 // Tenant middleware (multi-tenant web mode)
 app.use(require('./middleware/tenant'));
 

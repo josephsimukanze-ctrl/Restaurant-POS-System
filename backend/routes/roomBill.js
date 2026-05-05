@@ -45,20 +45,28 @@ router.get('/:bookingId', auth, (req, res) => {
     const grandTotal   = booking.room_charge + totalFood + totalBar;
 
     const payments = db.prepare('SELECT * FROM payments WHERE booking_id=?').all(req.params.bookingId);
-    const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+
+    // Also count payments already made against individual room service orders
+    const orderIds = orders.map(o => o.id);
+    const orderPayments = orderIds.length > 0
+      ? db.prepare(`SELECT * FROM payments WHERE order_id IN (${orderIds.map(() => '?').join(',')})`).all(...orderIds)
+      : [];
+
+    const totalPaid = payments.reduce((s, p) => s + p.amount, 0)
+                    + orderPayments.reduce((s, p) => s + p.amount, 0);
 
     res.json({
       booking,
       dailySummary,
       totals: {
-        room_charge: booking.room_charge,
-        food_total:  totalFood,
-        bar_total:   totalBar,
-        grand_total: grandTotal,
-        total_paid:  totalPaid,
-        balance:     grandTotal - totalPaid
+        room_charge:    booking.room_charge,
+        food_total:     totalFood,
+        bar_total:      totalBar,
+        grand_total:    grandTotal,
+        total_paid:     totalPaid,
+        balance:        grandTotal - totalPaid
       },
-      payments
+      payments: [...payments, ...orderPayments]
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

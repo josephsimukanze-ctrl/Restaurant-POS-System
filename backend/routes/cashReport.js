@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
+const { generateNumber } = require('../config/numberGen');
 
 const getStatus = (diff) => {
   if (diff === 0)               return 'OK';
@@ -80,18 +81,14 @@ router.get('/daily', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// GET list of cashiers (users who have sales on a given date)
+// GET all active users for cashier selection
 router.get('/cashiers', auth, (req, res) => {
   try {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
     const rows = db.prepare(`
-      SELECT DISTINCT o.created_by AS id,
-             u.first_name || ' ' || u.last_name AS full_name
-      FROM orders o
-      JOIN users u ON u.id = o.created_by
-      WHERE DATE(o.created_at) = ? AND o.status != 'open'
-      ORDER BY u.first_name
-    `).all(date);
+      SELECT id, first_name || ' ' || last_name AS full_name
+      FROM users WHERE status = 'active' OR status IS NULL
+      ORDER BY first_name
+    `).all();
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -146,6 +143,18 @@ router.post('/', auth, (req, res) => {
       FROM cash_reports cr JOIN users u ON u.id = cr.cashier_id
       WHERE cr.date=? AND cr.cashier_id=?
     `).get(date, cashierId);
+
+    // Auto-create / update CR entry for the physical cash handed over
+    const cashierName = saved.cashier_name || 'Cashier';
+    const crSource    = `Cash Report — ${cashierName}`;
+    const existingCR  = db.prepare('SELECT id FROM cash_receipts WHERE source=? AND receipt_date=?').get(crSource, date);
+    if (existingCR) {
+      db.prepare("UPDATE cash_receipts SET amount=?, updated_at=datetime('now') WHERE id=?").run(count_, existingCR.id);
+    } else {
+      const crNumber = generateNumber('CR', 'cr');
+      db.prepare(`INSERT INTO cash_receipts (cr_number, source, amount, notes, receipt_date, created_by, sync_id) VALUES (?,?,?,?,?,?,?)`)
+        .run(crNumber, crSource, count_, 'Cash handover', date, req.user.id, randomUUID());
+    }
 
     res.status(201).json(saved);
   } catch (err) { res.status(500).json({ error: err.message }); }

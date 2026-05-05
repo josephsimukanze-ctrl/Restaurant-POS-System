@@ -205,13 +205,13 @@ export default function CashReport() {
       .finally(() => setLoading(false));
   }, [fromDate, toDate]);
 
-  const loadCashiers = (date) => {
-    axios.get(`${API}/cash-reports/cashiers?date=${date}`)
+  const loadCashiers = () => {
+    axios.get(`${API}/cash-reports/cashiers`)
       .then(r => setCashiers(r.data))
       .catch(() => {});
   };
 
-  useEffect(() => { loadReports(); }, []); // eslint-disable-line
+  useEffect(() => { loadReports(); loadCashiers(); }, []); // eslint-disable-line
 
   const handleDateChange = (field, val) => {
     const next = { from: fromDate, to: toDate, [field]: val };
@@ -224,7 +224,6 @@ export default function CashReport() {
     const d = todayStr();
     setFormDate(d);
     setEditTarget(null);
-    loadCashiers(d);
     // Default to current user
     setFormCashier({ id: user.id, full_name: `${user.firstName} ${user.lastName}` });
     setShowForm(true);
@@ -294,21 +293,19 @@ export default function CashReport() {
       {/* Form */}
       {showForm && formCashier && (
         <>
-          {/* Cashier selector if multiple on that date */}
-          {cashiers.length > 1 && (
-            <div style={{ background: '#fff', borderRadius: 12, padding: '14px 18px', marginBottom: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Cashier:</span>
-              <select value={formCashier.id} onChange={e => {
-                const c = cashiers.find(c => c.id === parseInt(e.target.value));
-                if (c) setFormCashier(c);
-              }} style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }}>
-                {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-              </select>
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
-              <input type="date" value={formDate} onChange={e => { setFormDate(e.target.value); loadCashiers(e.target.value); }}
-                style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
-            </div>
-          )}
+          {/* Cashier + date — always visible */}
+          <div style={{ background: '#fff', borderRadius: 12, padding: '14px 18px', marginBottom: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
+            <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
+              style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Cashier:</span>
+            <select value={formCashier.id} onChange={e => {
+              const c = cashiers.find(c => c.id === parseInt(e.target.value));
+              if (c) setFormCashier(c);
+            }} style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', minWidth: 180 }}>
+              {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+            </select>
+          </div>
           <ReportForm
             key={`${formDate}-${formCashier.id}`}
             date={formDate}
