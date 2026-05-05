@@ -30,8 +30,6 @@ import BarStockCount from './pages/bar/BarStockCount';
 
 // Stock
 import StoreInventory from './pages/stock/StoreInventory';
-import KitchenInventory from './pages/stock/KitchenInventory';
-import BarInventory from './pages/stock/BarInventory';
 import GRN from './pages/stock/GRN';
 import SIV from './pages/stock/SIV';
 
@@ -141,8 +139,6 @@ function AppRoutes() {
 
         {/* Stock */}
         <Route path="/stock/store" element={<StoreInventory />} />
-        <Route path="/stock/kitchen" element={<KitchenInventory />} />
-        <Route path="/stock/bar" element={<BarInventory />} />
         <Route path="/stock/grn" element={<GRN />} />
         <Route path="/stock/siv" element={<SIV />} />
 
