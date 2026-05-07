@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPrint } from 'react-icons/md';
+import { MdAdd, MdDelete, MdEdit, MdClose, MdSave, MdExpandMore, MdExpandLess, MdPrint, MdFileDownload } from 'react-icons/md';
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import { useLanguage } from '../../context/LanguageContext';
+import { toCSV, downloadCSV } from '../../utils/csv';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -282,6 +283,38 @@ export default function SIV() {
     }
   };
 
+  const exportCsv = async () => {
+    if (sivs.length === 0) { toast.warning('No SIVs to export'); return; }
+    try {
+      // Ensure we have line items for every visible SIV
+      const detailMap = { ...details };
+      const missing = sivs.filter(s => !detailMap[s.id]);
+      if (missing.length > 0) {
+        toast.info(`Loading details for ${missing.length} SIV${missing.length === 1 ? '' : 's'}...`);
+        const fetched = await Promise.all(missing.map(s =>
+          axios.get(`${API}/siv/${s.id}`).then(r => ({ id: s.id, data: r.data })).catch(() => ({ id: s.id, data: null }))
+        ));
+        for (const f of fetched) if (f.data) detailMap[f.id] = f.data;
+        setDetails(detailMap);
+      }
+
+      const headers = ['siv_number','date','from_location','to_location','notes','ingredient','unit','qty'];
+      const rows = [];
+      for (const s of sivs) {
+        const det = detailMap[s.id];
+        const items = det?.items || [];
+        if (items.length === 0) {
+          rows.push({ siv_number: s.siv_number, date: s.date, from_location: s.from_location || 'store', to_location: s.to_location, notes: s.notes || '', ingredient: '', unit: '', qty: '' });
+        } else {
+          for (const item of items) {
+            rows.push({ siv_number: s.siv_number, date: s.date, from_location: s.from_location || 'store', to_location: s.to_location, notes: s.notes || '', ingredient: item.ingredient_name, unit: item.unit, qty: parseFloat(item.qty).toFixed(3) });
+          }
+        }
+      }
+      downloadCSV(`siv_${fromDate}_to_${toDate}.csv`, toCSV(rows, headers));
+    } catch (err) { toast.error(err.response?.data?.error || 'Export failed'); }
+  };
+
   const deleteSiv = async (siv) => {
     if (!await confirm(`Delete ${siv.siv_number}? ${t('This will reverse all stock movements')}`, { confirmText: 'Delete', danger: true })) return;
     try {
@@ -326,6 +359,10 @@ export default function SIV() {
               </table>${footer()}</body></html>`);
           }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
             <MdPrint /> {t('Print')}
+          </button>
+          <button onClick={exportCsv} title="Export current SIVs to CSV"
+            style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            <MdFileDownload /> Export CSV
           </button>
           {!showForm && (
             <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>

@@ -508,6 +508,10 @@ function initTenantDb(db) {
       SET category_sync_id = (SELECT sync_id FROM menu_categories WHERE id = menu_items.category_id)
       WHERE category_sync_id IS NULL AND category_id IS NOT NULL
     `);
+
+    // Source tracking — null = manual, timestamp = bulk-imported via CSV
+    ensureColumn('ingredients', 'imported_at', 'TEXT');
+    ensureColumn('menu_items',  'imported_at', 'TEXT');
   } catch (err) {
     console.error('[migrations] Runtime migration failed:', err.message);
   }

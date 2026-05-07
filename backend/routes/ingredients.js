@@ -56,6 +56,30 @@ router.post('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Bulk delete must come before /:id to avoid being matched as id='bulk-imported'
+router.delete('/bulk-imported', auth, (req, res) => {
+  try {
+    const targets = db.prepare(`
+      SELECT id FROM ingredients
+      WHERE imported_at IS NOT NULL AND deleted_at IS NULL
+    `).all();
+
+    let deleted = 0;
+    db.transaction(() => {
+      for (const ing of targets) {
+        db.prepare(`
+          UPDATE ingredients
+          SET deleted_at = datetime('now'), synced = 0, updated_at = datetime('now')
+          WHERE id = ?
+        `).run(ing.id);
+        deleted++;
+      }
+    })();
+
+    res.json({ deleted });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 router.put('/:id', auth, (req, res) => {
   try {
     const { name, category_id, unit, reorder_level, status,
@@ -163,8 +187,8 @@ router.post('/import', auth, (req, res) => {
           INSERT INTO ingredients (name, category_id, category_sync_id, unit, reorder_level, status,
             avg_cost,
             opening_balance_store, opening_balance_kitchen, opening_balance_bar,
-            store_stock, kitchen_stock, bar_stock, sync_id)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            store_stock, kitchen_stock, bar_stock, sync_id, imported_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
         `).run(name, categoryId, categorySyncId, unit, reorder, status,
                cost,
                obStore, obKitchen, obBar,

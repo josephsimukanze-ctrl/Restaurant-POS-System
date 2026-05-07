@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdExpandMore, MdExpandLess } from 'react-icons/md';
+import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdExpandMore, MdExpandLess, MdFileDownload, MdDeleteSweep, MdPrint } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import CsvImportControls from '../../components/CsvImportControls';
+import { toCSV, downloadCSV } from '../../utils/csv';
+import { openPrint, a4, header, footer } from '../../utils/print';
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -115,8 +119,9 @@ function ModifierEditor({ menuItemId }) {
   );
 }
 
-const MENU_FILTER_DEFAULTS = { category: '', routes_to: '', status: '', bom: '' };
+const MENU_FILTER_DEFAULTS = { category: '', routes_to: '', status: '', bom: '', source: '' };
 const MENU_SORT_DEFAULT = { key: 'name', dir: 'asc' };
+const MENU_EXPORT_HEADERS = ['name','category','price','routes_to','description','status'];
 
 export default function MenuItems() {
   const [rows, setRows]             = useState([]);
@@ -179,6 +184,12 @@ export default function MenuItems() {
       if (!filters.bom) return true;
       const has = r.bom && r.bom.length > 0;
       return filters.bom === 'has' ? has : !has;
+    })
+    .filter(r => {
+      if (!filters.source) return true;
+      if (filters.source === 'imported') return !!r.imported_at;
+      if (filters.source === 'manual')   return !r.imported_at;
+      return true;
     });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -194,8 +205,81 @@ export default function MenuItems() {
     return sa < sb ? -1 * dir : sa > sb ? 1 * dir : 0;
   });
 
-  const filtersActive = search || filters.category || filters.routes_to || filters.status || filters.bom || sort.key !== 'name' || sort.dir !== 'asc';
+  const filtersActive = search || filters.category || filters.routes_to || filters.status || filters.bom || filters.source || sort.key !== 'name' || sort.dir !== 'asc';
   const resetFilters = () => { setSearch(''); setFilters(MENU_FILTER_DEFAULTS); setSort(MENU_SORT_DEFAULT); };
+
+  const exportCsv = () => {
+    const exportRows = sorted.map(r => ({
+      name: r.name,
+      category: r.category_name || '',
+      price: r.price ?? '',
+      routes_to: r.routes_to || '',
+      description: r.description || '',
+      status: r.status || '',
+    }));
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadCSV(`menu_items_${dateStr}.csv`, toCSV(exportRows, MENU_EXPORT_HEADERS));
+  };
+
+  const buildFilterLabel = () => {
+    const parts = [];
+    if (search) parts.push(`Search "${search}"`);
+    if (filters.category) {
+      const cat = categories.find(c => String(c.id) === String(filters.category));
+      if (cat) parts.push(`Category: ${cat.name}`);
+    }
+    if (filters.routes_to) parts.push(`Routes: ${filters.routes_to.charAt(0).toUpperCase()}${filters.routes_to.slice(1)}`);
+    if (filters.status)    parts.push(`Status: ${filters.status}`);
+    if (filters.bom)       parts.push(filters.bom === 'has' ? 'Has BOM' : 'No BOM');
+    if (filters.source)    parts.push(`Source: ${filters.source === 'manual' ? 'Manual' : 'Imported'}`);
+    return parts.length ? parts.join(' · ') : 'All menu items';
+  };
+
+  const printList = () => {
+    const total       = sorted.length;
+    const hasBomCount = sorted.filter(r => r.bom && r.bom.length > 0).length;
+    const noBomCount  = total - hasBomCount;
+    const avgPrice    = total ? sorted.reduce((s, r) => s + (parseFloat(r.price) || 0), 0) / total : 0;
+
+    const tbody = sorted.map((r, i) => `
+      <tr style="${i % 2 === 1 ? 'background:#fafafa' : ''}">
+        <td style="font-weight:600">${esc(r.name)}</td>
+        <td>${esc(r.category_name || '—')}</td>
+        <td style="text-align:right">$${parseFloat(r.price || 0).toFixed(2)}</td>
+        <td style="text-transform:capitalize">${esc(r.routes_to)}</td>
+        <td style="text-align:center">${r.bom && r.bom.length > 0 ? `${r.bom.length} item${r.bom.length === 1 ? '' : 's'}` : '<span style="color:#dc2626">No BOM</span>'}</td>
+        <td>${esc(r.status)}</td>
+      </tr>`).join('');
+
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Menu Items</title><style>${a4}</style></head><body>
+      ${header('Menu Items', 'Setup', esc(buildFilterLabel()))}
+      <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><div class="stat-lbl">Total</div><div class="stat-val">${total}</div></div>
+        <div class="stat"><div class="stat-lbl">Has BOM</div><div class="stat-val" style="color:#15803d">${hasBomCount}</div></div>
+        <div class="stat"><div class="stat-lbl">No BOM</div><div class="stat-val" style="color:#dc2626">${noBomCount}</div></div>
+        <div class="stat"><div class="stat-lbl">Avg Price</div><div class="stat-val">$${avgPrice.toFixed(2)}</div></div>
+      </div>
+      <table>
+        <thead><tr>
+          <th>Name</th><th>Category</th><th style="text-align:right">Price</th>
+          <th>Routes To</th><th style="text-align:center">BOM</th><th>Status</th>
+        </tr></thead>
+        <tbody>${tbody || `<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:20px">No menu items to print</td></tr>`}</tbody>
+      </table>
+      ${footer()}
+    </body></html>`);
+  };
+
+  const importedCount = rows.filter(r => r.imported_at).length;
+  const deleteAllImported = async () => {
+    const typed = window.prompt(`This will delete ALL ${importedCount} imported menu items (soft delete — recoverable). Type DELETE to confirm:`);
+    if (typed !== 'DELETE') { if (typed !== null) toast.warning('Cancelled — confirmation did not match'); return; }
+    try {
+      const r = await axios.delete(`${API}/menu-items/bulk-imported`);
+      toast.success(`Deleted ${r.data.deleted} imported menu item${r.data.deleted === 1 ? '' : 's'}`);
+      load();
+    } catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
+  };
 
   const selectStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', background: '#fff', cursor: 'pointer', minWidth: 140 };
 
@@ -207,6 +291,12 @@ export default function MenuItems() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Menu Items</h2>
         <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={printList} title="Print current view" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={exportCsv} title="Export current view to CSV" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdFileDownload /> Export CSV
+          </button>
           <CsvImportControls
             sampleFilename="menu_items_sample.csv"
             sampleHeaders={['name','category','price','routes_to','description','status']}
@@ -249,6 +339,11 @@ export default function MenuItems() {
           <option value="has">Has BOM</option>
           <option value="none">No BOM</option>
         </select>
+        <select value={filters.source} onChange={e => setFilters(p => ({ ...p, source: e.target.value }))} style={selectStyle}>
+          <option value="">All Sources</option>
+          <option value="manual">Manual</option>
+          <option value="imported">Imported</option>
+        </select>
         <select value={`${sort.key}:${sort.dir}`} onChange={e => { const [key, dir] = e.target.value.split(':'); setSort({ key, dir }); }} style={selectStyle}>
           <option value="name:asc">Name (A→Z)</option>
           <option value="name:desc">Name (Z→A)</option>
@@ -261,6 +356,11 @@ export default function MenuItems() {
         {filtersActive && (
           <button onClick={resetFilters} style={{ padding: '9px 14px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Reset Filters
+          </button>
+        )}
+        {filters.source === 'imported' && importedCount > 0 && (
+          <button onClick={deleteAllImported} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 14px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdDeleteSweep /> Delete All {importedCount} Imported
           </button>
         )}
       </div>

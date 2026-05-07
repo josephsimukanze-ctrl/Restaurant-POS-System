@@ -48,6 +48,30 @@ router.post('/', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Bulk delete must come before /:id to avoid being matched as id='bulk-imported'
+router.delete('/bulk-imported', auth, (req, res) => {
+  try {
+    const targets = db.prepare(`
+      SELECT id FROM menu_items
+      WHERE imported_at IS NOT NULL AND deleted_at IS NULL
+    `).all();
+
+    let deleted = 0;
+    db.transaction(() => {
+      for (const mi of targets) {
+        db.prepare(`
+          UPDATE menu_items
+          SET deleted_at = datetime('now'), synced = 0, updated_at = datetime('now')
+          WHERE id = ?
+        `).run(mi.id);
+        deleted++;
+      }
+    })();
+
+    res.json({ deleted });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 router.put('/:id', auth, (req, res) => {
   try {
     const { name, category_id, price, routes_to, description, status } = req.body;
@@ -117,8 +141,8 @@ router.post('/import', auth, (req, res) => {
         const status = (row.status || 'Active').trim();
 
         db.prepare(`
-          INSERT INTO menu_items (name, category_id, category_sync_id, price, routes_to, description, status, sync_id)
-          VALUES (?,?,?,?,?,?,?,?)
+          INSERT INTO menu_items (name, category_id, category_sync_id, price, routes_to, description, status, sync_id, imported_at)
+          VALUES (?,?,?,?,?,?,?,?,datetime('now'))
         `).run(name, categoryId, categorySyncId, price, routesTo, description, status, randomUUID());
 
         inserted++;

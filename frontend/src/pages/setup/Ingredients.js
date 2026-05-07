@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdArrowUpward, MdArrowDownward } from 'react-icons/md';
+import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdArrowUpward, MdArrowDownward, MdFileDownload, MdDeleteSweep, MdPrint } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import CsvImportControls from '../../components/CsvImportControls';
+import { toCSV, downloadCSV } from '../../utils/csv';
+import { openPrint, a4, header, footer } from '../../utils/print';
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -14,8 +18,9 @@ const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
 
-const FILTER_DEFAULTS = { category: '', status: '', stockLevel: '' };
+const FILTER_DEFAULTS = { category: '', status: '', stockLevel: '', source: '' };
 const SORT_DEFAULT = { key: 'name', dir: 'asc' };
+const EXPORT_HEADERS = ['name','category','unit','reorder_level','opening_cost_price','opening_balance_store','opening_balance_kitchen','opening_balance_bar','status'];
 
 export default function Ingredients() {
   const [rows, setRows]           = useState([]);
@@ -80,11 +85,19 @@ export default function Ingredients() {
     return true;
   };
 
+  const matchesSource = (r) => {
+    if (!filters.source) return true;
+    if (filters.source === 'imported') return !!r.imported_at;
+    if (filters.source === 'manual')   return !r.imported_at;
+    return true;
+  };
+
   const filtered = rows
     .filter(r => r.name.toLowerCase().includes(search.toLowerCase()))
     .filter(r => !filters.category || String(r.category_id) === String(filters.category))
     .filter(r => !filters.status   || r.status === filters.status)
-    .filter(matchesStock);
+    .filter(matchesStock)
+    .filter(matchesSource);
 
   const sorted = [...filtered].sort((a, b) => {
     const dir = sort.dir === 'asc' ? 1 : -1;
@@ -106,8 +119,85 @@ export default function Ingredients() {
     setSort(p => p.key === key ? { key, dir: p.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
   };
 
-  const filtersActive = search || filters.category || filters.status || filters.stockLevel || sort.key !== 'name' || sort.dir !== 'asc';
+  const filtersActive = search || filters.category || filters.status || filters.stockLevel || filters.source || sort.key !== 'name' || sort.dir !== 'asc';
   const resetFilters = () => { setSearch(''); setFilters(FILTER_DEFAULTS); setSort(SORT_DEFAULT); };
+
+  const exportCsv = () => {
+    const exportRows = sorted.map(r => ({
+      name: r.name,
+      category: r.category_name || '',
+      unit: r.unit || '',
+      reorder_level: r.reorder_level ?? '',
+      opening_cost_price: r.avg_cost ?? '',
+      opening_balance_store: r.opening_balance_store ?? '',
+      opening_balance_kitchen: r.opening_balance_kitchen ?? '',
+      opening_balance_bar: r.opening_balance_bar ?? '',
+      status: r.status || '',
+    }));
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadCSV(`ingredients_${dateStr}.csv`, toCSV(exportRows, EXPORT_HEADERS));
+  };
+
+  const buildFilterLabel = () => {
+    const parts = [];
+    if (search) parts.push(`Search "${search}"`);
+    if (filters.category) {
+      const cat = categories.find(c => String(c.id) === String(filters.category));
+      if (cat) parts.push(`Category: ${cat.name}`);
+    }
+    if (filters.status)     parts.push(`Status: ${filters.status}`);
+    if (filters.stockLevel) parts.push(`Stock: ${{ low: 'Low', out: 'Out of Stock', in: 'In Stock' }[filters.stockLevel]}`);
+    if (filters.source)     parts.push(`Source: ${filters.source === 'manual' ? 'Manual' : 'Imported'}`);
+    return parts.length ? parts.join(' · ') : 'All ingredients';
+  };
+
+  const printList = () => {
+    const total      = sorted.length;
+    const lowCount   = sorted.filter(r => r.reorder_level > 0 && (r.store_stock || 0) <= r.reorder_level && ((r.store_stock || 0) + (r.kitchen_stock || 0) + (r.bar_stock || 0)) > 0).length;
+    const outCount   = sorted.filter(r => ((r.store_stock || 0) + (r.kitchen_stock || 0) + (r.bar_stock || 0)) === 0).length;
+
+    const tbody = sorted.map((r, i) => `
+      <tr style="${i % 2 === 1 ? 'background:#fafafa' : ''}">
+        <td style="font-weight:600">${esc(r.name)}</td>
+        <td>${esc(r.category_name || '—')}</td>
+        <td>${esc(r.unit)}</td>
+        <td style="text-align:right">$${(r.avg_cost || 0).toFixed(4)}</td>
+        <td style="text-align:right">${(r.store_stock   || 0).toFixed(2)}</td>
+        <td style="text-align:right">${(r.kitchen_stock || 0).toFixed(2)}</td>
+        <td style="text-align:right">${(r.bar_stock     || 0).toFixed(2)}</td>
+        <td style="text-align:right">${r.reorder_level || '—'}</td>
+        <td>${esc(r.status)}</td>
+      </tr>`).join('');
+
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ingredients</title><style>${a4}</style></head><body>
+      ${header('Ingredients', 'Setup', esc(buildFilterLabel()))}
+      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="stat-lbl">Total</div><div class="stat-val">${total}</div></div>
+        <div class="stat"><div class="stat-lbl">Low Stock</div><div class="stat-val" style="color:#f97316">${lowCount}</div></div>
+        <div class="stat"><div class="stat-lbl">Out of Stock</div><div class="stat-val" style="color:#dc2626">${outCount}</div></div>
+      </div>
+      <table>
+        <thead><tr>
+          <th>Name</th><th>Category</th><th>Unit</th><th style="text-align:right">Avg Cost</th>
+          <th style="text-align:right">Store</th><th style="text-align:right">Kitchen</th><th style="text-align:right">Bar</th>
+          <th style="text-align:right">Reorder</th><th>Status</th>
+        </tr></thead>
+        <tbody>${tbody || `<tr><td colspan="9" style="text-align:center;color:#9ca3af;padding:20px">No ingredients to print</td></tr>`}</tbody>
+      </table>
+      ${footer()}
+    </body></html>`);
+  };
+
+  const importedCount = rows.filter(r => r.imported_at).length;
+  const deleteAllImported = async () => {
+    const typed = window.prompt(`This will delete ALL ${importedCount} imported ingredients (soft delete — recoverable). Type DELETE to confirm:`);
+    if (typed !== 'DELETE') { if (typed !== null) toast.warning('Cancelled — confirmation did not match'); return; }
+    try {
+      const r = await axios.delete(`${API}/ingredients/bulk-imported`);
+      toast.success(`Deleted ${r.data.deleted} imported ingredient${r.data.deleted === 1 ? '' : 's'}`);
+      load();
+    } catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
+  };
 
   const SORT_COLS = [
     { key: 'name',          label: 'Name' },
@@ -129,6 +219,12 @@ export default function Ingredients() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Ingredients</h2>
         <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={printList} title="Print current view" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdPrint /> Print
+          </button>
+          <button onClick={exportCsv} title="Export current view to CSV" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdFileDownload /> Export CSV
+          </button>
           <CsvImportControls
             sampleFilename="ingredients_sample.csv"
             sampleHeaders={['name','category','unit','reorder_level','opening_cost_price','opening_balance_store','opening_balance_kitchen','opening_balance_bar','status']}
@@ -167,9 +263,19 @@ export default function Ingredients() {
           <option value="out">Out of Stock</option>
           <option value="in">In Stock</option>
         </select>
+        <select value={filters.source} onChange={e => setFilters(p => ({ ...p, source: e.target.value }))} style={selectStyle}>
+          <option value="">All Sources</option>
+          <option value="manual">Manual</option>
+          <option value="imported">Imported</option>
+        </select>
         {filtersActive && (
           <button onClick={resetFilters} style={{ padding: '9px 14px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Reset Filters
+          </button>
+        )}
+        {filters.source === 'imported' && importedCount > 0 && (
+          <button onClick={deleteAllImported} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 14px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <MdDeleteSweep /> Delete All {importedCount} Imported
           </button>
         )}
       </div>
