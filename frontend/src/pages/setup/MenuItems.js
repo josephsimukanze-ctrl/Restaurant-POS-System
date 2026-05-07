@@ -3,6 +3,7 @@ import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdExpandMore, MdExpandLess } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
+import CsvImportControls from '../../components/CsvImportControls';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -173,9 +174,22 @@ export default function MenuItems() {
       {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Menu Items</h2>
-        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-          <MdAdd /> Add Menu Item
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <CsvImportControls
+            sampleFilename="menu_items_sample.csv"
+            sampleHeaders={['name','category','price','routes_to','description','status']}
+            sampleRows={[
+              { name: 'Tibs',         category: 'Food',      price: 250, routes_to: 'kitchen', description: 'Beef tibs with onion', status: 'Active' },
+              { name: 'Castle 750ml', category: 'Drinks',    price: 150, routes_to: 'bar',     description: '',                     status: 'Active' },
+              { name: 'Coffee',       category: 'Beverages', price: 40,  routes_to: 'kitchen', description: '',                     status: 'Active' },
+            ]}
+            importEndpoint={`${API}/menu-items/import`}
+            onImported={load}
+          />
+          <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <MdAdd /> Add Menu Item
+          </button>
+        </div>
       </div>
 
       <div style={{ position: 'relative', marginBottom: 20, maxWidth: 320 }}>

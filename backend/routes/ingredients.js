@@ -111,4 +111,77 @@ router.delete('/:id', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+const VALID_UNITS = ['kg','g','L','ml','pcs','bottle','box','bag','bunch'];
+
+router.post('/import', auth, (req, res) => {
+  try {
+    const { rows } = req.body;
+    if (!Array.isArray(rows)) return res.status(400).json({ error: 'rows array required' });
+
+    const skipped = [];
+    let inserted = 0;
+    const seen = new Set();
+
+    db.transaction(() => {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowNum = i + 2; // header is row 1, first data row is row 2
+        const name = (row.name || '').trim();
+
+        if (!name) { skipped.push({ row: rowNum, name: '', reason: 'Name is required', original: row }); continue; }
+
+        const key = name.toLowerCase();
+        if (seen.has(key)) { skipped.push({ row: rowNum, name, reason: 'Duplicate in CSV', original: row }); continue; }
+        seen.add(key);
+
+        const exists = db.prepare('SELECT id FROM ingredients WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL').get(name);
+        if (exists) { skipped.push({ row: rowNum, name, reason: 'Already exists', original: row }); continue; }
+
+        let categoryId = null, categorySyncId = null;
+        const categoryName = (row.category || '').trim();
+        if (categoryName) {
+          const cat = db.prepare('SELECT id, sync_id FROM ingredient_categories WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL').get(categoryName);
+          if (!cat) { skipped.push({ row: rowNum, name, reason: `Category "${categoryName}" not found`, original: row }); continue; }
+          categoryId = cat.id;
+          categorySyncId = cat.sync_id;
+        }
+
+        const unit = (row.unit || 'kg').trim();
+        if (!VALID_UNITS.includes(unit)) {
+          skipped.push({ row: rowNum, name, reason: `Unit "${unit}" not valid (use ${VALID_UNITS.join(', ')})`, original: row });
+          continue;
+        }
+
+        const reorder   = parseFloat(row.reorder_level         || 0) || 0;
+        const cost      = parseFloat(row.opening_cost_price    || 0) || 0;
+        const obStore   = parseFloat(row.opening_balance_store || 0) || 0;
+        const obKitchen = parseFloat(row.opening_balance_kitchen || 0) || 0;
+        const obBar     = parseFloat(row.opening_balance_bar   || 0) || 0;
+        const status    = (row.status || 'Active').trim();
+
+        const info = db.prepare(`
+          INSERT INTO ingredients (name, category_id, category_sync_id, unit, reorder_level, status,
+            avg_cost,
+            opening_balance_store, opening_balance_kitchen, opening_balance_bar,
+            store_stock, kitchen_stock, bar_stock, sync_id)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        `).run(name, categoryId, categorySyncId, unit, reorder, status,
+               cost,
+               obStore, obKitchen, obBar,
+               obStore, obKitchen, obBar,
+               randomUUID());
+
+        const id = info.lastInsertRowid;
+        if (obStore   > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'store',   'opening_balance', obStore,   'Opening balance (CSV import)');
+        if (obKitchen > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'kitchen', 'opening_balance', obKitchen, 'Opening balance (CSV import)');
+        if (obBar     > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'bar',     'opening_balance', obBar,     'Opening balance (CSV import)');
+
+        inserted++;
+      }
+    })();
+
+    res.json({ inserted, skipped });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;

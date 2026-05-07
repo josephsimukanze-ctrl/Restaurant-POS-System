@@ -69,4 +69,64 @@ router.delete('/:id', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+const VALID_ROUTES = ['kitchen','bar','both'];
+
+router.post('/import', auth, (req, res) => {
+  try {
+    const { rows } = req.body;
+    if (!Array.isArray(rows)) return res.status(400).json({ error: 'rows array required' });
+
+    const skipped = [];
+    let inserted = 0;
+    const seen = new Set();
+
+    db.transaction(() => {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowNum = i + 2;
+        const name = (row.name || '').trim();
+
+        if (!name) { skipped.push({ row: rowNum, name: '', reason: 'Name is required', original: row }); continue; }
+
+        const key = name.toLowerCase();
+        if (seen.has(key)) { skipped.push({ row: rowNum, name, reason: 'Duplicate in CSV', original: row }); continue; }
+        seen.add(key);
+
+        const exists = db.prepare('SELECT id FROM menu_items WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL').get(name);
+        if (exists) { skipped.push({ row: rowNum, name, reason: 'Already exists', original: row }); continue; }
+
+        const price = parseFloat(row.price || 0) || 0;
+        if (price <= 0) { skipped.push({ row: rowNum, name, reason: 'Price must be greater than 0', original: row }); continue; }
+
+        let categoryId = null, categorySyncId = null;
+        const categoryName = (row.category || '').trim();
+        if (categoryName) {
+          const cat = db.prepare('SELECT id, sync_id FROM menu_categories WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL').get(categoryName);
+          if (!cat) { skipped.push({ row: rowNum, name, reason: `Category "${categoryName}" not found`, original: row }); continue; }
+          categoryId = cat.id;
+          categorySyncId = cat.sync_id;
+        }
+
+        const routesTo = (row.routes_to || 'kitchen').trim().toLowerCase();
+        if (!VALID_ROUTES.includes(routesTo)) {
+          skipped.push({ row: rowNum, name, reason: `Routes_to "${routesTo}" must be kitchen, bar, or both`, original: row });
+          continue;
+        }
+
+        const description = (row.description || '').trim();
+        const status = (row.status || 'Active').trim();
+
+        db.prepare(`
+          INSERT INTO menu_items (name, category_id, category_sync_id, price, routes_to, description, status, sync_id)
+          VALUES (?,?,?,?,?,?,?,?)
+        `).run(name, categoryId, categorySyncId, price, routesTo, description, status, randomUUID());
+
+        inserted++;
+      }
+    })();
+
+    res.json({ inserted, skipped });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;

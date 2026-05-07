@@ -3,6 +3,7 @@ import axios from 'axios';
 import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
+import CsvImportControls from '../../components/CsvImportControls';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -74,9 +75,22 @@ export default function Ingredients() {
       {ConfirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, position: 'sticky', top: 0, zIndex: 10, background: '#f1f5f9', paddingBottom: 12 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: '#0d1b4b' }}>Ingredients</h2>
-        <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-          <MdAdd /> Add Ingredient
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <CsvImportControls
+            sampleFilename="ingredients_sample.csv"
+            sampleHeaders={['name','category','unit','reorder_level','opening_cost_price','opening_balance_store','opening_balance_kitchen','opening_balance_bar','status']}
+            sampleRows={[
+              { name: 'Beef Meat',   category: 'Meat',   unit: 'kg',     reorder_level: 2,    opening_cost_price: 170, opening_balance_store: 3,  opening_balance_kitchen: 0, opening_balance_bar: 0,  status: 'Active' },
+              { name: 'Castle 750ml',category: 'Drinks', unit: 'bottle', reorder_level: 12,   opening_cost_price: 275, opening_balance_store: 24, opening_balance_kitchen: 0, opening_balance_bar: 26, status: 'Active' },
+              { name: 'Berbere',     category: 'Spices', unit: 'kg',     reorder_level: 0.3,  opening_cost_price: 143, opening_balance_store: 1,  opening_balance_kitchen: 1, opening_balance_bar: 0,  status: 'Active' },
+            ]}
+            importEndpoint={`${API}/ingredients/import`}
+            onImported={load}
+          />
+          <button onClick={openAdd} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <MdAdd /> Add Ingredient
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
