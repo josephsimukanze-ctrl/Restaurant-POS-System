@@ -132,6 +132,18 @@ async function pull(vpsUrl) {
         }
       }
     }
+
+    // Re-resolve category_id from category_sync_id (local IDs differ across devices)
+    _db.exec(`
+      UPDATE ingredients
+      SET category_id = (SELECT id FROM ingredient_categories WHERE sync_id = ingredients.category_sync_id)
+      WHERE category_sync_id IS NOT NULL
+    `);
+    _db.exec(`
+      UPDATE menu_items
+      SET category_id = (SELECT id FROM menu_categories WHERE sync_id = menu_items.category_sync_id)
+      WHERE category_sync_id IS NOT NULL
+    `);
   })();
   _db.pragma('foreign_keys = ON');
 

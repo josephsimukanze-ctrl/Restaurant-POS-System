@@ -8,7 +8,9 @@ router.get('/', auth, (req, res) => {
     const rows = db.prepare(`
       SELECT i.*, ic.name as category_name
       FROM ingredients i
-      LEFT JOIN ingredient_categories ic ON ic.id = i.category_id
+      LEFT JOIN ingredient_categories ic
+        ON (i.category_sync_id IS NOT NULL AND ic.sync_id = i.category_sync_id)
+        OR (i.category_sync_id IS NULL AND ic.id = i.category_id)
       WHERE i.deleted_at IS NULL
       ORDER BY i.name
     `).all();
@@ -27,13 +29,17 @@ router.post('/', auth, (req, res) => {
     const obBar      = parseFloat(opening_balance_bar     || 0);
     const avgCost    = parseFloat(opening_cost_price      || 0);
 
+    const categorySyncId = category_id
+      ? (db.prepare('SELECT sync_id FROM ingredient_categories WHERE id = ?').get(category_id)?.sync_id || null)
+      : null;
+
     const info = db.prepare(`
-      INSERT INTO ingredients (name, category_id, unit, location, reorder_level,
+      INSERT INTO ingredients (name, category_id, category_sync_id, unit, location, reorder_level,
         avg_cost,
         opening_balance_store, opening_balance_kitchen, opening_balance_bar,
         store_stock, kitchen_stock, bar_stock, sync_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `).run(name, category_id || null, unit || 'kg', location || 'store',
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(name, category_id || null, categorySyncId, unit || 'kg', location || 'store',
            parseFloat(reorder_level || 0),
            avgCost,
            obStore, obKitchen, obBar,
@@ -52,11 +58,48 @@ router.post('/', auth, (req, res) => {
 
 router.put('/:id', auth, (req, res) => {
   try {
-    const { name, category_id, unit, reorder_level, status } = req.body;
+    const { name, category_id, unit, reorder_level, status,
+            opening_cost_price,
+            opening_balance_store, opening_balance_kitchen, opening_balance_bar } = req.body;
+
+    const cur = db.prepare('SELECT * FROM ingredients WHERE id=?').get(req.params.id);
+    if (!cur) return res.status(404).json({ error: 'Ingredient not found' });
+
+    const categorySyncId = category_id
+      ? (db.prepare('SELECT sync_id FROM ingredient_categories WHERE id = ?').get(category_id)?.sync_id || null)
+      : null;
+
+    const num = (v, fallback) => (v === undefined || v === '' || v === null) ? fallback : parseFloat(v);
+    const newAvgCost = num(opening_cost_price, cur.avg_cost);
+    const newOBStore   = num(opening_balance_store,   cur.opening_balance_store);
+    const newOBKitchen = num(opening_balance_kitchen, cur.opening_balance_kitchen);
+    const newOBBar     = num(opening_balance_bar,     cur.opening_balance_bar);
+
+    const dStore   = newOBStore   - (cur.opening_balance_store   || 0);
+    const dKitchen = newOBKitchen - (cur.opening_balance_kitchen || 0);
+    const dBar     = newOBBar     - (cur.opening_balance_bar     || 0);
+
     db.prepare(`
-      UPDATE ingredients SET name=?, category_id=?, unit=?, reorder_level=?, status=?, updated_at=datetime('now')
+      UPDATE ingredients SET
+        name=?, category_id=?, category_sync_id=?, unit=?, reorder_level=?, status=?,
+        avg_cost=?,
+        opening_balance_store=?, opening_balance_kitchen=?, opening_balance_bar=?,
+        store_stock = store_stock + ?, kitchen_stock = kitchen_stock + ?, bar_stock = bar_stock + ?,
+        synced=0, updated_at=datetime('now')
       WHERE id=?
-    `).run(name, category_id || null, unit, parseFloat(reorder_level || 0), status || 'Active', req.params.id);
+    `).run(
+      name, category_id || null, categorySyncId, unit, parseFloat(reorder_level || 0), status || 'Active',
+      newAvgCost,
+      newOBStore, newOBKitchen, newOBBar,
+      dStore, dKitchen, dBar,
+      req.params.id
+    );
+
+    const id = parseInt(req.params.id, 10);
+    if (dStore   !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'store',   'adjustment', dStore,   'Opening balance edit');
+    if (dKitchen !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'kitchen', 'adjustment', dKitchen, 'Opening balance edit');
+    if (dBar     !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'bar',     'adjustment', dBar,     'Opening balance edit');
+
     res.json({ message: 'Updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

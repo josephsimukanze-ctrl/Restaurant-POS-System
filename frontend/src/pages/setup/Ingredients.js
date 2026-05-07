@@ -30,7 +30,17 @@ export default function Ingredients() {
 
   const openAdd  = () => { setForm(EMPTY); setEditing(null); setShowModal(true); };
   const openEdit = (row) => {
-    setForm({ name: row.name, category_id: row.category_id || '', unit: row.unit, reorder_level: row.reorder_level || '', opening_cost_price: '', opening_balance_store: '', opening_balance_kitchen: '', opening_balance_bar: '', status: row.status });
+    setForm({
+      name: row.name,
+      category_id: row.category_id || '',
+      unit: row.unit,
+      reorder_level: row.reorder_level ?? '',
+      opening_cost_price: row.avg_cost ?? '',
+      opening_balance_store: row.opening_balance_store ?? '',
+      opening_balance_kitchen: row.opening_balance_kitchen ?? '',
+      opening_balance_bar: row.opening_balance_bar ?? '',
+      status: row.status,
+    });
     setEditing(row.id); setShowModal(true);
   };
 
@@ -154,35 +164,35 @@ export default function Ingredients() {
                 <input type="number" min="0" step="0.01" style={inputStyle} {...f('reorder_level')} placeholder="0" />
               </div>
 
-              {!editing && (
-                <>
-                  <div style={{ gridColumn: '1/-1' }}>
-                    <div style={{ height: 1, background: '#e2e8f0', margin: '4px 0 8px' }} />
-                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#374151' }}>Opening Cost & Balance</p>
-                    <p style={{ margin: '2px 0 0', fontSize: 12, color: '#94a3b8' }}>Current cost price and stock on hand before the system starts</p>
-                  </div>
-                  <div style={{ gridColumn: '1/-1' }}>
-                    <label style={labelStyle}>Opening Cost Price (per unit) *</label>
-                    <input type="number" min="0" step="0.0001" style={inputStyle} {...f('opening_cost_price')} placeholder="e.g. 3.00" />
-                    <p style={{ margin: '4px 0 0', fontSize: 11, color: '#94a3b8' }}>This becomes the initial average cost. Updated automatically by GRN.</p>
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Store Opening Balance</label>
-                    <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_store')} placeholder="0" />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Kitchen Opening Balance</label>
-                    <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_kitchen')} placeholder="0" />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Bar Opening Balance</label>
-                    <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_bar')} placeholder="0" />
-                  </div>
-                </>
-              )}
+              <div style={{ gridColumn: '1/-1' }}>
+                <div style={{ height: 1, background: '#e2e8f0', margin: '4px 0 8px' }} />
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#374151' }}>Opening Cost & Balance</p>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: '#94a3b8' }}>
+                  {editing
+                    ? 'Adjust opening cost or stock. Changes update current stock by the difference.'
+                    : 'Current cost price and stock on hand before the system starts'}
+                </p>
+              </div>
+              <div style={{ gridColumn: '1/-1' }}>
+                <label style={labelStyle}>Opening Cost Price (per unit){editing ? '' : ' *'}</label>
+                <input type="number" min="0" step="0.0001" style={inputStyle} {...f('opening_cost_price')} placeholder="e.g. 3.00" />
+                <p style={{ margin: '4px 0 0', fontSize: 11, color: '#94a3b8' }}>This becomes the initial average cost. Updated automatically by GRN.</p>
+              </div>
+              <div>
+                <label style={labelStyle}>Store Opening Balance</label>
+                <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_store')} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelStyle}>Kitchen Opening Balance</label>
+                <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_kitchen')} placeholder="0" />
+              </div>
+              <div>
+                <label style={labelStyle}>Bar Opening Balance</label>
+                <input type="number" min="0" step="0.01" style={inputStyle} {...f('opening_balance_bar')} placeholder="0" />
+              </div>
 
               {editing && (
-                <div>
+                <div style={{ gridColumn: '1/-1' }}>
                   <label style={labelStyle}>Status</label>
                   <select style={inputStyle} {...f('status')}>
                     <option>Active</option>
