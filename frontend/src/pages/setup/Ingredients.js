@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch } from 'react-icons/md';
+import { MdAdd, MdEdit, MdDelete, MdClose, MdSearch, MdArrowUpward, MdArrowDownward } from 'react-icons/md';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import CsvImportControls from '../../components/CsvImportControls';
@@ -14,10 +14,15 @@ const inputStyle = { width: '100%', padding: '9px 12px', border: '1.5px solid #e
 const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
 
 
+const FILTER_DEFAULTS = { category: '', status: '', stockLevel: '' };
+const SORT_DEFAULT = { key: 'name', dir: 'asc' };
+
 export default function Ingredients() {
   const [rows, setRows]           = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch]       = useState('');
+  const [filters, setFilters]     = useState(FILTER_DEFAULTS);
+  const [sort, setSort]           = useState(SORT_DEFAULT);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing]     = useState(null);
   const [form, setForm]           = useState(EMPTY);
@@ -66,9 +71,57 @@ export default function Ingredients() {
     catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
   };
 
-  const filtered = rows.filter(r =>
-    r.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const matchesStock = (r) => {
+    if (!filters.stockLevel) return true;
+    const total = (r.store_stock || 0) + (r.kitchen_stock || 0) + (r.bar_stock || 0);
+    if (filters.stockLevel === 'low')   return r.reorder_level > 0 && (r.store_stock || 0) <= r.reorder_level && total > 0;
+    if (filters.stockLevel === 'out')   return total === 0;
+    if (filters.stockLevel === 'in')    return total > 0;
+    return true;
+  };
+
+  const filtered = rows
+    .filter(r => r.name.toLowerCase().includes(search.toLowerCase()))
+    .filter(r => !filters.category || String(r.category_id) === String(filters.category))
+    .filter(r => !filters.status   || r.status === filters.status)
+    .filter(matchesStock);
+
+  const sorted = [...filtered].sort((a, b) => {
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    const va = a[sort.key]; const vb = b[sort.key];
+    if (sort.key === 'category') {
+      const ca = (a.category_name || '').toLowerCase();
+      const cb = (b.category_name || '').toLowerCase();
+      return ca < cb ? -1 * dir : ca > cb ? 1 * dir : 0;
+    }
+    if (typeof va === 'number' || typeof vb === 'number') {
+      return ((va || 0) - (vb || 0)) * dir;
+    }
+    const sa = String(va || '').toLowerCase();
+    const sb = String(vb || '').toLowerCase();
+    return sa < sb ? -1 * dir : sa > sb ? 1 * dir : 0;
+  });
+
+  const toggleSort = (key) => {
+    setSort(p => p.key === key ? { key, dir: p.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
+  };
+
+  const filtersActive = search || filters.category || filters.status || filters.stockLevel || sort.key !== 'name' || sort.dir !== 'asc';
+  const resetFilters = () => { setSearch(''); setFilters(FILTER_DEFAULTS); setSort(SORT_DEFAULT); };
+
+  const SORT_COLS = [
+    { key: 'name',          label: 'Name' },
+    { key: 'category',      label: 'Category' },
+    { key: 'unit',          label: 'Unit' },
+    { key: 'avg_cost',      label: 'Avg Cost' },
+    { key: 'store_stock',   label: 'Store Stock' },
+    { key: 'kitchen_stock', label: 'Kitchen Stock' },
+    { key: 'bar_stock',     label: 'Bar Stock' },
+    { key: 'reorder_level', label: 'Reorder Level' },
+    { key: 'status',        label: 'Status' },
+  ];
+
+  const selectStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', background: '#fff', cursor: 'pointer', minWidth: 140 };
 
   return (
     <div style={{ padding: 32 }}>
@@ -94,11 +147,31 @@ export default function Ingredients() {
       </div>
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
           <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ingredients..." style={{ ...inputStyle, paddingLeft: 36 }} />
         </div>
+        <select value={filters.category} onChange={e => setFilters(p => ({ ...p, category: e.target.value }))} style={selectStyle}>
+          <option value="">All Categories</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select value={filters.status} onChange={e => setFilters(p => ({ ...p, status: e.target.value }))} style={selectStyle}>
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+        <select value={filters.stockLevel} onChange={e => setFilters(p => ({ ...p, stockLevel: e.target.value }))} style={selectStyle}>
+          <option value="">All Stock Levels</option>
+          <option value="low">Low Stock</option>
+          <option value="out">Out of Stock</option>
+          <option value="in">In Stock</option>
+        </select>
+        {filtersActive && (
+          <button onClick={resetFilters} style={{ padding: '9px 14px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Reset Filters
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -106,16 +179,28 @@ export default function Ingredients() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc' }}>
-              {['Name','Category','Unit','Avg Cost','Store Stock','Kitchen Stock','Bar Stock','Reorder Level','Status',''].map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
-              ))}
+              {SORT_COLS.map(col => {
+                const active = sort.key === col.key;
+                return (
+                  <th
+                    key={col.key}
+                    onClick={() => toggleSort(col.key)}
+                    style={{ padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: active ? '#0d1b4b' : '#64748b', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      {col.label}
+                      {active && (sort.dir === 'asc' ? <MdArrowUpward style={{ fontSize: 14 }} /> : <MdArrowDownward style={{ fontSize: 14 }} />)}
+                    </span>
+                  </th>
+                );
+              })}
+              <th style={{ padding: '12px 16px', borderBottom: '1px solid #e2e8f0' }}></th>
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && (
-              <tr><td colSpan={9} style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No ingredients found</td></tr>
+            {sorted.length === 0 && (
+              <tr><td colSpan={10} style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No ingredients found</td></tr>
             )}
-            {filtered.map(row => {
+            {sorted.map(row => {
               const lowStock = row.reorder_level > 0 && row.store_stock <= row.reorder_level;
               return (
                 <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9', background: lowStock ? '#fff7ed' : 'transparent' }}>

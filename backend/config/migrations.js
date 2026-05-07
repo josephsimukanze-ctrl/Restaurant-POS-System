@@ -474,39 +474,43 @@ function initTenantDb(db) {
   `);
 
   // ── Runtime migrations for existing DBs ─────────────────────────────────────
-  // CREATE TABLE IF NOT EXISTS skips altering existing tables, so add columns
-  // here. Safe to run repeatedly: each ensureColumn checks before altering.
-  const ensureColumn = (table, col, def) => {
-    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
-    if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
-  };
+  // SQLite ALTER TABLE forbids non-constant defaults like (datetime('now')), so
+  // we add columns with simple defaults (or none) and backfill values via UPDATE.
+  // Wrapped in try/catch so a single migration failure can't block server startup.
+  try {
+    const ensureColumn = (table, col, def) => {
+      const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
+      if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    };
 
-  // Categories — add sync columns + backfill sync_id for existing rows
-  for (const t of ['ingredient_categories', 'menu_categories']) {
-    ensureColumn(t, 'sync_id',    'TEXT');
-    ensureColumn(t, 'synced',     'INTEGER DEFAULT 0');
-    ensureColumn(t, 'deleted_at', 'TEXT');
-    ensureColumn(t, 'updated_at', "TEXT NOT NULL DEFAULT (datetime('now'))");
-    const orphans = db.prepare(`SELECT id FROM ${t} WHERE sync_id IS NULL`).all();
-    for (const r of orphans) {
-      db.prepare(`UPDATE ${t} SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+    for (const t of ['ingredient_categories', 'menu_categories']) {
+      ensureColumn(t, 'sync_id',    'TEXT');
+      ensureColumn(t, 'synced',     'INTEGER DEFAULT 0');
+      ensureColumn(t, 'deleted_at', 'TEXT');
+      ensureColumn(t, 'updated_at', 'TEXT');
+      db.prepare(`UPDATE ${t} SET updated_at = COALESCE(updated_at, created_at, datetime('now')) WHERE updated_at IS NULL`).run();
+      const orphans = db.prepare(`SELECT id FROM ${t} WHERE sync_id IS NULL`).all();
+      for (const r of orphans) {
+        db.prepare(`UPDATE ${t} SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+      }
     }
+
+    ensureColumn('ingredients', 'category_sync_id', 'TEXT');
+    db.exec(`
+      UPDATE ingredients
+      SET category_sync_id = (SELECT sync_id FROM ingredient_categories WHERE id = ingredients.category_id)
+      WHERE category_sync_id IS NULL AND category_id IS NOT NULL
+    `);
+
+    ensureColumn('menu_items', 'category_sync_id', 'TEXT');
+    db.exec(`
+      UPDATE menu_items
+      SET category_sync_id = (SELECT sync_id FROM menu_categories WHERE id = menu_items.category_id)
+      WHERE category_sync_id IS NULL AND category_id IS NOT NULL
+    `);
+  } catch (err) {
+    console.error('[migrations] Runtime migration failed:', err.message);
   }
-
-  // Ingredients & menu_items — add category_sync_id and backfill from category_id
-  ensureColumn('ingredients', 'category_sync_id', 'TEXT');
-  db.exec(`
-    UPDATE ingredients
-    SET category_sync_id = (SELECT sync_id FROM ingredient_categories WHERE id = ingredients.category_id)
-    WHERE category_sync_id IS NULL AND category_id IS NOT NULL
-  `);
-
-  ensureColumn('menu_items', 'category_sync_id', 'TEXT');
-  db.exec(`
-    UPDATE menu_items
-    SET category_sync_id = (SELECT sync_id FROM menu_categories WHERE id = menu_items.category_id)
-    WHERE category_sync_id IS NULL AND category_id IS NOT NULL
-  `);
 
   // No default admin — Setup flow handles first-time admin creation
 }

@@ -17,8 +17,8 @@ router.post('/', auth, (req, res) => {
   try {
     const { name, description, color, status } = req.body;
     const info = db.prepare(`
-      INSERT INTO ingredient_categories (name, description, color, status, sync_id, synced)
-      VALUES (?, ?, ?, ?, ?, 0)
+      INSERT INTO ingredient_categories (name, description, color, status, sync_id, synced, updated_at)
+      VALUES (?, ?, ?, ?, ?, 0, datetime('now'))
     `).run(name, description || null, color || '#6B7280', status || 'Active', randomUUID());
     res.status(201).json({ id: info.lastInsertRowid });
   } catch (err) { res.status(500).json({ error: err.message }); }

@@ -115,11 +115,16 @@ function ModifierEditor({ menuItemId }) {
   );
 }
 
+const MENU_FILTER_DEFAULTS = { category: '', routes_to: '', status: '', bom: '' };
+const MENU_SORT_DEFAULT = { key: 'name', dir: 'asc' };
+
 export default function MenuItems() {
   const [rows, setRows]             = useState([]);
   const [categories, setCategories] = useState([]);
   const [ingredients, setIngredients] = useState([]);
   const [search, setSearch]         = useState('');
+  const [filters, setFilters]       = useState(MENU_FILTER_DEFAULTS);
+  const [sort, setSort]             = useState(MENU_SORT_DEFAULT);
   const [showModal, setShowModal]   = useState(false);
   const [editing, setEditing]       = useState(null);
   const [form, setForm]             = useState(EMPTY_ITEM);
@@ -165,7 +170,34 @@ export default function MenuItems() {
     setActiveTab('bom');
   };
 
-  const filtered = rows.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = rows
+    .filter(r => r.name.toLowerCase().includes(search.toLowerCase()))
+    .filter(r => !filters.category  || String(r.category_id) === String(filters.category))
+    .filter(r => !filters.routes_to || r.routes_to === filters.routes_to)
+    .filter(r => !filters.status    || r.status === filters.status)
+    .filter(r => {
+      if (!filters.bom) return true;
+      const has = r.bom && r.bom.length > 0;
+      return filters.bom === 'has' ? has : !has;
+    });
+
+  const sorted = [...filtered].sort((a, b) => {
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    if (sort.key === 'category') {
+      const ca = (a.category_name || '').toLowerCase();
+      const cb = (b.category_name || '').toLowerCase();
+      return ca < cb ? -1 * dir : ca > cb ? 1 * dir : 0;
+    }
+    if (sort.key === 'price') return ((a.price || 0) - (b.price || 0)) * dir;
+    const sa = String(a[sort.key] || '').toLowerCase();
+    const sb = String(b[sort.key] || '').toLowerCase();
+    return sa < sb ? -1 * dir : sa > sb ? 1 * dir : 0;
+  });
+
+  const filtersActive = search || filters.category || filters.routes_to || filters.status || filters.bom || sort.key !== 'name' || sort.dir !== 'asc';
+  const resetFilters = () => { setSearch(''); setFilters(MENU_FILTER_DEFAULTS); setSort(MENU_SORT_DEFAULT); };
+
+  const selectStyle = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', background: '#fff', cursor: 'pointer', minWidth: 140 };
 
   const routesBadge = { kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' }, both: { bg: '#dbeafe', color: '#1d4ed8' } };
 
@@ -192,14 +224,50 @@ export default function MenuItems() {
         </div>
       </div>
 
-      <div style={{ position: 'relative', marginBottom: 20, maxWidth: 320 }}>
-        <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu items..." style={{ ...inputStyle, paddingLeft: 36 }} />
+      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 320 }}>
+          <MdSearch style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: 18 }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search menu items..." style={{ ...inputStyle, paddingLeft: 36 }} />
+        </div>
+        <select value={filters.category} onChange={e => setFilters(p => ({ ...p, category: e.target.value }))} style={selectStyle}>
+          <option value="">All Categories</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select value={filters.routes_to} onChange={e => setFilters(p => ({ ...p, routes_to: e.target.value }))} style={selectStyle}>
+          <option value="">All Routes</option>
+          <option value="kitchen">Kitchen</option>
+          <option value="bar">Bar</option>
+          <option value="both">Both</option>
+        </select>
+        <select value={filters.status} onChange={e => setFilters(p => ({ ...p, status: e.target.value }))} style={selectStyle}>
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+        <select value={filters.bom} onChange={e => setFilters(p => ({ ...p, bom: e.target.value }))} style={selectStyle}>
+          <option value="">All BOM</option>
+          <option value="has">Has BOM</option>
+          <option value="none">No BOM</option>
+        </select>
+        <select value={`${sort.key}:${sort.dir}`} onChange={e => { const [key, dir] = e.target.value.split(':'); setSort({ key, dir }); }} style={selectStyle}>
+          <option value="name:asc">Name (A→Z)</option>
+          <option value="name:desc">Name (Z→A)</option>
+          <option value="category:asc">Category (A→Z)</option>
+          <option value="category:desc">Category (Z→A)</option>
+          <option value="price:asc">Price (low→high)</option>
+          <option value="price:desc">Price (high→low)</option>
+          <option value="routes_to:asc">Routes To</option>
+        </select>
+        {filtersActive && (
+          <button onClick={resetFilters} style={{ padding: '9px 14px', background: '#f1f5f9', color: '#374151', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Reset Filters
+          </button>
+        )}
       </div>
 
       <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-        {filtered.length === 0 && <p style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No menu items found</p>}
-        {filtered.map(row => {
+        {sorted.length === 0 && <p style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>No menu items found</p>}
+        {sorted.map(row => {
           const rb     = routesBadge[row.routes_to] || routesBadge.kitchen;
           const isOpen = expanded === row.id;
           const noBOM  = !row.bom || row.bom.length === 0;
