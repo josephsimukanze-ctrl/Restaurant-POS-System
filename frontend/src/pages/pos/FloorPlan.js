@@ -8,11 +8,40 @@ import { useAuth } from '../../context/AuthContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
+// Gradients + glow for each effective status. "occupied" is kept as a generic
+// fallback (used when table.status='occupied' but we have no order details yet).
 const STATUS_STYLE = {
-  available: { bg: '#22c55e', label: '#fff', border: '#16a34a' },
-  occupied:  { bg: '#ef4444', label: '#fff', border: '#dc2626' },
-  reserved:  { bg: '#f59e0b', label: '#fff', border: '#d97706' },
+  available:    { bg: 'linear-gradient(135deg, #4ade80 0%, #16a34a 100%)', glow: 'rgba(34,197,94,0.45)',  border: '#15803d', label: 'Available'    },
+  just_seated:  { bg: 'linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)', glow: 'rgba(59,130,246,0.45)', border: '#1d4ed8', label: 'Just Seated'  },
+  ordering:     { bg: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', glow: 'rgba(249,115,22,0.45)', border: '#c2410c', label: 'Ordering'     },
+  eating:       { bg: 'linear-gradient(135deg, #f87171 0%, #dc2626 100%)', glow: 'rgba(239,68,68,0.45)',  border: '#b91c1c', label: 'Eating'       },
+  long_stay:    { bg: 'linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%)', glow: 'rgba(185,28,28,0.65)',  border: '#7f1d1d', label: 'Long Stay',  pulse: true },
+  reserved:     { bg: 'linear-gradient(135deg, #c084fc 0%, #7c3aed 100%)', glow: 'rgba(168,85,247,0.45)', border: '#6d28d9', label: 'Reserved'     },
+  occupied:     { bg: 'linear-gradient(135deg, #f87171 0%, #dc2626 100%)', glow: 'rgba(239,68,68,0.45)',  border: '#b91c1c', label: 'Occupied'     },
 };
+
+// Compute the effective status from the table row and its open order.
+// Time thresholds are in minutes since order.created_at.
+function effectiveStatus(table, order) {
+  if (table.status === 'reserved') return 'reserved';
+  if (!order) return table.status === 'occupied' ? 'occupied' : 'available';
+
+  const created = order.created_at ? new Date(order.created_at).getTime() : Date.now();
+  const ageMin  = (Date.now() - created) / 60000;
+  const total   = parseFloat(order.total_amount || 0);
+
+  if (ageMin > 90) return 'long_stay';
+  if (ageMin < 5 && total === 0) return 'just_seated';
+  if (ageMin >= 30) return 'eating';
+  return 'ordering';
+}
+
+const FLOOR_KEYFRAMES = `
+@keyframes floorPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(185,28,28,0.55), 0 0 0 0 rgba(239,68,68,0.55); }
+  50%      { box-shadow: 0 6px 22px rgba(185,28,28,0.85), 0 0 0 8px rgba(239,68,68,0.05); }
+}
+`;
 
 function CancelModal({ order, onCancelled, onClose }) {
   const { t } = useLanguage();
@@ -106,7 +135,13 @@ export default function FloorPlan() {
   const [loading, setLoading]     = useState(true);
   const [contextMenu, setContextMenu] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [, setTick] = useState(0); // forces re-render every 30s so time-based statuses update
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setTick(x => x + 1), 30000);
+    return () => clearInterval(t);
+  }, []);
 
   const load = async () => {
     setLoading(true);
@@ -198,15 +233,16 @@ export default function FloorPlan() {
 
       {/* ── TABLES TAB ─────────────────────────────────────────────────── */}
       {tab === 'tables' && <>
-      {/* Legend */}
-      <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-        {Object.entries(STATUS_STYLE).map(([s, style]) => (
+      {/* Legend — shows the live statuses, hides the generic 'occupied' fallback */}
+      <style>{FLOOR_KEYFRAMES}</style>
+      <div style={{ display: 'flex', gap: 16, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        {['available','just_seated','ordering','eating','long_stay','reserved'].map(s => (
           <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 14, height: 14, borderRadius: 3, background: style.bg }} />
-            <span style={{ fontSize: 13, color: '#374151', textTransform: 'capitalize' }}>{s}</span>
+            <div style={{ width: 16, height: 16, borderRadius: 4, background: STATUS_STYLE[s].bg, boxShadow: `0 2px 6px ${STATUS_STYLE[s].glow}` }} />
+            <span style={{ fontSize: 12, color: '#374151', fontWeight: 600 }}>{STATUS_STYLE[s].label}</span>
           </div>
         ))}
-        <div style={{ fontSize: 12, color: '#94a3b8' }}>{t('Right-click occupied table to cancel order')}</div>
+        <div style={{ fontSize: 11, color: '#94a3b8', marginLeft: 'auto' }}>{t('Right-click occupied table to cancel order')}</div>
       </div>
 
       {loading ? (
@@ -220,20 +256,22 @@ export default function FloorPlan() {
           </button>
         </div>
       ) : (
-        <div style={{ background: '#fff', border: '2px solid #e2e8f0', borderRadius: 12, position: 'relative', width: '100%', minHeight: CANVAS_H, backgroundImage: 'radial-gradient(circle, #e2e8f0 1px, transparent 1px)', backgroundSize: '24px 24px', overflow: 'hidden' }}>
+        <div style={{ background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', border: '1.5px solid #e2e8f0', borderRadius: 14, position: 'relative', width: '100%', minHeight: CANVAS_H, backgroundImage: 'radial-gradient(circle, #cbd5e1 1px, transparent 1px)', backgroundSize: '28px 28px', overflow: 'hidden', boxShadow: 'inset 0 2px 8px rgba(15,23,42,0.04)' }}>
           {visibleTables.map(table => {
-            const st    = STATUS_STYLE[table.status] || STATUS_STYLE.available;
-            const w     = table.width  || 80;
-            const h     = table.height || 80;
-            const order = tableOrderMap[table.id];
+            const order    = tableOrderMap[table.id];
+            const status   = effectiveStatus(table, order);
+            const st       = STATUS_STYLE[status] || STATUS_STYLE.available;
+            const w        = table.width  || 80;
+            const h        = table.height || 80;
             const isCircle = table.shape === 'circle';
+            const baseShadow = `0 4px 14px ${st.glow}, inset 0 2px 0 rgba(255,255,255,0.18)`;
 
             return (
               <div
                 key={table.id}
                 onClick={() => handleTableClick(table)}
                 onContextMenu={(e) => handleContextMenu(e, table, order)}
-                title={table.status === 'occupied' ? 'Click → view bill  |  Right-click → cancel' : 'Click to start order'}
+                title={order ? `${st.label} · click to view bill · right-click to cancel` : `${st.label} · click to start order`}
                 style={{
                   position: 'absolute',
                   left: table.x_pos || 0,
@@ -241,25 +279,29 @@ export default function FloorPlan() {
                   width: w, height: h,
                   background: st.bg,
                   border: `2px solid ${st.border}`,
-                  borderRadius: isCircle ? '50%' : 10,
+                  borderRadius: isCircle ? '50%' : 12,
                   display: 'flex', flexDirection: 'column',
                   alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', color: st.label, fontWeight: 700,
+                  cursor: 'pointer', color: '#fff', fontWeight: 700,
                   userSelect: 'none',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                  transition: 'transform 0.1s, box-shadow 0.1s',
+                  boxShadow: baseShadow,
+                  transition: 'transform 120ms ease, box-shadow 120ms ease',
+                  animation: st.pulse ? 'floorPulse 1.6s ease-in-out infinite' : 'none',
+                  textShadow: '0 1px 2px rgba(0,0,0,0.25)',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.05)'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.2)'; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)';    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)'; }}
+                onMouseEnter={e => { if (!st.pulse) { e.currentTarget.style.transform = 'translateY(-2px) scale(1.04)'; e.currentTarget.style.boxShadow = `0 8px 22px ${st.glow}, inset 0 2px 0 rgba(255,255,255,0.22)`; } }}
+                onMouseLeave={e => { if (!st.pulse) { e.currentTarget.style.transform = 'translateY(0) scale(1)'; e.currentTarget.style.boxShadow = baseShadow; } }}
+                onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.97)'; }}
+                onMouseUp={e   => { if (!st.pulse) e.currentTarget.style.transform = 'translateY(-2px) scale(1.04)'; }}
               >
-                <div style={{ fontSize: 16 }}>{table.number}</div>
-                <div style={{ fontSize: 10, opacity: 0.9 }}>{table.capacity} {t('seats')}</div>
+                <div style={{ fontSize: 19, lineHeight: 1.05, letterSpacing: 0.3 }}>{table.number}</div>
+                <div style={{ fontSize: 10, opacity: 0.92, marginTop: 1 }}>{table.capacity} {t('seats')}</div>
                 {order && (
-                  <div style={{ fontSize: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 4, padding: '1px 6px', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, background: 'rgba(0,0,0,0.28)', borderRadius: 6, padding: '2px 7px', marginTop: 4, fontWeight: 800 }}>
                     ${parseFloat(order.total_amount || 0).toFixed(2)}
                   </div>
                 )}
-                {table.name && <div style={{ fontSize: 9, opacity: 0.8, marginTop: 1 }}>{table.name}</div>}
+                {table.name && <div style={{ fontSize: 9, opacity: 0.85, marginTop: 2 }}>{table.name}</div>}
               </div>
             );
           })}
