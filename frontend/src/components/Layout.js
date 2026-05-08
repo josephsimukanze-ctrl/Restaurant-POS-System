@@ -8,6 +8,7 @@ import {
   MdLogout, MdMenu, MdClose, MdWifi, MdWifiOff, MdExpandMore, MdExpandLess
 } from 'react-icons/md';
 import ToastContainer from './ToastContainer';
+import NumPad from './NumPad';
 
 const SIDEBAR    = '#0d1b4b';
 const SIDEBAR_BDR = '#1a2d6e';
@@ -286,6 +287,7 @@ export default function Layout({ children }) {
       </div>
 
       <ToastContainer />
+      <NumPad />
     </div>
   );
 }

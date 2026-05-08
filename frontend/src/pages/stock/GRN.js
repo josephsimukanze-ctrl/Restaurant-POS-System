@@ -5,6 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
+import IngredientPicker from '../../components/IngredientPicker';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -122,10 +123,13 @@ function GRNForm({ suppliers: initialSuppliers, ingredients, onSaved, onCancel }
             {items.map((row, i) => (
               <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style={{ padding: '6px 4px' }}>
-                  <select value={row.ingredient_id} onChange={e => updateItem(i, 'ingredient_id', e.target.value)} style={{ ...inputStyle, minWidth: 160 }}>
-                    <option value="">— Select —</option>
-                    {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
-                  </select>
+                  <IngredientPicker
+                    ingredients={ingredients}
+                    value={row.ingredient_id}
+                    onChange={(ing) => updateItem(i, 'ingredient_id', ing.id || '')}
+                    placeholder="— Select —"
+                    minWidth={160}
+                  />
                 </td>
                 <td style={{ padding: '6px 4px' }}><input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i, 'qty', e.target.value)} placeholder="0" style={{ ...inputStyle, width: 90 }} /></td>
                 <td style={{ padding: '6px 4px' }}><input type="number" min="0" step="0.0001" value={row.unit_cost} onChange={e => updateItem(i, 'unit_cost', e.target.value)} placeholder="0.00" style={{ ...inputStyle, width: 110 }} /></td>
@@ -228,10 +232,13 @@ function EditModal({ grn, suppliers, ingredients, onSaved, onCancel }) {
               {items.map((row, i) => (
                 <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '5px 4px' }}>
-                    <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
-                      <option value="">— Select —</option>
-                      {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>)}
-                    </select>
+                    <IngredientPicker
+                      ingredients={ingredients}
+                      value={row.ingredient_id}
+                      onChange={(ing) => updateItem(i, 'ingredient_id', ing.id || '')}
+                      placeholder="— Select —"
+                      minWidth={150}
+                    />
                   </td>
                   <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)} style={{ ...inputStyle, width: 80 }} /></td>
                   <td style={{ padding: '5px 4px' }}><input type="number" min="0" step="0.0001" value={row.unit_cost} onChange={e => updateItem(i,'unit_cost',e.target.value)} style={{ ...inputStyle, width: 90 }} /></td>

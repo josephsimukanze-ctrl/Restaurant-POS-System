@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { MdSave, MdBusiness, MdPrint, MdUsb, MdWifi } from 'react-icons/md';
+import { MdSave, MdBusiness, MdPrint, MdUsb, MdWifi, MdKeyboardHide } from 'react-icons/md';
 import toast from '../../utils/toast';
+import { isNumpadEnabled, setNumpadEnabled } from '../../components/NumPad';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -29,12 +30,20 @@ const cardHdSt = { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 
 const gridSt = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 };
 
 export default function Settings() {
-  const [values, setValues]   = useState({});
-  const [saving, setSaving]   = useState(false);
+  const [values, setValues]     = useState({});
+  const [saving, setSaving]     = useState(false);
+  const [numpadOn, setNumpadOn] = useState(isNumpadEnabled());
 
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setValues(r.data)).catch(() => {});
   }, []);
+
+  const toggleNumpad = () => {
+    const next = !numpadOn;
+    setNumpadOn(next);
+    setNumpadEnabled(next);
+    toast.success(next ? 'On-screen numpad enabled' : 'On-screen numpad disabled');
+  };
 
   const set = (key, val) => setValues(p => ({ ...p, [key]: val }));
 
@@ -148,6 +157,29 @@ export default function Settings() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Touch / Device — per-device, not synced */}
+        <div style={cardSt}>
+          <div style={cardHdSt}>
+            <span style={{ fontSize: 20, color: '#0d1b4b' }}><MdKeyboardHide /></span>
+            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#0d1b4b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>This Device</h3>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#0d1b4b' }}>On-screen numpad</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                Show a floating ⌨ button that opens a number pad. Useful for touch-only POS PCs.
+                This setting is saved on this device only.
+              </div>
+            </div>
+            <button onClick={toggleNumpad}
+              style={{ flexShrink: 0, padding: '10px 22px', borderRadius: 24, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                background: numpadOn ? '#16a34a' : '#e2e8f0',
+                color:      numpadOn ? '#fff'    : '#374151' }}>
+              {numpadOn ? 'On' : 'Off'}
+            </button>
           </div>
         </div>
 

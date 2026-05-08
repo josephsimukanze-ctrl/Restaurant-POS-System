@@ -93,8 +93,16 @@ router.put('/:id', auth, (req, res) => {
       ? (db.prepare('SELECT sync_id FROM ingredient_categories WHERE id = ?').get(category_id)?.sync_id || null)
       : null;
 
-    const num = (v, fallback) => (v === undefined || v === '' || v === null) ? fallback : parseFloat(v);
-    const newAvgCost = num(opening_cost_price, cur.avg_cost);
+    // Field semantics:
+    //   undefined  → field wasn't in payload, keep current value
+    //   "" or NaN  → user cleared the input, treat as 0 (intentional clear)
+    //   "0" / "5"  → use that number
+    const num = (v, fallback) => {
+      if (v === undefined || v === null) return fallback;
+      const n = parseFloat(v);
+      return isNaN(n) ? 0 : n;
+    };
+    const newAvgCost   = num(opening_cost_price,      cur.avg_cost);
     const newOBStore   = num(opening_balance_store,   cur.opening_balance_store);
     const newOBKitchen = num(opening_balance_kitchen, cur.opening_balance_kitchen);
     const newOBBar     = num(opening_balance_bar,     cur.opening_balance_bar);

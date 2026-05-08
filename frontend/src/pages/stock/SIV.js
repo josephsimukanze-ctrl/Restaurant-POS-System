@@ -6,6 +6,7 @@ import toast from '../../utils/toast';
 import useConfirm from '../../hooks/useConfirm';
 import { useLanguage } from '../../context/LanguageContext';
 import { toCSV, downloadCSV } from '../../utils/csv';
+import IngredientPicker from '../../components/IngredientPicker';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -96,10 +97,13 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
             return (
               <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style={{ padding: '6px 4px' }}>
-                  <select value={row.ingredient_id} onChange={e => updateItem(i, 'ingredient_id', e.target.value)} style={{ ...inputStyle, minWidth: 160 }}>
-                    <option value="">{t('— Select —')}</option>
-                    {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
-                  </select>
+                  <IngredientPicker
+                    ingredients={ingredients}
+                    value={row.ingredient_id}
+                    onChange={(ing) => updateItem(i, 'ingredient_id', ing.id || '')}
+                    placeholder={t('— Select —')}
+                    minWidth={160}
+                  />
                 </td>
                 <td style={{ padding: '6px 10px', fontSize: 13, color: row.available <= 0 ? '#ef4444' : '#374151', fontWeight: 500 }}>
                   {row.available !== null ? `${row.available.toFixed(3)} ${row.unit || ''}` : '—'}
@@ -210,10 +214,13 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
               return (
                 <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '5px 4px' }}>
-                    <select value={row.ingredient_id} onChange={e => updateItem(i,'ingredient_id',e.target.value)} style={{ ...inputStyle, minWidth: 150 }}>
-                      <option value="">{t('— Select —')}</option>
-                      {ingredients.map(ing => <option key={ing.id} value={ing.id}>{ing.name}</option>)}
-                    </select>
+                    <IngredientPicker
+                      ingredients={ingredients}
+                      value={row.ingredient_id}
+                      onChange={(ing) => updateItem(i, 'ingredient_id', ing.id || '')}
+                      placeholder={t('— Select —')}
+                      minWidth={150}
+                    />
                   </td>
                   <td style={{ padding: '5px 10px', fontSize: 13, color: row.available<=0?'#ef4444':'#374151' }}>
                     {row.available!==null?`${row.available.toFixed(3)} ${row.unit||''}` : '—'}
