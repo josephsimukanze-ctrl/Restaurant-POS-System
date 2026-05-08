@@ -144,6 +144,11 @@ async function pull(vpsUrl) {
       SET category_id = (SELECT id FROM menu_categories WHERE sync_id = menu_items.category_sync_id)
       WHERE category_sync_id IS NOT NULL
     `);
+    _db.exec(`
+      UPDATE rooms
+      SET room_type_id = (SELECT id FROM room_types WHERE sync_id = rooms.room_type_sync_id)
+      WHERE room_type_sync_id IS NOT NULL
+    `);
   })();
   _db.pragma('foreign_keys = ON');
 

@@ -164,7 +164,11 @@ function initTenantDb(db) {
       height   REAL DEFAULT 80,
       shape    TEXT DEFAULT 'square',
       status   TEXT NOT NULL DEFAULT 'available',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      sync_id  TEXT UNIQUE,
+      synced   INTEGER DEFAULT 0,
+      deleted_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── Room Types ─────────────────────────────────────────────────────────────
@@ -174,7 +178,11 @@ function initTenantDb(db) {
       rate_per_night REAL NOT NULL DEFAULT 0,
       description    TEXT,
       status         TEXT NOT NULL DEFAULT 'Active',
-      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+      sync_id        TEXT UNIQUE,
+      synced         INTEGER DEFAULT 0,
+      deleted_at     TEXT,
+      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── Rooms ──────────────────────────────────────────────────────────────────
@@ -183,9 +191,14 @@ function initTenantDb(db) {
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       number       TEXT NOT NULL UNIQUE,
       room_type_id INTEGER REFERENCES room_types(id) ON DELETE SET NULL,
+      room_type_sync_id TEXT,
       floor        INTEGER DEFAULT 1,
       status       TEXT NOT NULL DEFAULT 'available',
-      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+      sync_id      TEXT UNIQUE,
+      synced       INTEGER DEFAULT 0,
+      deleted_at   TEXT,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── GRN ────────────────────────────────────────────────────────────────────
@@ -512,6 +525,29 @@ function initTenantDb(db) {
     // Source tracking — null = manual, timestamp = bulk-imported via CSV
     ensureColumn('ingredients', 'imported_at', 'TEXT');
     ensureColumn('menu_items',  'imported_at', 'TEXT');
+
+    // Tables / Rooms / Room Types — same sync columns as categories.
+    // These were missed in v1.4.6 so the sync service silently skipped them,
+    // which is why tables created on the web never reached the desktop.
+    for (const t of ['restaurant_tables', 'room_types', 'rooms']) {
+      ensureColumn(t, 'sync_id',    'TEXT');
+      ensureColumn(t, 'synced',     'INTEGER DEFAULT 0');
+      ensureColumn(t, 'deleted_at', 'TEXT');
+      ensureColumn(t, 'updated_at', 'TEXT');
+      db.prepare(`UPDATE ${t} SET updated_at = COALESCE(updated_at, created_at, datetime('now')) WHERE updated_at IS NULL`).run();
+      const orphans = db.prepare(`SELECT id FROM ${t} WHERE sync_id IS NULL`).all();
+      for (const r of orphans) {
+        db.prepare(`UPDATE ${t} SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+      }
+    }
+
+    // rooms.room_type_id needs a sync_id mirror for cross-device linkage
+    ensureColumn('rooms', 'room_type_sync_id', 'TEXT');
+    db.exec(`
+      UPDATE rooms
+      SET room_type_sync_id = (SELECT sync_id FROM room_types WHERE id = rooms.room_type_id)
+      WHERE room_type_sync_id IS NULL AND room_type_id IS NOT NULL
+    `);
   } catch (err) {
     console.error('[migrations] Runtime migration failed:', err.message);
   }
