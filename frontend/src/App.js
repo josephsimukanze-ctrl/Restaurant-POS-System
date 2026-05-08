@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import Layout from './components/Layout';
+import NumPad from './components/NumPad';
 
 // Auth pages
 import Login from './pages/Login';
@@ -184,6 +185,7 @@ export default function App() {
       <AuthProvider>
         <Router>
           <AppRoutes />
+          <NumPad />
         </Router>
       </AuthProvider>
     </LanguageProvider>
