@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+
+const API = process.env.REACT_APP_API_URL || '/api';
 
 export default function Login() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [users, setUsers]       = useState([]);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError]       = useState('');
@@ -14,6 +18,14 @@ export default function Login() {
   useEffect(() => {
     if (isAuthenticated) navigate('/dashboard');
   }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
+    axios.get(`${API}/auth/login-users`).then(r => {
+      setUsers(r.data || []);
+      // If only one user, pre-select them (skip even the dropdown step)
+      if (r.data?.length === 1) setUsername(r.data[0].email);
+    }).catch(() => {});
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -75,15 +87,26 @@ export default function Login() {
         <form onSubmit={submit}>
           <div style={{ marginBottom: 16 }}>
             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>Username</label>
-            <input
-              type="text" required autoFocus
+            <select
+              required autoFocus
               value={username}
               onChange={e => setUsername(e.target.value)}
-              placeholder="Enter your username"
-              style={{ width: '100%', padding: '11px 14px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s, box-shadow 0.15s' }}
+              style={{ width: '100%', padding: '11px 14px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box', background: '#fff', cursor: 'pointer', transition: 'border-color 0.15s, box-shadow 0.15s' }}
               onFocus={e => { e.target.style.borderColor = '#c9a227'; e.target.style.boxShadow = '0 0 0 3px rgba(201,162,39,0.12)'; }}
               onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none'; }}
-            />
+            >
+              <option value="">— Select user —</option>
+              {users.map(u => (
+                <option key={u.email} value={u.email}>
+                  {u.name || u.email}{u.role ? ` (${u.role})` : ''}
+                </option>
+              ))}
+            </select>
+            {users.length === 0 && (
+              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 6 }}>
+                No users found — check that the backend is reachable.
+              </div>
+            )}
           </div>
           <div style={{ marginBottom: 28 }}>
             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>Password</label>

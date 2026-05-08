@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { MdArrowBack, MdHotel } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -12,6 +13,7 @@ const labelStyle = { fontSize: 12, fontWeight: 600, color: '#374151', display: '
 export default function CheckIn() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [searchParams] = useSearchParams();
   const preselectedRoom = searchParams.get('roomId');
 
@@ -65,6 +67,14 @@ export default function CheckIn() {
   const rate     = parseFloat(form.rate_per_night) || 0;
   const roomCharge = nights * rate;
 
+  // Pre-fill Amount Paid with the room charge whenever rate or nights change.
+  // The user can still type over it before clicking Check In.
+  useEffect(() => {
+    if (roomCharge > 0) {
+      setForm(p => ({ ...p, amount_paid: roomCharge.toFixed(2) }));
+    }
+  }, [roomCharge]);
+
   const selectedRoom = rooms.find(r => r.id === parseInt(form.room_id));
 
   const save = async () => {
@@ -77,6 +87,7 @@ export default function CheckIn() {
 
     setSaving(true);
     try {
+      // Backend prints a check-in receipt automatically using amount_paid + payment_method
       const res = await axios.post(`${API}/bookings`, { ...form, rate_per_night: rate });
       const bookingId = res.data.id;
 
@@ -91,10 +102,13 @@ export default function CheckIn() {
         });
       }
 
-      navigate(`/lodge/bill/${bookingId}`);
+      // Sign the user out and return to the login screen
+      logout();
+      navigate('/login');
     } catch (err) {
       setError(err.response?.data?.error || 'Error checking in');
-    } finally { setSaving(false); }
+      setSaving(false);
+    }
   };
 
   return (

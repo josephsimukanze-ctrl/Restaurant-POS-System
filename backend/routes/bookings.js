@@ -2,7 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
-const { buildCheckoutReceipt, printReceiptPrinter } = require('../utils/escpos');
+const { buildCheckoutReceipt, buildCheckInReceipt, printReceiptPrinter } = require('../utils/escpos');
 
 router.get('/', auth, (req, res) => {
   try {
@@ -36,7 +36,8 @@ router.get('/:id', auth, (req, res) => {
 // Check-in
 router.post('/', auth, (req, res) => {
   try {
-    const { room_id, guest_name, guest_phone, guest_id_number, check_in_date, check_out_date, rate_per_night, notes } = req.body;
+    const { room_id, guest_name, guest_phone, guest_id_number, check_in_date, check_out_date, rate_per_night, notes,
+            amount_paid, payment_method } = req.body;
 
     const room = db.prepare('SELECT * FROM rooms WHERE id=?').get(room_id);
     if (!room) return res.status(404).json({ error: 'Room not found' });
@@ -47,6 +48,8 @@ router.post('/', auth, (req, res) => {
     const numNights = Math.max(1, Math.round((checkOut - checkIn) / (1000 * 60 * 60 * 24)));
     const rate      = parseFloat(rate_per_night || 0);
     const roomCharge = numNights * rate;
+    const paidAmount = parseFloat(amount_paid || 0);
+    const payMethod  = payment_method || 'Cash';
 
     const bookingNumber = require('../config/numberGen').generateNumber('BKG', 'booking');
     const info = db.prepare(`
@@ -54,9 +57,31 @@ router.post('/', auth, (req, res) => {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(bookingNumber, room_id, guest_name, guest_phone || '', guest_id_number || '', check_in_date, check_out_date, numNights, rate, roomCharge, notes || '', req.user.id, randomUUID());
 
-    db.prepare("UPDATE rooms SET status='occupied' WHERE id=?").run(room_id);
+    db.prepare("UPDATE rooms SET status='occupied', synced=0 WHERE id=?").run(room_id);
 
-    res.status(201).json({ id: info.lastInsertRowid, booking_number: bookingNumber });
+    const bookingId = info.lastInsertRowid;
+    res.status(201).json({ id: bookingId, booking_number: bookingNumber });
+
+    // Silent check-in receipt print (fire and forget — never blocks the response)
+    setImmediate(async () => {
+      try {
+        const settings = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+        const booking  = db.prepare(`
+          SELECT b.*, r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?
+        `).get(bookingId);
+        if (!booking) return;
+        const ticket = buildCheckInReceipt({
+          booking,
+          amountPaid:    paidAmount,
+          paymentMethod: payMethod,
+          companyName:   settings.company_name    || 'SIDAN HUB',
+          address:       settings.company_address || '',
+          phone:         settings.company_phone   || '',
+          tagline:       settings.company_tagline || '',
+        });
+        await printReceiptPrinter(ticket, settings);
+      } catch (_) { /* printer errors never affect check-in */ }
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

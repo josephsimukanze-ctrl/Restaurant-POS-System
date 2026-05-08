@@ -46,8 +46,9 @@ function center(text, width) {
   return ' '.repeat(p) + text + '\n';
 }
 
-function buildKitchenTicket({ order, items, waiterName, tableName, companyName, address, phone, tagline, location }) {
-  const locLabel = location === 'bar' ? '*** BAR ORDER ***' : '*** KITCHEN ORDER ***';
+function buildKitchenTicket({ order, items, waiterName, tableName, companyName, address, phone, tagline, location, addOn }) {
+  const baseLabel = location === 'bar' ? 'BAR ORDER' : 'KITCHEN ORDER';
+  const locLabel  = addOn ? `*** ${baseLabel} — ADD-ON ***` : `*** ${baseLabel} ***`;
   const company  = cleanName(companyName) || 'SIDAN HUB';
   let t = '';
 
@@ -278,6 +279,73 @@ function buildCheckoutReceipt({ booking, totals, companyName, address, phone, ta
   return t;
 }
 
+function buildCheckInReceipt({ booking, amountPaid, paymentMethod, companyName, address, phone, tagline }) {
+  const company = cleanName(companyName) || 'SIDAN HUB';
+  const charge  = parseFloat(booking.room_charge || 0);
+  const paid    = parseFloat(amountPaid || 0);
+  const balance = Math.max(0, charge - paid);
+  let t = '';
+
+  t += CMD.INIT;
+
+  // Header
+  t += CMD.ALIGN_CENTER + CMD.BOLD_ON;
+  if (company.length <= 16)      t += CMD.DBL_BOTH   + company + '\n' + CMD.NORMAL;
+  else if (company.length <= 32) t += CMD.DBL_HEIGHT + company + '\n' + CMD.NORMAL;
+  else                           t += company + '\n';
+  t += CMD.BOLD_OFF;
+  if (tagline) t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF;
+  if (address) t += cleanName(address) + '\n';
+  if (phone)   t += cleanName(phone)   + '\n';
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER + CMD.BOLD_ON;
+  t += 'CHECK-IN RECEIPT\n';
+  t += CMD.BOLD_OFF;
+  t += LINE;
+
+  // Booking number — large
+  t += CMD.ALIGN_CENTER + CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += booking.booking_number + '\n';
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += '\n';
+
+  // Guest info
+  t += CMD.ALIGN_LEFT;
+  t += pad('Guest :', cleanName(booking.guest_name),        WIDTH);
+  if (booking.guest_phone) t += pad('Phone :', cleanName(booking.guest_phone), WIDTH);
+  t += pad('Room  :', 'Room ' + booking.room_number,        WIDTH);
+  t += pad('In    :', booking.check_in_date,                WIDTH);
+  t += pad('Out   :', booking.check_out_date,               WIDTH);
+  t += pad('Nights:', String(booking.num_nights),           WIDTH);
+  t += pad('Rate  :', fmt(booking.rate_per_night),          WIDTH);
+  t += LINE;
+
+  // Charges
+  t += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += pad('ROOM TOTAL', fmt(charge), WIDTH);
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  if (paid > 0) {
+    t += pad('Paid (' + (paymentMethod || 'Cash') + ')', fmt(paid), WIDTH);
+    if (balance > 0) {
+      t += CMD.BOLD_ON;
+      t += pad('BALANCE', fmt(balance), WIDTH);
+      t += CMD.BOLD_OFF;
+    } else {
+      t += pad('Balance', fmt(0), WIDTH);
+    }
+  }
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER;
+  t += 'Welcome — Enjoy your stay!\n';
+  t += new Date().toLocaleString() + '\n';
+  t += '\n\n';
+  t += CMD.CUT;
+  return t;
+}
+
 function printTicket(ip, port, ticket) {
   if (!ip) return Promise.resolve();
   return new Promise((resolve) => {
@@ -295,25 +363,36 @@ function printTicket(ip, port, ticket) {
   });
 }
 
-function printReceiptPrinter(ticket, settings) {
-  const type = (settings.receipt_printer_type || 'lan').toLowerCase();
+// Generic printer dispatcher. prefix is 'receipt' | 'kitchen' | 'bar'.
+// Reads <prefix>_printer_type from settings ('usb' or 'lan') and routes to the
+// right transport. Always resolves silently — printer errors must never break
+// the order/payment flow.
+function printToPrinter(prefix, ticket, settings) {
+  const type = (settings[`${prefix}_printer_type`] || 'lan').toLowerCase();
   if (type === 'usb') {
-    const portName = settings.receipt_printer_name;
+    const portName = settings[`${prefix}_printer_name`];
     if (!portName) return Promise.resolve();
     return new Promise((resolve) => {
-      const tmp = path.join(os.tmpdir(), `receipt_${Date.now()}.bin`);
+      const tmp = path.join(os.tmpdir(), `${prefix}_${Date.now()}.bin`);
       try {
         fs.writeFileSync(tmp, Buffer.from(ticket, 'binary'));
-        execSync(`copy /b "${tmp}" ${portName}`, { shell: 'cmd.exe', stdio: 'ignore' });
+        // Quote the port name — share paths and Windows port names may contain spaces or parens
+        execSync(`copy /b "${tmp}" "${portName}"`, { shell: 'cmd.exe', stdio: 'ignore' });
       } catch (_) {}
       try { fs.unlinkSync(tmp); } catch (_) {}
       resolve();
     });
   }
   // LAN
-  const ip   = settings.receipt_printer_ip;
-  const port = settings.receipt_printer_port || 9100;
+  const ip   = settings[`${prefix}_printer_ip`];
+  const port = settings[`${prefix}_printer_port`] || 9100;
+  if (!ip) return Promise.resolve();
   return printTicket(ip, port, ticket);
 }
 
-module.exports = { buildKitchenTicket, buildBarTicket, buildCustomerBill, buildCheckoutReceipt, printReceiptPrinter, printTicket };
+// Back-compat shim — existing call sites pass settings directly.
+function printReceiptPrinter(ticket, settings) {
+  return printToPrinter('receipt', ticket, settings);
+}
+
+module.exports = { buildKitchenTicket, buildBarTicket, buildCustomerBill, buildCheckoutReceipt, buildCheckInReceipt, printReceiptPrinter, printToPrinter, printTicket };

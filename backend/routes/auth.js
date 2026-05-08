@@ -49,6 +49,26 @@ router.get('/account-status', (req, res) => {
   }
 });
 
+// Public list of active users for the login dropdown.
+// Returns email (used as username) + display name + role. No passwords or hashes.
+router.get('/login-users', (req, res) => {
+  try {
+    const users = db.prepare(`
+      SELECT email, first_name, last_name, role
+      FROM users
+      WHERE status = 'Active' AND deleted_at IS NULL
+      ORDER BY first_name, last_name
+    `).all();
+    res.json(users.map(u => ({
+      email: u.email,
+      name:  `${u.first_name} ${u.last_name}`.trim(),
+      role:  u.role,
+    })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post('/register-first', async (req, res) => {
   try {
     const { n } = db.prepare('SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL').get();
