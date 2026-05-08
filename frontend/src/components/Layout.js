@@ -18,7 +18,7 @@ const NAV_TEXT   = '#8fa3d4';
 const HOVER_BG   = 'rgba(255,255,255,0.07)';
 
 const navItems = [
-  { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard />, perm: null },
+  { label: 'Dashboard',  path: '/dashboard',           icon: <MdDashboard />, perm: 'Dashboard' },
   { label: 'POS',        path: '/pos',                 icon: <MdTableRestaurant />, perm: 'POS',
     children: [
       { label: 'Floor Plan', path: '/pos' },

@@ -4,6 +4,8 @@ import axios from 'axios';
 import { MdAdd, MdRemove, MdDelete, MdArrowBack, MdSend } from 'react-icons/md';
 import toast from '../../utils/toast';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { isStrictLogoutEnabled } from '../../utils/strictLogout';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -85,6 +87,7 @@ export default function OrderTaking() {
   const { t } = useLanguage();
   const { tableId }       = useParams();
   const navigate          = useNavigate();
+  const { logout }        = useAuth();
   const [searchParams]    = useSearchParams();
   const isRoom            = tableId === 'room';
   const preselectedBooking = searchParams.get('bookingId');
@@ -196,6 +199,14 @@ export default function OrderTaking() {
         });
         orderId     = res.data.id;
         orderNumber = res.data.order_number;
+      }
+
+      // Strict-logout mode: skip the confirmation overlay, sign the user out
+      // and return them to the login screen so the next staff member can log in.
+      if (isStrictLogoutEnabled()) {
+        logout();
+        navigate('/login');
+        return;
       }
 
       // Refresh existing items BEFORE showing overlay so cart is up to date

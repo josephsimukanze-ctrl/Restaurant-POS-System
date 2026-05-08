@@ -3,6 +3,7 @@ import axios from 'axios';
 import { MdSave, MdBusiness, MdPrint, MdUsb, MdWifi, MdKeyboardHide } from 'react-icons/md';
 import toast from '../../utils/toast';
 import { isNumpadEnabled, setNumpadEnabled } from '../../components/NumPad';
+import { isStrictLogoutEnabled, setStrictLogoutEnabled } from '../../utils/strictLogout';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -80,6 +81,7 @@ export default function Settings() {
   const [values, setValues]     = useState({});
   const [saving, setSaving]     = useState(false);
   const [numpadOn, setNumpadOn] = useState(isNumpadEnabled());
+  const [strictOn, setStrictOn] = useState(isStrictLogoutEnabled());
 
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setValues(r.data)).catch(() => {});
@@ -90,6 +92,13 @@ export default function Settings() {
     setNumpadOn(next);
     setNumpadEnabled(next);
     toast.success(next ? 'On-screen numpad enabled' : 'On-screen numpad disabled');
+  };
+
+  const toggleStrict = () => {
+    const next = !strictOn;
+    setStrictOn(next);
+    setStrictLogoutEnabled(next);
+    toast.success(next ? 'Strict logout enabled' : 'Strict logout disabled');
   };
 
   const set = (key, val) => setValues(p => ({ ...p, [key]: val }));
@@ -176,6 +185,24 @@ export default function Settings() {
                 background: numpadOn ? '#16a34a' : '#e2e8f0',
                 color:      numpadOn ? '#fff'    : '#374151' }}>
               {numpadOn ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          <div style={{ height: 1, background: '#e2e8f0', margin: '16px 0' }} />
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#0d1b4b' }}>Strict logout mode</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                Sign the user out after every Send Order, Add Items, Print Bill, Confirm Payment,
+                and Check-In. Useful for shared front-desk / cashier PCs. Saved on this device only.
+              </div>
+            </div>
+            <button onClick={toggleStrict}
+              style={{ flexShrink: 0, padding: '10px 22px', borderRadius: 24, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                background: strictOn ? '#16a34a' : '#e2e8f0',
+                color:      strictOn ? '#fff'    : '#374151' }}>
+              {strictOn ? 'On' : 'Off'}
             </button>
           </div>
         </div>

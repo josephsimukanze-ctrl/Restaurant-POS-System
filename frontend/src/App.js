@@ -67,7 +67,7 @@ import StockReport from './pages/reports/StockReport';
 const isElectronMode = (process.env.REACT_APP_API_URL || '').includes('localhost');
 
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, defaultLanding } = useAuth();
   const [setupChecked, setSetupChecked]   = React.useState(!isElectronMode);
   const [isConfigured, setIsConfigured]   = React.useState(true);
   const [hasUsers, setHasUsers]           = React.useState(true);
@@ -118,7 +118,7 @@ function AppRoutes() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" />} />
+        <Route path="/" element={<Navigate to={defaultLanding()} />} />
         <Route path="/dashboard" element={<Dashboard />} />
 
         {/* POS */}
@@ -173,7 +173,7 @@ function AppRoutes() {
         <Route path="/reports/rooms" element={<RoomRevenue />} />
         <Route path="/reports/stock" element={<StockReport />} />
 
-        <Route path="*" element={<Navigate to="/dashboard" />} />
+        <Route path="*" element={<Navigate to={defaultLanding()} />} />
       </Routes>
     </Layout>
   );

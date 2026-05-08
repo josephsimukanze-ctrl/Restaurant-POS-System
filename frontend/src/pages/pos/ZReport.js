@@ -3,6 +3,7 @@ import axios from 'axios';
 import { MdPrint, MdRefresh } from 'react-icons/md';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import toast from '../../utils/toast';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -51,71 +52,15 @@ export default function ZReport() {
     load(date, cid);
   };
 
-  const print = () => {
+  const print = async () => {
     if (!data) return;
-    const fmt2 = (v) => parseFloat(v || 0).toFixed(2);
-    const printedAt = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const cashierName = data.cashier?.full_name || user?.firstName + ' ' + user?.lastName || 'All Cashiers';
-
-    const paymentRows = (data.payments || []).map(p =>
-      `<tr><td>${p.method}</td><td style="text-align:right">${p.count}</td><td style="text-align:right;font-weight:700">$${fmt2(p.total)}</td></tr>`
-    ).join('');
-
-    const txRows = (data.orders || []).map((o, i) => {
-      const isRev = o.status === 'reversed';
-      const loc = o.table_number ? `Table ${o.table_number}` : o.guest_name ? `Room — ${o.guest_name}` : '—';
-      return `<tr style="${isRev ? 'opacity:0.5;text-decoration:line-through' : i%2===1 ? 'background:#f9fafb' : ''}">
-        <td>${fmt(o.created_at)}</td>
-        <td>${o.order_number}</td>
-        <td>${loc}</td>
-        <td style="text-align:right;font-weight:600">${isRev ? 'VOID' : '$'+fmt2(o.total_amount)}</td>
-      </tr>`;
-    }).join('');
-
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <style>
-      @page{size:80mm auto;margin:4mm}
-      *{box-sizing:border-box;margin:0;padding:0}
-      body{font-family:'Courier New',monospace;font-size:11px;width:72mm;color:#000}
-      .c{text-align:center}.sep{text-align:center;margin:6px 0;font-size:10px}
-      table{width:100%;border-collapse:collapse}
-      td,th{padding:2px 4px}
-      th{font-weight:700;border-bottom:1px solid #000}
-      .total-row td{font-weight:800;border-top:1px solid #000;font-size:12px}
-      h2{font-size:14px;font-weight:900}
-    </style></head><body>
-    <div class="c"><h2>SIDAN Hub</h2><div>Z-REPORT</div></div>
-    <div class="sep">================================</div>
-    <table><tbody>
-      <tr><td>Date</td><td style="text-align:right">${fmtDate(date)}</td></tr>
-      <tr><td>Cashier</td><td style="text-align:right">${cashierName}</td></tr>
-      <tr><td>Printed</td><td style="text-align:right">${printedAt}</td></tr>
-    </tbody></table>
-    <div class="sep">================================</div>
-    <div style="font-weight:700;margin-bottom:4px">PAYMENT SUMMARY</div>
-    <table><thead><tr><th>Method</th><th style="text-align:right">Count</th><th style="text-align:right">Amount</th></tr></thead>
-    <tbody>${paymentRows}</tbody>
-    <tfoot><tr class="total-row"><td>TOTAL</td><td style="text-align:right">${data.summary.total_orders}</td><td style="text-align:right">$${fmt2(data.summary.total_revenue)}</td></tr></tfoot>
-    </table>
-    <div class="sep">================================</div>
-    <div style="font-weight:700;margin-bottom:4px">TRANSACTIONS</div>
-    <table><thead><tr><th>Time</th><th>Order#</th><th>Location</th><th style="text-align:right">Total</th></tr></thead>
-    <tbody>${txRows}</tbody></table>
-    <div class="sep">================================</div>
-    <table><tbody>
-      <tr><td>Total Orders</td><td style="text-align:right;font-weight:700">${data.summary.total_orders}</td></tr>
-      <tr><td>Reversals/Voids</td><td style="text-align:right">${data.summary.total_reversals}</td></tr>
-      <tr><td style="font-weight:800">NET REVENUE</td><td style="text-align:right;font-weight:800">$${fmt2(data.summary.total_revenue)}</td></tr>
-    </tbody></table>
-    <div class="sep">================================</div>
-    <div class="c" style="margin-top:8px;font-size:10px">*** END OF Z-REPORT ***</div>
-    </body></html>`;
-
-    const w = window.open('', '_blank', 'width=340,height=600');
-    if (!w) return;
-    w.document.write(html);
-    w.document.close();
-    setTimeout(() => w.print(), 300);
+    try {
+      const params = cashierId ? `?date=${date}&cashier_id=${cashierId}` : `?date=${date}`;
+      await axios.post(`${API}/reports/z-report/print${params}`);
+      toast.success('Z-Report sent to printer');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to print Z-Report');
+    }
   };
 
   const inputSt = { padding: '9px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' };

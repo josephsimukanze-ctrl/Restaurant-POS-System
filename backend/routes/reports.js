@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
+const { buildZReport, printReceiptPrinter } = require('../utils/escpos');
 
 // Sales report
 router.get('/sales', auth, (req, res) => {
@@ -270,6 +271,64 @@ router.get('/z-report', auth, (req, res) => {
         total_revenue:   parseFloat(totalRev.toFixed(2)),
       },
     });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Print Z-Report directly to the receipt printer (raw ESC/POS, no browser)
+router.post('/z-report/print', auth, async (req, res) => {
+  try {
+    const date      = req.query.date || new Date().toISOString().slice(0, 10);
+    const cashierId = req.query.cashier_id ? parseInt(req.query.cashier_id) : null;
+
+    const baseWhere = cashierId
+      ? "o.status IN ('closed','reversed') AND date(o.created_at) = ? AND o.created_by = ?"
+      : "o.status IN ('closed','reversed') AND date(o.created_at) = ?";
+    const baseParams = cashierId ? [date, cashierId] : [date];
+
+    const cashier = cashierId
+      ? db.prepare("SELECT id, first_name || ' ' || last_name AS full_name, role FROM users WHERE id = ?").get(cashierId)
+      : null;
+
+    const orders = db.prepare(`
+      SELECT o.id, o.order_number, o.type, o.status, o.total_amount, o.created_at,
+             t.number as table_number, b.guest_name,
+             COUNT(oi.id) as item_count
+      FROM orders o
+      LEFT JOIN restaurant_tables t ON t.id = o.table_id
+      LEFT JOIN bookings b ON b.id = o.booking_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      WHERE ${baseWhere}
+      GROUP BY o.id ORDER BY o.created_at ASC
+    `).all(...baseParams);
+
+    const payments = db.prepare(`
+      SELECT p.method, COALESCE(SUM(p.amount), 0) as total, COUNT(*) as count
+      FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      WHERE ${baseWhere}
+      GROUP BY p.method
+    `).all(...baseParams);
+
+    const closed   = orders.filter(o => o.status === 'closed');
+    const reversed = orders.filter(o => o.status === 'reversed');
+    const totalRev = closed.reduce((s, o) => s + parseFloat(o.total_amount || 0), 0);
+
+    const settings = db.prepare('SELECT key, value FROM settings').all().reduce((o, r) => { o[r.key] = r.value; return o; }, {});
+    const ticket = buildZReport({
+      date, cashier, orders, payments,
+      summary: {
+        total_orders:    closed.length,
+        total_reversals: reversed.length,
+        total_revenue:   parseFloat(totalRev.toFixed(2)),
+      },
+      companyName: settings.company_name    || 'SIDAN HUB',
+      address:     settings.company_address || '',
+      phone:       settings.company_phone   || '',
+      tagline:     settings.company_tagline || '',
+    });
+
+    await printReceiptPrinter(ticket, settings);
+    res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

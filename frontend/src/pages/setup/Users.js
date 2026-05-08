@@ -17,6 +17,9 @@ const ROLE_COLORS = {
 };
 
 const PAGE_GROUPS = [
+  { group: 'Dashboard', pages: [
+    { key: 'Dashboard', label: 'Dashboard' },
+  ]},
   { group: 'POS', pages: [
     { key: 'POS',     label: 'Point of Sale' },
     { key: 'ZReport', label: 'Z-Report' },

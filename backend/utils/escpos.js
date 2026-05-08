@@ -346,6 +346,83 @@ function buildCheckInReceipt({ booking, amountPaid, paymentMethod, companyName, 
   return t;
 }
 
+function buildZReport({ date, cashier, orders, payments, summary, companyName, address, phone, tagline }) {
+  const company = cleanName(companyName) || 'SIDAN HUB';
+  const fmtDate = new Date(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const printedAt = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtTime = (d) => new Date(d + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  let t = '';
+  t += CMD.INIT;
+
+  // Header
+  t += CMD.ALIGN_CENTER + CMD.BOLD_ON;
+  if (company.length <= 16)      t += CMD.DBL_BOTH   + company + '\n' + CMD.NORMAL;
+  else if (company.length <= 32) t += CMD.DBL_HEIGHT + company + '\n' + CMD.NORMAL;
+  else                           t += company + '\n';
+  t += CMD.BOLD_OFF;
+  if (tagline) t += CMD.BOLD_ON + cleanName(tagline) + '\n' + CMD.BOLD_OFF;
+  if (address) t += cleanName(address) + '\n';
+  if (phone)   t += cleanName(phone)   + '\n';
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER + CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += 'Z-REPORT\n';
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += LINE;
+
+  // Meta
+  t += CMD.ALIGN_LEFT;
+  t += pad('Date   :', fmtDate, WIDTH);
+  t += pad('Cashier:', cleanName(cashier?.full_name || 'All Cashiers'), WIDTH);
+  t += pad('Printed:', printedAt, WIDTH);
+  t += LINE;
+
+  // Payment summary
+  t += CMD.BOLD_ON + 'PAYMENT SUMMARY\n' + CMD.BOLD_OFF;
+  if ((payments || []).length === 0) {
+    t += '  (no payments)\n';
+  } else {
+    for (const p of payments) {
+      t += pad(`${p.method} (${p.count})`, fmt(p.total), WIDTH);
+    }
+  }
+  t += LINE2;
+  t += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += pad('TOTAL', fmt(summary.total_revenue), WIDTH);
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+  t += LINE;
+
+  // Transactions
+  t += CMD.BOLD_ON + 'TRANSACTIONS\n' + CMD.BOLD_OFF;
+  if ((orders || []).length === 0) {
+    t += '  (no transactions)\n';
+  } else {
+    for (const o of orders) {
+      const isRev = o.status === 'reversed';
+      const loc   = o.table_number ? `T${o.table_number}` : o.guest_name ? `R-${cleanName(o.guest_name).slice(0, 10)}` : '—';
+      const left  = `${fmtTime(o.created_at)} ${o.order_number.slice(-6)} ${loc}`;
+      const right = isRev ? 'VOID' : fmt(o.total_amount);
+      t += pad(left, right, WIDTH);
+    }
+  }
+  t += LINE;
+
+  // Totals
+  t += pad('Orders',          String(summary.total_orders),    WIDTH);
+  t += pad('Reversals/Voids', String(summary.total_reversals), WIDTH);
+  t += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  t += pad('NET REVENUE', fmt(summary.total_revenue), WIDTH);
+  t += CMD.NORMAL + CMD.BOLD_OFF;
+
+  t += LINE;
+  t += CMD.ALIGN_CENTER;
+  t += '*** END OF Z-REPORT ***\n';
+  t += '\n\n';
+  t += CMD.CUT;
+  return t;
+}
+
 function printTicket(ip, port, ticket) {
   if (!ip) return Promise.resolve();
   return new Promise((resolve) => {
@@ -395,4 +472,4 @@ function printReceiptPrinter(ticket, settings) {
   return printToPrinter('receipt', ticket, settings);
 }
 
-module.exports = { buildKitchenTicket, buildBarTicket, buildCustomerBill, buildCheckoutReceipt, buildCheckInReceipt, printReceiptPrinter, printToPrinter, printTicket };
+module.exports = { buildKitchenTicket, buildBarTicket, buildCustomerBill, buildCheckoutReceipt, buildCheckInReceipt, buildZReport, printReceiptPrinter, printToPrinter, printTicket };

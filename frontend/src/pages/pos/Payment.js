@@ -4,6 +4,8 @@ import axios from 'axios';
 import { MdArrowBack, MdCheck } from 'react-icons/md';
 import toast from '../../utils/toast';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { isStrictLogoutEnabled } from '../../utils/strictLogout';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 const METHODS = ['Cash', 'Card', 'Mobile Money', 'Bank Transfer'];
@@ -12,6 +14,7 @@ export default function Payment() {
   const { t } = useLanguage();
   const { orderId } = useParams();
   const navigate    = useNavigate();
+  const { logout }  = useAuth();
   const [order, setOrder]   = useState(null);
   const [method, setMethod] = useState('Cash');
   const [tendered, setTendered] = useState('');
@@ -42,7 +45,12 @@ export default function Payment() {
         method,
         notes,
       });
-      navigate('/pos');
+      if (isStrictLogoutEnabled()) {
+        logout();
+        navigate('/login');
+      } else {
+        navigate('/pos');
+      }
     } catch (err) {
       toast.error(err.response?.data?.error || 'Payment failed');
     } finally { setSubmitting(false); }

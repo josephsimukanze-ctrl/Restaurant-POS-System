@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { MdArrowBack, MdPayment, MdAdd, MdPrint, MdRefresh, MdCheckCircle, MdHourglassEmpty } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { isStrictLogoutEnabled } from '../../utils/strictLogout';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
@@ -18,6 +20,7 @@ export default function Billing() {
   const { t } = useLanguage();
   const { orderId } = useParams();
   const navigate    = useNavigate();
+  const { logout }  = useAuth();
   const [order, setOrder]   = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -40,8 +43,12 @@ export default function Billing() {
     else navigate(`/pos/order/room`);
   };
 
-  const printBill = () => {
-    axios.post(`${API}/orders/${orderId}/print-bill`).catch(() => {});
+  const printBill = async () => {
+    try { await axios.post(`${API}/orders/${orderId}/print-bill`); } catch (_) {}
+    if (isStrictLogoutEnabled()) {
+      logout();
+      navigate('/login');
+    }
   };
 
   if (loading && !order) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>{t('Loading order...')}</div>;

@@ -60,11 +60,46 @@ export function AuthProvider({ children }) {
     );
   };
 
+  // Where this user should land after login. Admins / users with Dashboard access
+  // go to /dashboard. Other roles go to the page that matches their job, falling
+  // back to the first nav item they actually have access to.
+  const defaultLanding = () => {
+    if (!user) return '/login';
+    if (isAllAccess() || hasPageAccess('Dashboard')) return '/dashboard';
+
+    const ROLE_HOMES = {
+      Cashier:     { perm: 'POS',            path: '/pos' },
+      Waiter:      { perm: 'POS',            path: '/pos' },
+      Kitchen:     { perm: 'Kitchen',        path: '/kitchen' },
+      Bar:         { perm: 'Bar',            path: '/bar' },
+      FrontDesk:   { perm: 'FrontDesk',      path: '/lodge' },
+      StoreKeeper: { perm: 'StoreInventory', path: '/stock/store' },
+    };
+    const role = ROLE_HOMES[user.role];
+    if (role && hasPageAccess(role.perm)) return role.path;
+
+    // Fallback — first nav item they have access to
+    const candidates = [
+      { perm: 'POS',            path: '/pos' },
+      { perm: 'FrontDesk',      path: '/lodge' },
+      { perm: 'Kitchen',        path: '/kitchen' },
+      { perm: 'Bar',            path: '/bar' },
+      { perm: 'StoreInventory', path: '/stock/store' },
+      { perm: 'AccountPayables',path: '/accounting/payables' },
+      { perm: 'SalesReport',    path: '/reports/sales' },
+      { perm: 'Ingredients',    path: '/setup/ingredients' },
+    ];
+    for (const c of candidates) if (hasPageAccess(c.perm)) return c.path;
+
+    // No access to anything — leave them on dashboard, the page itself will warn
+    return '/dashboard';
+  };
+
   return (
     <AuthContext.Provider value={{
       user, loading, isAuthenticated: !!user,
       login, logout,
-      hasPermission, hasPageAccess, isAllAccess,
+      hasPermission, hasPageAccess, isAllAccess, defaultLanding,
     }}>
       {children}
     </AuthContext.Provider>

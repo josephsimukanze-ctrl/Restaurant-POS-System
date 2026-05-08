@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 const API = process.env.REACT_APP_API_URL || '/api';
 
 export default function Login() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, defaultLanding } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers]       = useState([]);
   const [username, setUsername] = useState('');
@@ -16,8 +16,8 @@ export default function Login() {
   const [logoOk, setLogoOk]     = useState(true);
 
   useEffect(() => {
-    if (isAuthenticated) navigate('/dashboard');
-  }, [isAuthenticated, navigate]);
+    if (isAuthenticated) navigate(defaultLanding());
+  }, [isAuthenticated, navigate, defaultLanding]);
 
   useEffect(() => {
     axios.get(`${API}/auth/login-users`).then(r => {
@@ -32,8 +32,10 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
+      // login() updates AuthContext.user; the useEffect above then navigates
+      // to defaultLanding() with the fresh user (closure captured pre-await
+      // would still see user=null, so we let the effect handle the redirect).
       await login(username, password);
-      navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed. Please try again.');
     } finally {
