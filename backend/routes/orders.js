@@ -54,12 +54,14 @@ router.post('/', auth, (req, res) => {
       const orderNumber = require('../config/numberGen').generateNumber('ORD', 'order');
       let subtotal = 0;
 
+      const orderSyncId = randomUUID();
       const orderInfo = db.prepare(`
-        INSERT INTO orders (order_number, type, table_id, booking_id, notes, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?)
-      `).run(orderNumber, type || 'table', table_id || null, booking_id || null, notes || '', req.user.id, randomUUID());
+        INSERT INTO orders (order_number, type, table_id, booking_id, notes, created_by, sync_id, synced)
+        VALUES (?,?,?,?,?,?,?,0)
+      `).run(orderNumber, type || 'table', table_id || null, booking_id || null, notes || '', req.user.id, orderSyncId);
 
       const orderId = orderInfo.lastInsertRowid;
+      const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
 
       for (const item of items) {
         const menuItem = db.prepare('SELECT * FROM menu_items WHERE id=?').get(item.menu_item_id);
@@ -72,27 +74,30 @@ router.post('/', auth, (req, res) => {
         subtotal          += lineTotal;
 
         const itemStatus = menuItem.routes_to === 'kitchen' ? 'in_kitchen' : 'in_bar';
+        const orderItemSyncId = randomUUID();
 
         const itemInfo = db.prepare(`
-          INSERT INTO order_items (order_id, menu_item_id, qty, unit_price, modifier_price, line_total, modifier_summary, status, notes, sync_id)
-          VALUES (?,?,?,?,?,?,?,?,?,?)
-        `).run(orderId, item.menu_item_id, qty, unitPrice, modPrice, lineTotal, item.modifier_summary || '', itemStatus, item.notes || '', randomUUID());
+          INSERT INTO order_items (order_id, order_sync_id, menu_item_id, menu_item_sync_id, qty, unit_price, modifier_price, line_total, modifier_summary, status, notes, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)
+        `).run(orderId, orderSyncId, item.menu_item_id, menuItem.sync_id || null, qty, unitPrice, modPrice, lineTotal, item.modifier_summary || '', itemStatus, item.notes || '', orderItemSyncId);
 
         const orderItemId = itemInfo.lastInsertRowid;
 
         // BOM deduction + logging
-        // Always deduct from the location the menu item routes to (kitchen or bar)
-        // 'both' routes to kitchen for deduction purposes
         const deductLocation = menuItem.routes_to === 'bar' ? 'bar' : 'kitchen';
         const bomRows = db.prepare('SELECT * FROM bom WHERE menu_item_id=?').all(item.menu_item_id);
         for (const bom of bomRows) {
           const totalQty    = bom.quantity * qty;
           const location    = deductLocation;
           const stockField  = location + '_stock';
+          const ingSyncId   = ingSyncStmt.get(bom.ingredient_id)?.sync_id || null;
 
-          db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);
+          db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);
           db.prepare('INSERT INTO bom_log (order_item_id, ingredient_id, location, qty_used) VALUES (?,?,?,?)').run(orderItemId, bom.ingredient_id, location, totalQty);
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(bom.ingredient_id, location, 'bom_deduction', -totalQty, orderItemId, 'order_item');
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(bom.ingredient_id, ingSyncId, location, 'bom_deduction', -totalQty, orderItemId, orderItemSyncId, 'order_item', randomUUID());
         }
       }
 
@@ -168,6 +173,8 @@ router.post('/:id/items', auth, (req, res) => {
     }
 
     const io = req.app.get('io');
+    const orderSyncId = order.sync_id || null;
+    const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
     const newItems = db.transaction(() => {
       let addedSubtotal = 0;
       const addedItems = [];
@@ -182,10 +189,11 @@ router.post('/:id/items', auth, (req, res) => {
         addedSubtotal    += lineTotal;
 
         const itemStatus = menuItem.routes_to === 'bar' ? 'in_bar' : 'in_kitchen';
+        const orderItemSyncId = randomUUID();
         const itemInfo   = db.prepare(`
-          INSERT INTO order_items (order_id, menu_item_id, qty, unit_price, modifier_price, line_total, modifier_summary, status, notes, sync_id)
-          VALUES (?,?,?,?,?,?,?,?,?,?)
-        `).run(order.id, menuItem.id, qty, unitPrice, modPrice, lineTotal, item.modifier_summary || '', itemStatus, item.notes || '', require('crypto').randomUUID());
+          INSERT INTO order_items (order_id, order_sync_id, menu_item_id, menu_item_sync_id, qty, unit_price, modifier_price, line_total, modifier_summary, status, notes, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)
+        `).run(order.id, orderSyncId, menuItem.id, menuItem.sync_id || null, qty, unitPrice, modPrice, lineTotal, item.modifier_summary || '', itemStatus, item.notes || '', orderItemSyncId);
 
         const orderItemId     = itemInfo.lastInsertRowid;
         const deductLocation  = menuItem.routes_to === 'bar' ? 'bar' : 'kitchen';
@@ -194,9 +202,13 @@ router.post('/:id/items', auth, (req, res) => {
         for (const bom of bomRows) {
           const totalQty   = bom.quantity * qty;
           const stockField = deductLocation + '_stock';
-          db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);
+          const ingSyncId  = ingSyncStmt.get(bom.ingredient_id)?.sync_id || null;
+          db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} - ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(totalQty, bom.ingredient_id);
           db.prepare('INSERT INTO bom_log (order_item_id, ingredient_id, location, qty_used) VALUES (?,?,?,?)').run(orderItemId, bom.ingredient_id, deductLocation, totalQty);
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(bom.ingredient_id, deductLocation, 'bom_deduction', -totalQty, orderItemId, 'order_item');
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(bom.ingredient_id, ingSyncId, deductLocation, 'bom_deduction', -totalQty, orderItemId, orderItemSyncId, 'order_item', randomUUID());
         }
 
         addedItems.push({ ...db.prepare('SELECT * FROM order_items WHERE id=?').get(orderItemId), item_name: menuItem.name, routes_to: menuItem.routes_to });
@@ -246,11 +258,11 @@ router.post('/:id/cancel', auth, async (req, res) => {
       `).all(order.id);
       for (const log of bomLogs) {
         const stockField = log.location + '_stock';
-        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
+        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
       }
 
       // Mark order cancelled
-      db.prepare("UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE id=?").run(order.id);
+      db.prepare("UPDATE orders SET status='cancelled', synced=0, updated_at=datetime('now') WHERE id=?").run(order.id);
 
       // Audit log
       db.prepare(
@@ -278,12 +290,15 @@ router.post('/:id/reverse', auth, (req, res) => {
         WHERE oi.order_id = ?
       `).all(order.id);
 
+      const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
       for (const log of bomLogs) {
         const stockField = log.location + '_stock';
-        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
-        db.prepare(`INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type, notes) VALUES (?,?,?,?,?,?,?)`).run(
-          log.ingredient_id, log.location, 'adjustment', log.qty_used, order.id, 'order_reversal', `Reversal of ${order.order_number}`
-        );
+        const ingSyncId  = ingSyncStmt.get(log.ingredient_id)?.sync_id || null;
+        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
+        db.prepare(`
+          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, notes, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,?,0)
+        `).run(log.ingredient_id, ingSyncId, log.location, 'adjustment', log.qty_used, order.id, order.sync_id || null, 'order_reversal', `Reversal of ${order.order_number}`, randomUUID());
       }
 
       // Mark order reversed

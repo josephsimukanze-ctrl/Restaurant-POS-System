@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../config/database');
 const { auth } = require('../middleware/auth');
+const { randomUUID } = require('crypto');
 
 // Get BOM for a menu item
 router.get('/:menuItemId', auth, (req, res) => {
@@ -20,6 +21,8 @@ router.post('/:menuItemId', auth, (req, res) => {
     const { menuItemId } = req.params;
     const { bom } = req.body; // array of { ingredient_id, quantity }
 
+    const menuItemSyncId = db.prepare('SELECT sync_id FROM menu_items WHERE id = ?').get(menuItemId)?.sync_id || null;
+
     db.transaction(() => {
       // Deduplicate — if same ingredient appears twice, sum the quantities
       const deduped = Object.values((bom || []).reduce((acc, row) => {
@@ -31,7 +34,11 @@ router.post('/:menuItemId', auth, (req, res) => {
 
       db.prepare('DELETE FROM bom WHERE menu_item_id = ?').run(menuItemId);
       for (const row of deduped) {
-        db.prepare('INSERT INTO bom (menu_item_id, ingredient_id, quantity) VALUES (?,?,?)').run(menuItemId, row.ingredient_id, row.quantity);
+        const ingSyncId = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?').get(row.ingredient_id)?.sync_id || null;
+        db.prepare(`
+          INSERT INTO bom (menu_item_id, menu_item_sync_id, ingredient_id, ingredient_sync_id, quantity, sync_id, synced, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, 0, datetime('now'))
+        `).run(menuItemId, menuItemSyncId, row.ingredient_id, ingSyncId, row.quantity, randomUUID());
       }
     })();
 

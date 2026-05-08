@@ -17,7 +17,7 @@ const SYNC_TABLES = [
   'restaurant_tables', 'room_types', 'rooms',
   'grn', 'grn_items', 'siv', 'siv_items',
   'bookings', 'orders', 'order_items', 'payments',
-  'account_payables', 'ap_payments',
+  'account_payables', 'ap_payments', 'ap_supplier_payments',
   'payment_vouchers', 'cash_receipts',
   'stock_movements', 'settings',
 ];
@@ -133,22 +133,30 @@ async function pull(vpsUrl) {
       }
     }
 
-    // Re-resolve category_id from category_sync_id (local IDs differ across devices)
-    _db.exec(`
-      UPDATE ingredients
-      SET category_id = (SELECT id FROM ingredient_categories WHERE sync_id = ingredients.category_sync_id)
-      WHERE category_sync_id IS NOT NULL
-    `);
-    _db.exec(`
-      UPDATE menu_items
-      SET category_id = (SELECT id FROM menu_categories WHERE sync_id = menu_items.category_sync_id)
-      WHERE category_sync_id IS NOT NULL
-    `);
-    _db.exec(`
-      UPDATE rooms
-      SET room_type_id = (SELECT id FROM room_types WHERE sync_id = rooms.room_type_sync_id)
-      WHERE room_type_sync_id IS NOT NULL
-    `);
+    // Re-resolve every <parent>_id from its <parent>_sync_id. Local autoincrement
+    // ids differ between devices, so after a pull we map sync_id → local id.
+    const resolve = (childTable, syncCol, idCol, parentTable) => {
+      _db.exec(`
+        UPDATE ${childTable}
+        SET ${idCol} = (SELECT id FROM ${parentTable} WHERE sync_id = ${childTable}.${syncCol})
+        WHERE ${syncCol} IS NOT NULL
+      `);
+    };
+
+    resolve('ingredients',      'category_sync_id',     'category_id',     'ingredient_categories');
+    resolve('menu_items',       'category_sync_id',     'category_id',     'menu_categories');
+    resolve('rooms',            'room_type_sync_id',    'room_type_id',    'room_types');
+    resolve('modifiers',        'menu_item_sync_id',    'menu_item_id',    'menu_items');
+    resolve('modifier_options', 'modifier_sync_id',     'modifier_id',     'modifiers');
+    resolve('bom',              'menu_item_sync_id',    'menu_item_id',    'menu_items');
+    resolve('bom',              'ingredient_sync_id',   'ingredient_id',   'ingredients');
+    resolve('grn_items',        'grn_sync_id',          'grn_id',          'grn');
+    resolve('grn_items',        'ingredient_sync_id',   'ingredient_id',   'ingredients');
+    resolve('siv_items',        'siv_sync_id',          'siv_id',          'siv');
+    resolve('siv_items',        'ingredient_sync_id',   'ingredient_id',   'ingredients');
+    resolve('order_items',      'order_sync_id',        'order_id',        'orders');
+    resolve('order_items',      'menu_item_sync_id',    'menu_item_id',    'menu_items');
+    resolve('stock_movements',  'ingredient_sync_id',   'ingredient_id',   'ingredients');
   })();
   _db.pragma('foreign_keys = ON');
 

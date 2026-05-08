@@ -125,29 +125,45 @@ function initTenantDb(db) {
     -- ── Modifiers ──────────────────────────────────────────────────────────────
     -- type: single (radio) | multiple (checkbox)
     CREATE TABLE IF NOT EXISTS modifiers (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      menu_item_id INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
-      name         TEXT NOT NULL,
-      type         TEXT NOT NULL DEFAULT 'single',
-      required     INTEGER NOT NULL DEFAULT 0,
-      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      menu_item_id        INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+      menu_item_sync_id   TEXT,
+      name                TEXT NOT NULL,
+      type                TEXT NOT NULL DEFAULT 'single',
+      required            INTEGER NOT NULL DEFAULT 0,
+      sync_id             TEXT UNIQUE,
+      synced              INTEGER DEFAULT 0,
+      deleted_at          TEXT,
+      created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS modifier_options (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      modifier_id INTEGER NOT NULL REFERENCES modifiers(id) ON DELETE CASCADE,
-      name        TEXT NOT NULL,
-      extra_price REAL NOT NULL DEFAULT 0,
-      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      modifier_id       INTEGER NOT NULL REFERENCES modifiers(id) ON DELETE CASCADE,
+      modifier_sync_id  TEXT,
+      name              TEXT NOT NULL,
+      extra_price       REAL NOT NULL DEFAULT 0,
+      sync_id           TEXT UNIQUE,
+      synced            INTEGER DEFAULT 0,
+      deleted_at        TEXT,
+      created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── Bill of Materials ──────────────────────────────────────────────────────
     CREATE TABLE IF NOT EXISTS bom (
-      id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      menu_item_id   INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
-      ingredient_id  INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
-      quantity       REAL NOT NULL DEFAULT 0,
-      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      menu_item_id       INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+      menu_item_sync_id  TEXT,
+      ingredient_id      INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+      ingredient_sync_id TEXT,
+      quantity           REAL NOT NULL DEFAULT 0,
+      sync_id            TEXT UNIQUE,
+      synced             INTEGER DEFAULT 0,
+      deleted_at         TEXT,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at         TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(menu_item_id, ingredient_id)
     );
 
@@ -219,14 +235,17 @@ function initTenantDb(db) {
     );
 
     CREATE TABLE IF NOT EXISTS grn_items (
-      id            INTEGER PRIMARY KEY AUTOINCREMENT,
-      grn_id        INTEGER NOT NULL REFERENCES grn(id) ON DELETE CASCADE,
-      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
-      qty           REAL NOT NULL DEFAULT 0,
-      unit_cost     REAL NOT NULL DEFAULT 0,
-      total_cost    REAL NOT NULL DEFAULT 0,
-      sync_id       TEXT UNIQUE,
-      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      grn_id             INTEGER NOT NULL REFERENCES grn(id) ON DELETE CASCADE,
+      grn_sync_id        TEXT,
+      ingredient_id      INTEGER NOT NULL REFERENCES ingredients(id),
+      ingredient_sync_id TEXT,
+      qty                REAL NOT NULL DEFAULT 0,
+      unit_cost          REAL NOT NULL DEFAULT 0,
+      total_cost         REAL NOT NULL DEFAULT 0,
+      sync_id            TEXT UNIQUE,
+      synced             INTEGER DEFAULT 0,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── SIV ────────────────────────────────────────────────────────────────────
@@ -246,12 +265,15 @@ function initTenantDb(db) {
     );
 
     CREATE TABLE IF NOT EXISTS siv_items (
-      id            INTEGER PRIMARY KEY AUTOINCREMENT,
-      siv_id        INTEGER NOT NULL REFERENCES siv(id) ON DELETE CASCADE,
-      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
-      qty           REAL NOT NULL DEFAULT 0,
-      sync_id       TEXT UNIQUE,
-      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      siv_id             INTEGER NOT NULL REFERENCES siv(id) ON DELETE CASCADE,
+      siv_sync_id        TEXT,
+      ingredient_id      INTEGER NOT NULL REFERENCES ingredients(id),
+      ingredient_sync_id TEXT,
+      qty                REAL NOT NULL DEFAULT 0,
+      sync_id            TEXT UNIQUE,
+      synced             INTEGER DEFAULT 0,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── Bookings (Lodge) ───────────────────────────────────────────────────────
@@ -302,7 +324,9 @@ function initTenantDb(db) {
     CREATE TABLE IF NOT EXISTS order_items (
       id                INTEGER PRIMARY KEY AUTOINCREMENT,
       order_id          INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      order_sync_id     TEXT,
       menu_item_id      INTEGER NOT NULL REFERENCES menu_items(id),
+      menu_item_sync_id TEXT,
       qty               INTEGER NOT NULL DEFAULT 1,
       unit_price        REAL NOT NULL DEFAULT 0,
       modifier_price    REAL NOT NULL DEFAULT 0,
@@ -311,6 +335,7 @@ function initTenantDb(db) {
       status            TEXT NOT NULL DEFAULT 'pending',
       notes             TEXT,
       sync_id           TEXT UNIQUE,
+      synced            INTEGER DEFAULT 0,
       created_at        TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -351,15 +376,19 @@ function initTenantDb(db) {
     -- ── Stock Movements ────────────────────────────────────────────────────────
     -- movement_type: grn | siv_out | siv_in | bom_deduction | opening_balance | adjustment
     CREATE TABLE IF NOT EXISTS stock_movements (
-      id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      ingredient_id  INTEGER NOT NULL REFERENCES ingredients(id),
-      location       TEXT NOT NULL,
-      movement_type  TEXT NOT NULL,
-      qty            REAL NOT NULL DEFAULT 0,
-      reference_id   INTEGER,
-      reference_type TEXT,
-      notes          TEXT,
-      created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      ingredient_id      INTEGER NOT NULL REFERENCES ingredients(id),
+      ingredient_sync_id TEXT,
+      location           TEXT NOT NULL,
+      movement_type      TEXT NOT NULL,
+      qty                REAL NOT NULL DEFAULT 0,
+      reference_id       INTEGER,
+      reference_sync_id  TEXT,
+      reference_type     TEXT,
+      notes              TEXT,
+      sync_id            TEXT UNIQUE,
+      synced             INTEGER DEFAULT 0,
+      created_at         TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     -- ── Stock Counts (End of Day Physical Count) ───────────────────────────────
@@ -548,6 +577,63 @@ function initTenantDb(db) {
       SET room_type_sync_id = (SELECT sync_id FROM room_types WHERE id = rooms.room_type_id)
       WHERE room_type_sync_id IS NULL AND room_type_id IS NOT NULL
     `);
+
+    // ── Modifiers / modifier_options / bom — full sync columns + parent links ──
+    for (const t of ['modifiers', 'modifier_options', 'bom']) {
+      ensureColumn(t, 'sync_id',    'TEXT');
+      ensureColumn(t, 'synced',     'INTEGER DEFAULT 0');
+      ensureColumn(t, 'deleted_at', 'TEXT');
+      ensureColumn(t, 'updated_at', 'TEXT');
+      db.prepare(`UPDATE ${t} SET updated_at = COALESCE(updated_at, created_at, datetime('now')) WHERE updated_at IS NULL`).run();
+      const orphans = db.prepare(`SELECT id FROM ${t} WHERE sync_id IS NULL`).all();
+      for (const r of orphans) db.prepare(`UPDATE ${t} SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+    }
+
+    // Parent-link columns for cross-device join survivability
+    ensureColumn('modifiers', 'menu_item_sync_id', 'TEXT');
+    db.exec(`UPDATE modifiers SET menu_item_sync_id = (SELECT sync_id FROM menu_items WHERE id = modifiers.menu_item_id) WHERE menu_item_sync_id IS NULL AND menu_item_id IS NOT NULL`);
+
+    ensureColumn('modifier_options', 'modifier_sync_id', 'TEXT');
+    db.exec(`UPDATE modifier_options SET modifier_sync_id = (SELECT sync_id FROM modifiers WHERE id = modifier_options.modifier_id) WHERE modifier_sync_id IS NULL AND modifier_id IS NOT NULL`);
+
+    ensureColumn('bom', 'menu_item_sync_id',  'TEXT');
+    ensureColumn('bom', 'ingredient_sync_id', 'TEXT');
+    db.exec(`UPDATE bom SET menu_item_sync_id = (SELECT sync_id FROM menu_items WHERE id = bom.menu_item_id) WHERE menu_item_sync_id IS NULL AND menu_item_id IS NOT NULL`);
+    db.exec(`UPDATE bom SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = bom.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
+
+    // ── Children of GRN / SIV / Orders — sync columns + parent_sync_id ─────────
+    for (const t of ['grn_items', 'siv_items', 'order_items']) {
+      ensureColumn(t, 'sync_id', 'TEXT');
+      ensureColumn(t, 'synced',  'INTEGER DEFAULT 0');
+      const orphans = db.prepare(`SELECT id FROM ${t} WHERE sync_id IS NULL`).all();
+      for (const r of orphans) db.prepare(`UPDATE ${t} SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+    }
+
+    ensureColumn('grn_items', 'grn_sync_id',        'TEXT');
+    ensureColumn('grn_items', 'ingredient_sync_id', 'TEXT');
+    db.exec(`UPDATE grn_items SET grn_sync_id        = (SELECT sync_id FROM grn         WHERE id = grn_items.grn_id)        WHERE grn_sync_id        IS NULL AND grn_id        IS NOT NULL`);
+    db.exec(`UPDATE grn_items SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = grn_items.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
+
+    ensureColumn('siv_items', 'siv_sync_id',        'TEXT');
+    ensureColumn('siv_items', 'ingredient_sync_id', 'TEXT');
+    db.exec(`UPDATE siv_items SET siv_sync_id        = (SELECT sync_id FROM siv         WHERE id = siv_items.siv_id)        WHERE siv_sync_id        IS NULL AND siv_id        IS NOT NULL`);
+    db.exec(`UPDATE siv_items SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = siv_items.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
+
+    ensureColumn('order_items', 'order_sync_id',     'TEXT');
+    ensureColumn('order_items', 'menu_item_sync_id', 'TEXT');
+    db.exec(`UPDATE order_items SET order_sync_id     = (SELECT sync_id FROM orders     WHERE id = order_items.order_id)     WHERE order_sync_id     IS NULL AND order_id     IS NOT NULL`);
+    db.exec(`UPDATE order_items SET menu_item_sync_id = (SELECT sync_id FROM menu_items WHERE id = order_items.menu_item_id) WHERE menu_item_sync_id IS NULL AND menu_item_id IS NOT NULL`);
+
+    // ── Stock movements — full sync + reference_sync_id ────────────────────────
+    ensureColumn('stock_movements', 'sync_id',            'TEXT');
+    ensureColumn('stock_movements', 'synced',             'INTEGER DEFAULT 0');
+    ensureColumn('stock_movements', 'ingredient_sync_id', 'TEXT');
+    ensureColumn('stock_movements', 'reference_sync_id',  'TEXT');
+    {
+      const orphans = db.prepare(`SELECT id FROM stock_movements WHERE sync_id IS NULL`).all();
+      for (const r of orphans) db.prepare(`UPDATE stock_movements SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+    }
+    db.exec(`UPDATE stock_movements SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = stock_movements.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
   } catch (err) {
     console.error('[migrations] Runtime migration failed:', err.message);
   }

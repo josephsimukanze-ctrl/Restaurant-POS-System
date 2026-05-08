@@ -38,20 +38,32 @@ router.post('/', auth, (req, res) => {
 
     db.transaction(() => {
       const sivNumber = require('../config/numberGen').generateNumber('SIV', 'siv');
+      const sivSyncId = randomUUID();
       const sivInfo   = db.prepare(`
-        INSERT INTO siv (siv_number, from_location, to_location, date, notes, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?)
-      `).run(sivNumber, 'store', to_location, date, notes || '', req.user.id, randomUUID());
+        INSERT INTO siv (siv_number, from_location, to_location, date, notes, created_by, sync_id, synced)
+        VALUES (?,?,?,?,?,?,?,0)
+      `).run(sivNumber, 'store', to_location, date, notes || '', req.user.id, sivSyncId);
 
       const sivId = sivInfo.lastInsertRowid;
+      const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
 
       for (const item of items) {
         const qty        = parseFloat(item.qty || 0);
         const stockField = to_location + '_stock';
-        db.prepare('INSERT INTO siv_items (siv_id, ingredient_id, qty, sync_id) VALUES (?,?,?,?)').run(sivId, item.ingredient_id, qty, randomUUID());
-        db.prepare(`UPDATE ingredients SET store_stock = store_stock - ?, ${stockField} = ${stockField} + ?, updated_at=datetime('now') WHERE id=?`).run(qty, qty, item.ingredient_id);
-        db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store',      'siv_out', -qty, sivId, 'siv');
-        db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, to_location, 'siv_in',  qty,  sivId, 'siv');
+        const ingSyncId  = ingSyncStmt.get(item.ingredient_id)?.sync_id || null;
+        db.prepare(`
+          INSERT INTO siv_items (siv_id, siv_sync_id, ingredient_id, ingredient_sync_id, qty, sync_id, synced)
+          VALUES (?,?,?,?,?,?,0)
+        `).run(sivId, sivSyncId, item.ingredient_id, ingSyncId, qty, randomUUID());
+        db.prepare(`UPDATE ingredients SET store_stock = store_stock - ?, ${stockField} = ${stockField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(qty, qty, item.ingredient_id);
+        db.prepare(`
+          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,0)
+        `).run(item.ingredient_id, ingSyncId, 'store', 'siv_out', -qty, sivId, sivSyncId, 'siv', randomUUID());
+        db.prepare(`
+          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,0)
+        `).run(item.ingredient_id, ingSyncId, to_location, 'siv_in', qty, sivId, sivSyncId, 'siv', randomUUID());
       }
     })();
 
@@ -81,14 +93,26 @@ router.put('/:id', auth, (req, res) => {
 
         const dest = to_location || siv.to_location;
         const destField = dest + '_stock';
+        const sivSyncId = siv.sync_id || null;
+        const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
         for (const item of items) {
           const qty = parseFloat(item.qty || 0);
-          db.prepare('INSERT INTO siv_items (siv_id, ingredient_id, qty, sync_id) VALUES (?,?,?,?)').run(req.params.id, item.ingredient_id, qty, randomUUID());
-          db.prepare(`UPDATE ingredients SET store_stock = store_stock - ?, ${destField} = ${destField} + ?, updated_at=datetime('now') WHERE id=?`).run(qty, qty, item.ingredient_id);
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'siv_out', -qty, req.params.id, 'siv');
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, dest, 'siv_in', qty, req.params.id, 'siv');
+          const ingSyncId = ingSyncStmt.get(item.ingredient_id)?.sync_id || null;
+          db.prepare(`
+            INSERT INTO siv_items (siv_id, siv_sync_id, ingredient_id, ingredient_sync_id, qty, sync_id, synced)
+            VALUES (?,?,?,?,?,?,0)
+          `).run(req.params.id, sivSyncId, item.ingredient_id, ingSyncId, qty, randomUUID());
+          db.prepare(`UPDATE ingredients SET store_stock = store_stock - ?, ${destField} = ${destField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(qty, qty, item.ingredient_id);
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(item.ingredient_id, ingSyncId, 'store', 'siv_out', -qty, req.params.id, sivSyncId, 'siv', randomUUID());
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(item.ingredient_id, ingSyncId, dest, 'siv_in', qty, req.params.id, sivSyncId, 'siv', randomUUID());
         }
-        db.prepare("UPDATE siv SET date=?, notes=?, to_location=? WHERE id=?").run(date, notes || '', dest, req.params.id);
+        db.prepare("UPDATE siv SET date=?, notes=?, to_location=?, synced=0 WHERE id=?").run(date, notes || '', dest, req.params.id);
       } else {
         db.prepare("UPDATE siv SET date=?, notes=? WHERE id=?").run(date, notes || '', req.params.id);
       }

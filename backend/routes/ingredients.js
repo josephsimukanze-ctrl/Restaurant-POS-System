@@ -48,9 +48,14 @@ router.post('/', auth, (req, res) => {
 
     // Log opening balance stock movements
     const id = info.lastInsertRowid;
-    if (obStore > 0)   db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'store',   'opening_balance', obStore,   'Opening balance');
-    if (obKitchen > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'kitchen', 'opening_balance', obKitchen, 'Opening balance');
-    if (obBar > 0)     db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'bar',     'opening_balance', obBar,     'Opening balance');
+    const ingSyncId = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?').get(id)?.sync_id || null;
+    const sm = (loc, qty, notes) => db.prepare(`
+      INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, notes, sync_id, synced)
+      VALUES (?,?,?,?,?,?,?,0)
+    `).run(id, ingSyncId, loc, 'opening_balance', qty, notes, randomUUID());
+    if (obStore > 0)   sm('store',   obStore,   'Opening balance');
+    if (obKitchen > 0) sm('kitchen', obKitchen, 'Opening balance');
+    if (obBar > 0)     sm('bar',     obBar,     'Opening balance');
 
     res.status(201).json({ id });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -128,9 +133,14 @@ router.put('/:id', auth, (req, res) => {
     );
 
     const id = parseInt(req.params.id, 10);
-    if (dStore   !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'store',   'adjustment', dStore,   'Opening balance edit');
-    if (dKitchen !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'kitchen', 'adjustment', dKitchen, 'Opening balance edit');
-    if (dBar     !== 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'bar',     'adjustment', dBar,     'Opening balance edit');
+    const ingSyncId = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?').get(id)?.sync_id || null;
+    const adjSm = (loc, qty) => db.prepare(`
+      INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, notes, sync_id, synced)
+      VALUES (?,?,?,?,?,?,?,0)
+    `).run(id, ingSyncId, loc, 'adjustment', qty, 'Opening balance edit', randomUUID());
+    if (dStore   !== 0) adjSm('store',   dStore);
+    if (dKitchen !== 0) adjSm('kitchen', dKitchen);
+    if (dBar     !== 0) adjSm('bar',     dBar);
 
     res.json({ message: 'Updated' });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -204,9 +214,14 @@ router.post('/import', auth, (req, res) => {
                randomUUID());
 
         const id = info.lastInsertRowid;
-        if (obStore   > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'store',   'opening_balance', obStore,   'Opening balance (CSV import)');
-        if (obKitchen > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'kitchen', 'opening_balance', obKitchen, 'Opening balance (CSV import)');
-        if (obBar     > 0) db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, notes) VALUES (?,?,?,?,?)').run(id, 'bar',     'opening_balance', obBar,     'Opening balance (CSV import)');
+        const ingSyncId = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?').get(id)?.sync_id || null;
+        const importSm = (loc, qty) => db.prepare(`
+          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, notes, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,0)
+        `).run(id, ingSyncId, loc, 'opening_balance', qty, 'Opening balance (CSV import)', randomUUID());
+        if (obStore   > 0) importSm('store',   obStore);
+        if (obKitchen > 0) importSm('kitchen', obKitchen);
+        if (obBar     > 0) importSm('bar',     obBar);
 
         inserted++;
       }

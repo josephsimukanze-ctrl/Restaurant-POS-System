@@ -126,12 +126,14 @@ router.post('/', auth, (req, res) => {
           'INSERT INTO stock_count_items (count_id, ingredient_id, system_qty, physical_qty, variance) VALUES (?,?,?,?,?)'
         ).run(countId, item.ingredient_id, systemQty, physicalQty, variance);
 
-        db.prepare(`UPDATE ingredients SET ${stockField}=?, updated_at=datetime('now') WHERE id=?`).run(physicalQty, item.ingredient_id);
+        db.prepare(`UPDATE ingredients SET ${stockField}=?, synced=0, updated_at=datetime('now') WHERE id=?`).run(physicalQty, item.ingredient_id);
 
         if (Math.abs(variance) > 0.0001) {
-          db.prepare(
-            'INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type, notes) VALUES (?,?,?,?,?,?,?)'
-          ).run(item.ingredient_id, location, 'adjustment', variance, countId, 'stock_count', 'Physical count adjustment');
+          const ingSyncId = ing?.sync_id || null;
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_type, notes, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(item.ingredient_id, ingSyncId, location, 'adjustment', variance, countId, 'stock_count', 'Physical count adjustment', require('crypto').randomUUID());
         }
       }
     })();

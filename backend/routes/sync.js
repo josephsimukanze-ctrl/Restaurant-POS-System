@@ -11,7 +11,7 @@ const SYNC_TABLES = [
   'restaurant_tables', 'room_types', 'rooms',
   'grn', 'grn_items', 'siv', 'siv_items',
   'bookings', 'orders', 'order_items', 'payments',
-  'account_payables', 'ap_payments',
+  'account_payables', 'ap_payments', 'ap_supplier_payments',
   'payment_vouchers', 'cash_receipts',
   'stock_movements', 'settings',
 ];

@@ -73,27 +73,36 @@ router.post('/', auth, (req, res) => {
       const totalAmount = items.reduce((sum, i) => sum + parseFloat(i.total_cost || 0), 0);
       const grnNumber = require('../config/numberGen').generateNumber('GRN', 'grn');
 
+      const grnSyncId = randomUUID();
       const grnInfo = db.prepare(`
-        INSERT INTO grn (grn_number, supplier_id, date, total_amount, notes, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?)
-      `).run(grnNumber, supplier_id || null, date, totalAmount, notes || '', req.user.id, randomUUID());
+        INSERT INTO grn (grn_number, supplier_id, date, total_amount, notes, created_by, sync_id, synced)
+        VALUES (?,?,?,?,?,?,?,0)
+      `).run(grnNumber, supplier_id || null, date, totalAmount, notes || '', req.user.id, grnSyncId);
 
       const grnId = grnInfo.lastInsertRowid;
+      const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
 
       for (const item of items) {
         const qty       = parseFloat(item.qty || 0);
         const unitCost  = parseFloat(item.unit_cost || 0);
         const totalCost = parseFloat(item.total_cost || qty * unitCost);
+        const ingSyncId = ingSyncStmt.get(item.ingredient_id)?.sync_id || null;
 
-        db.prepare('INSERT INTO grn_items (grn_id, ingredient_id, qty, unit_cost, total_cost, sync_id) VALUES (?,?,?,?,?,?)').run(grnId, item.ingredient_id, qty, unitCost, totalCost, randomUUID());
+        db.prepare(`
+          INSERT INTO grn_items (grn_id, grn_sync_id, ingredient_id, ingredient_sync_id, qty, unit_cost, total_cost, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,0)
+        `).run(grnId, grnSyncId, item.ingredient_id, ingSyncId, qty, unitCost, totalCost, randomUUID());
 
         const ing        = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
         const newStock   = (ing.store_stock || 0) + qty;
         const oldValue   = (ing.avg_cost || 0) * (ing.store_stock || 0);
         const newAvgCost = newStock > 0 ? (oldValue + totalCost) / newStock : unitCost;
 
-        db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
-        db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, grnId, 'grn');
+        db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, synced=0, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
+        db.prepare(`
+          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+          VALUES (?,?,?,?,?,?,?,?,?,0)
+        `).run(item.ingredient_id, ingSyncId, 'store', 'grn', qty, grnId, grnSyncId, 'grn', randomUUID());
       }
 
       if (supplier_id) {
@@ -138,20 +147,29 @@ router.put('/:id', auth, (req, res) => {
 
         // Apply new items
         let newTotal = 0;
+        const grnSyncId = grn.sync_id || null;
+        const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
         for (const item of items) {
           const qty       = parseFloat(item.qty || 0);
           const unitCost  = parseFloat(item.unit_cost || 0);
           const totalCost = parseFloat((qty * unitCost).toFixed(4));
           newTotal += totalCost;
-          db.prepare('INSERT INTO grn_items (grn_id, ingredient_id, qty, unit_cost, total_cost, sync_id) VALUES (?,?,?,?,?,?)').run(req.params.id, item.ingredient_id, qty, unitCost, totalCost, randomUUID());
+          const ingSyncId = ingSyncStmt.get(item.ingredient_id)?.sync_id || null;
+          db.prepare(`
+            INSERT INTO grn_items (grn_id, grn_sync_id, ingredient_id, ingredient_sync_id, qty, unit_cost, total_cost, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,0)
+          `).run(req.params.id, grnSyncId, item.ingredient_id, ingSyncId, qty, unitCost, totalCost, randomUUID());
           const ing        = db.prepare('SELECT * FROM ingredients WHERE id=?').get(item.ingredient_id);
           const newStock   = (ing.store_stock || 0) + qty;
           const newAvgCost = newStock > 0 ? ((ing.avg_cost || 0) * (ing.store_stock || 0) + totalCost) / newStock : unitCost;
-          db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
-          db.prepare('INSERT INTO stock_movements (ingredient_id, location, movement_type, qty, reference_id, reference_type) VALUES (?,?,?,?,?,?)').run(item.ingredient_id, 'store', 'grn', qty, req.params.id, 'grn');
+          db.prepare("UPDATE ingredients SET store_stock=?, avg_cost=?, synced=0, updated_at=datetime('now') WHERE id=?").run(newStock, newAvgCost, item.ingredient_id);
+          db.prepare(`
+            INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, sync_id, synced)
+            VALUES (?,?,?,?,?,?,?,?,?,0)
+          `).run(item.ingredient_id, ingSyncId, 'store', 'grn', qty, req.params.id, grnSyncId, 'grn', randomUUID());
         }
 
-        db.prepare("UPDATE grn SET total_amount=? WHERE id=?").run(newTotal, req.params.id);
+        db.prepare("UPDATE grn SET total_amount=?, synced=0 WHERE id=?").run(newTotal, req.params.id);
         if (ap) {
           db.prepare("UPDATE account_payables SET amount=?, balance=? WHERE id=?")
             .run(newTotal, Math.max(0, newTotal - parseFloat(ap.paid_amount || 0)), ap.id);
