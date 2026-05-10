@@ -17,23 +17,48 @@ router.get('/', auth, (req, res) => {
 
 router.post('/', auth, (req, res) => {
   try {
-    const { order_id, booking_id, amount, tendered, method, notes } = req.body;
-    const paymentNumber = require('../config/numberGen').generateNumber('PAY', 'payment');
+    const { order_id, booking_id, amount, tendered, method, notes, payments } = req.body;
+
+    // Normalise to a list — accept either the new "payments" array (split) or
+    // the legacy single { amount, method } shape (backwards compatibility).
+    const lines = Array.isArray(payments) && payments.length > 0
+      ? payments.filter(p => parseFloat(p.amount) > 0).map(p => ({
+          method: p.method || 'Cash',
+          amount: parseFloat(p.amount),
+        }))
+      : [{ method: method || 'Cash', amount: parseFloat(amount || 0) }];
+
+    if (lines.length === 0 || lines.every(l => !(l.amount > 0))) {
+      return res.status(400).json({ error: 'No valid payment lines' });
+    }
+
+    const totalAmount  = lines.reduce((s, l) => s + l.amount, 0);
+    const generateNumber = require('../config/numberGen').generateNumber;
+    const paymentNumbers = [];
 
     db.transaction(() => {
-      db.prepare(`
-        INSERT INTO payments (payment_number, order_id, booking_id, amount, method, notes, created_by, sync_id)
-        VALUES (?,?,?,?,?,?,?,?)
-      `).run(paymentNumber, order_id || null, booking_id || null, parseFloat(amount), method || 'Cash', notes || '', req.user.id, randomUUID());
+      for (const line of lines) {
+        const num = generateNumber('PAY', 'payment');
+        paymentNumbers.push(num);
+        db.prepare(`
+          INSERT INTO payments (payment_number, order_id, booking_id, amount, method, notes, created_by, sync_id)
+          VALUES (?,?,?,?,?,?,?,?)
+        `).run(num, order_id || null, booking_id || null, line.amount, line.method, notes || '', req.user.id, randomUUID());
+      }
 
       if (order_id) {
-        db.prepare("UPDATE orders SET status='closed', updated_at=datetime('now') WHERE id=?").run(order_id);
+        db.prepare("UPDATE orders SET status='closed', synced=0, updated_at=datetime('now') WHERE id=?").run(order_id);
         const order = db.prepare('SELECT * FROM orders WHERE id=?').get(order_id);
-        if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available' WHERE id=?").run(order.table_id);
+        if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available', synced=0 WHERE id=?").run(order.table_id);
       }
     })();
 
-    res.status(201).json({ message: 'Payment recorded', payment_number: paymentNumber });
+    res.status(201).json({
+      message: 'Payment recorded',
+      payment_numbers: paymentNumbers,
+      payment_number: paymentNumbers[0], // legacy field
+      total: totalAmount,
+    });
 
     // Silent receipt print for order payments (fire and forget)
     if (order_id) {
@@ -49,9 +74,8 @@ router.post('/', auth, (req, res) => {
           const table    = order.table_id   ? db.prepare('SELECT number FROM restaurant_tables WHERE id=?').get(order.table_id)   : null;
           const booking  = order.booking_id ? db.prepare('SELECT r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?').get(order.booking_id) : null;
           const tableName = table ? `Table ${table.number}` : booking ? `Room ${booking.room_number}` : 'Take Away';
-          const paidAmt   = parseFloat(amount);
-          const tenderedAmt = tendered ? parseFloat(tendered) : paidAmt;
-          const changeAmt   = Math.max(0, tenderedAmt - paidAmt);
+          const tenderedAmt = tendered ? parseFloat(tendered) : totalAmount;
+          const changeAmt   = Math.max(0, tenderedAmt - totalAmount);
 
           const ticket = buildCustomerBill({
             order, items, tableName,
@@ -61,6 +85,7 @@ router.post('/', auth, (req, res) => {
             tagline:     settings.company_tagline || '',
             tendered:    tenderedAmt,
             change:      changeAmt,
+            paymentLines: lines,
           });
           await printReceiptPrinter(ticket, settings);
         } catch (_) {}

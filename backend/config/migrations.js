@@ -491,6 +491,17 @@ function initTenantDb(db) {
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- ── Booking Audit Log (reversal trail for room bookings) ──────────────────
+    CREATE TABLE IF NOT EXISTS booking_audit_log (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id   INTEGER NOT NULL REFERENCES bookings(id),
+      action       TEXT NOT NULL,
+      reason       TEXT,
+      requested_by INTEGER REFERENCES users(id),
+      approved_by  INTEGER REFERENCES users(id),
+      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     -- ── Cash Reports (end-of-shift till reconciliation per cashier) ────────────
     CREATE TABLE IF NOT EXISTS cash_reports (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -634,6 +645,36 @@ function initTenantDb(db) {
       for (const r of orphans) db.prepare(`UPDATE stock_movements SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
     }
     db.exec(`UPDATE stock_movements SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = stock_movements.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
+
+    // ── cash_reports — ensure new columns exist on older DBs ──────────────────
+    // Older deployments created cash_reports without updated_at / sync_id / synced.
+    // The CREATE TABLE later added them but IF NOT EXISTS skips altering existing
+    // tables, so the cashReport routes UPDATE/INSERT updated_at blew up with
+    // "no such column: updated_at" on edit.
+    ensureColumn('cash_reports', 'sync_id',    'TEXT');
+    ensureColumn('cash_reports', 'synced',     'INTEGER DEFAULT 0');
+    ensureColumn('cash_reports', 'updated_at', 'TEXT');
+    db.prepare(`UPDATE cash_reports SET updated_at = COALESCE(updated_at, created_at, datetime('now')) WHERE updated_at IS NULL`).run();
+    {
+      const orphans = db.prepare(`SELECT id FROM cash_reports WHERE sync_id IS NULL`).all();
+      for (const r of orphans) db.prepare(`UPDATE cash_reports SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
+    }
+
+    // ── One-time backfill: close room-service orders left open after checkout ──
+    // Before v1.4.18 the checkout flow only marked the booking as checked_out
+    // and never closed its room-service orders. They stayed status='open'
+    // forever, so the Sales Report (which filters status='closed') never saw
+    // them. Naturally idempotent — once closed, the WHERE clause excludes them.
+    const fixed = db.prepare(`
+      UPDATE orders
+      SET status = 'closed', synced = 0, updated_at = datetime('now')
+      WHERE status = 'open'
+        AND booking_id IS NOT NULL
+        AND booking_id IN (SELECT id FROM bookings WHERE status = 'checked_out')
+    `).run();
+    if (fixed.changes > 0) {
+      console.log(`[migrations] Backfilled ${fixed.changes} room-service orders left open after checkout`);
+    }
   } catch (err) {
     console.error('[migrations] Runtime migration failed:', err.message);
   }

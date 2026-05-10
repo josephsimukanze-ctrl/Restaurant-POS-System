@@ -104,14 +104,29 @@ router.get('/daily', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// GET all active users for cashier selection
+// GET cashier picker list. Default = active till-keepers (Cashier/Waiter/etc.)
+// PLUS anyone (including admins/managers) who has order or payment activity on
+// the given ?date=YYYY-MM-DD. Lets a manager who filled in for a cashier on a
+// busy day still appear in the picker for that date.
 router.get('/cashiers', auth, (req, res) => {
   try {
+    const date = req.query.date || null;
     const rows = db.prepare(`
-      SELECT id, first_name || ' ' || last_name AS full_name
-      FROM users WHERE status = 'Active' OR status IS NULL
-      ORDER BY first_name
-    `).all();
+      SELECT u.id, u.first_name || ' ' || u.last_name AS full_name, u.role
+      FROM users u
+      WHERE (u.status = 'Active' OR u.status IS NULL)
+        AND u.deleted_at IS NULL
+        AND (
+          u.role NOT IN ('Administrator', 'Manager')
+          OR (? IS NOT NULL AND (
+            EXISTS (SELECT 1 FROM orders   o WHERE o.created_by = u.id AND date(o.created_at) = ?) OR
+            EXISTS (SELECT 1 FROM payments p WHERE p.created_by = u.id AND date(p.created_at) = ?)
+          ))
+        )
+      ORDER BY
+        CASE WHEN u.role IN ('Administrator', 'Manager') THEN 1 ELSE 0 END,
+        u.first_name
+    `).all(date, date, date);
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

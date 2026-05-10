@@ -114,8 +114,17 @@ router.patch('/:id/checkout', auth, (req, res) => {
     `).get(req.params.id);
     if (!booking) return res.status(404).json({ error: 'Not found' });
 
-    db.prepare("UPDATE bookings SET status='checked_out', updated_at=datetime('now') WHERE id=?").run(req.params.id);
-    db.prepare("UPDATE rooms SET status='available' WHERE id=?").run(booking.room_id);
+    // Close any room-service orders that were paid at checkout (still status='open').
+    // The orders keep their original created_at, so they show up in the sales report
+    // for the day the food/drink was actually ordered, not the checkout day.
+    db.prepare(`
+      UPDATE orders
+      SET status='closed', synced=0, updated_at=datetime('now')
+      WHERE booking_id=? AND status='open'
+    `).run(req.params.id);
+
+    db.prepare("UPDATE bookings SET status='checked_out', synced=0, updated_at=datetime('now') WHERE id=?").run(req.params.id);
+    db.prepare("UPDATE rooms SET status='available', synced=0, updated_at=datetime('now') WHERE id=?").run(booking.room_id);
 
     res.json({ message: 'Checked out' });
 
@@ -165,6 +174,39 @@ router.patch('/:id/checkout', auth, (req, res) => {
         await printReceiptPrinter(ticket, settings);
       } catch (_) { /* printer errors never affect checkout */ }
     });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Reverse a checked-out booking — requires manager password + reason.
+// Sets status='reversed' so reports exclude it, but keeps the booking row
+// and its payments for the audit trail.
+router.post('/:id/reverse', auth, async (req, res) => {
+  try {
+    const { manager_password, reason } = req.body;
+    if (!reason || !reason.trim()) return res.status(400).json({ error: 'A reason is required to reverse a booking' });
+    if (!manager_password)         return res.status(400).json({ error: 'Manager password is required' });
+
+    const booking = db.prepare('SELECT * FROM bookings WHERE id=?').get(req.params.id);
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    if (booking.status === 'reversed')    return res.status(400).json({ error: 'Booking already reversed' });
+    if (booking.status !== 'checked_out') return res.status(400).json({ error: 'Only checked-out bookings can be reversed' });
+
+    const bcrypt   = require('bcrypt');
+    const managers = db.prepare("SELECT * FROM users WHERE role IN ('Manager','Administrator') AND status='Active'").all();
+    let approvedBy = null;
+    for (const mgr of managers) {
+      if (await bcrypt.compare(manager_password, mgr.password)) { approvedBy = mgr.id; break; }
+    }
+    if (!approvedBy) return res.status(401).json({ error: 'Invalid manager password' });
+
+    db.transaction(() => {
+      db.prepare("UPDATE bookings SET status='reversed', synced=0, updated_at=datetime('now') WHERE id=?").run(req.params.id);
+      db.prepare(
+        "INSERT INTO booking_audit_log (booking_id, action, reason, requested_by, approved_by) VALUES (?,?,?,?,?)"
+      ).run(req.params.id, 'reversed', reason.trim(), req.user.id, approvedBy);
+    })();
+
+    res.json({ message: 'Booking reversed' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

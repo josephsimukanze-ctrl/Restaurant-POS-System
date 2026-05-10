@@ -246,13 +246,18 @@ export default function CashReport() {
       .finally(() => setLoading(false));
   }, [fromDate, toDate]);
 
-  const loadCashiers = () => {
-    axios.get(`${API}/cash-reports/cashiers`)
+  const loadCashiers = (date) => {
+    const q = date ? `?date=${date}` : '';
+    axios.get(`${API}/cash-reports/cashiers${q}`)
       .then(r => setCashiers(r.data))
       .catch(() => {});
   };
 
-  useEffect(() => { loadReports(); loadCashiers(); }, []); // eslint-disable-line
+  useEffect(() => { loadReports(); loadCashiers(todayStr()); }, []); // eslint-disable-line
+
+  // Refetch when the form's date changes — admins/managers with activity on
+  // that date should appear in the picker even if they're not till-keepers.
+  useEffect(() => { if (showForm) loadCashiers(formDate); }, [formDate, showForm]);
 
   const handleDateChange = (field, val) => {
     const next = { from: fromDate, to: toDate, [field]: val };
@@ -262,11 +267,12 @@ export default function CashReport() {
   };
 
   const openNew = () => {
-    const d = todayStr();
-    setFormDate(d);
+    // The manager / admin creates the report on behalf of each cashier.
+    // Don't pre-select a cashier — force them to pick from the dropdown so
+    // the in-form duplicate-check can fire when they choose someone.
+    setFormDate(todayStr());
     setEditTarget(null);
-    // Default to current user
-    setFormCashier({ id: user.id, full_name: `${user.firstName} ${user.lastName}` });
+    setFormCashier(null);
     setShowForm(true);
   };
 
@@ -332,30 +338,46 @@ export default function CashReport() {
       </div>
 
       {/* Form */}
-      {showForm && formCashier && (
+      {showForm && (
         <>
-          {/* Cashier + date — always visible */}
+          {/* Cashier + date — always visible. Cashier must be picked before the form renders. */}
           <div style={{ background: '#fff', borderRadius: 12, padding: '14px 18px', marginBottom: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Date:</span>
-            <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
-              style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
+            <input type="date" value={formDate} onChange={e => {
+              const d = e.target.value;
+              setFormDate(d);
+              if (!formCashier) return;
+              const existing = reports.find(r => r.date === d && r.cashier_id === formCashier.id);
+              if (existing && !editTarget) toast.info(`${formCashier.full_name} already has a report for ${d} — loaded for edit.`);
+              setEditTarget(existing || null);
+            }} style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none' }} />
             <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Cashier:</span>
-            <select value={formCashier.id} onChange={e => {
+            <select value={formCashier?.id || ''} onChange={e => {
               const c = cashiers.find(c => c.id === parseInt(e.target.value));
-              if (c) setFormCashier(c);
-            }} style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', minWidth: 180 }}>
-              {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+              if (!c) { setFormCashier(null); setEditTarget(null); return; }
+              setFormCashier(c);
+              const existing = reports.find(r => r.date === formDate && r.cashier_id === c.id);
+              if (existing) toast.info(`${c.full_name} already has a report for ${formDate} — loaded for edit.`);
+              setEditTarget(existing || null);
+            }} style={{ padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', minWidth: 200 }}>
+              <option value="">— Pick a cashier —</option>
+              {cashiers.map(c => <option key={c.id} value={c.id}>{c.full_name}{c.role ? ` (${c.role})` : ''}</option>)}
             </select>
+            {!formCashier && (
+              <span style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic' }}>Pick a cashier to begin</span>
+            )}
           </div>
-          <ReportForm
-            key={`${formDate}-${formCashier.id}`}
-            date={formDate}
-            cashierId={formCashier.id}
-            cashierName={formCashier.full_name}
-            existing={editTarget}
-            onSaved={() => { setShowForm(false); loadReports(); }}
-            onCancel={() => setShowForm(false)}
-          />
+          {formCashier && (
+            <ReportForm
+              key={`${formDate}-${formCashier.id}`}
+              date={formDate}
+              cashierId={formCashier.id}
+              cashierName={formCashier.full_name}
+              existing={editTarget}
+              onSaved={() => { setShowForm(false); loadReports(); }}
+              onCancel={() => setShowForm(false)}
+            />
+          )}
         </>
       )}
 

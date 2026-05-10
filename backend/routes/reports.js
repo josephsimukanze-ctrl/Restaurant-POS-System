@@ -65,7 +65,7 @@ router.get('/room-revenue', auth, (req, res) => {
   try {
     const { from, to, cashier_id } = req.query;
     let sql = `
-      SELECT b.check_in_date as date, r.number as room_number,
+      SELECT b.id, b.booking_number, b.check_in_date as date, r.number as room_number,
              rt.name as room_type, b.guest_name, b.num_nights,
              b.rate_per_night, b.room_charge, b.status,
              u.first_name || ' ' || u.last_name as checked_in_by

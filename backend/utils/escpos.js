@@ -136,7 +136,7 @@ function buildBarTicket(args) {
   return buildKitchenTicket({ ...args, location: 'bar' });
 }
 
-function buildCustomerBill({ order, items, tableName, companyName, address, phone, tagline, tendered, change }) {
+function buildCustomerBill({ order, items, tableName, companyName, address, phone, tagline, tendered, change, paymentLines }) {
   const company = cleanName(companyName) || 'SIDAN HUB';
   let t = '';
 
@@ -191,8 +191,16 @@ function buildCustomerBill({ order, items, tableName, companyName, address, phon
   t += pad('TOTAL', fmt(order.total_amount || 0), WIDTH);
   t += CMD.NORMAL + CMD.BOLD_OFF;
 
+  // Split payment lines, if any (one row per method+amount)
+  if (Array.isArray(paymentLines) && paymentLines.length > 0) {
+    for (const line of paymentLines) {
+      t += pad(`Paid (${line.method})`, fmt(line.amount), WIDTH);
+    }
+  }
   if (tendered !== undefined) {
-    t += pad('Tendered', fmt(tendered), WIDTH);
+    if (!Array.isArray(paymentLines) || paymentLines.length === 0) {
+      t += pad('Tendered', fmt(tendered), WIDTH);
+    }
     t += CMD.BOLD_ON;
     t += pad('Change', fmt(change || 0), WIDTH);
     t += CMD.BOLD_OFF;

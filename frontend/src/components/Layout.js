@@ -64,8 +64,8 @@ const navItems = [
   { label: 'Reports',    path: '/reports/sales',       icon: <MdBarChart />, perm: 'SalesReport',
     children: [
       { label: 'Sales Report',  path: '/reports/sales' },
-      { label: 'Profit Report', path: '/reports/profit' },
       { label: 'Room Revenue',  path: '/reports/rooms' },
+      { label: 'Profit Report', path: '/reports/profit' },
       { label: 'Stock Report',  path: '/reports/stock' },
     ]
   },
