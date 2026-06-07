@@ -39,6 +39,7 @@ import FrontDesk from './pages/lodge/FrontDesk';
 import CheckIn from './pages/lodge/CheckIn';
 import CheckOut from './pages/lodge/CheckOut';
 import RoomBill from './pages/lodge/RoomBill';
+import GuestHistory from './pages/lodge/GuestHistory';
 
 // Setup
 import Ingredients from './pages/setup/Ingredients';
@@ -148,6 +149,7 @@ function AppRoutes() {
         <Route path="/lodge/check-in" element={<CheckIn />} />
         <Route path="/lodge/check-out/:bookingId" element={<CheckOut />} />
         <Route path="/lodge/bill/:bookingId" element={<RoomBill />} />
+        <Route path="/lodge/guest-history" element={<GuestHistory />} />
 
         {/* Setup */}
         <Route path="/setup/ingredients" element={<Ingredients />} />

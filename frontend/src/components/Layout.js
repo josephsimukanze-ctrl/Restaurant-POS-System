@@ -41,8 +41,9 @@ const navItems = [
   },
   { label: 'Lodge',      path: '/lodge',               icon: <MdHotel />, perm: 'FrontDesk',
     children: [
-      { label: 'Front Desk', path: '/lodge' },
-      { label: 'Check In',   path: '/lodge/check-in' },
+      { label: 'Front Desk',    path: '/lodge' },
+      { label: 'Check In',      path: '/lodge/check-in' },
+      { label: 'Guest History', path: '/lodge/guest-history' },
     ]
   },
   { label: 'Stock',      path: '/stock/store',         icon: <MdWarehouse />, perm: 'StoreInventory',
