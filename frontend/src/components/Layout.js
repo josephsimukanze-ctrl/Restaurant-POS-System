@@ -8,6 +8,7 @@ import {
   MdLogout, MdMenu, MdClose, MdWifi, MdWifiOff, MdExpandMore, MdExpandLess
 } from 'react-icons/md';
 import ToastContainer from './ToastContainer';
+import pkg from '../../package.json';
 
 const SIDEBAR    = '#0d1b4b';
 const SIDEBAR_BDR = '#1a2d6e';
@@ -247,6 +248,14 @@ export default function Layout({ children }) {
           <button onClick={logout} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(248,113,113,0.1)', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 13, borderRadius: 6, padding: collapsed ? '7px 10px' : '7px 12px', width: '100%' }}>
             <MdLogout style={{ flexShrink: 0 }} /> {!collapsed && t('Logout')}
           </button>
+          {/* v1.4.21 — Build number in the sidebar footer so users can quote it
+              when reporting issues. Matches the pattern used in the other POS
+              tenants. Hidden in collapsed mode to avoid crowding the icon rail. */}
+          {!collapsed && (
+            <div style={{ marginTop: 10, textAlign: 'center', fontSize: 10, color: NAV_TEXT, opacity: 0.65, letterSpacing: 0.5 }}>
+              v{pkg.version}
+            </div>
+          )}
         </div>
       </aside>
 
