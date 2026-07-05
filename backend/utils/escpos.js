@@ -46,6 +46,22 @@ function center(text, width) {
   return ' '.repeat(p) + text + '\n';
 }
 
+// Formatted date+time for receipt headers: "04 Jul 2026 13:05".
+// Manual formatting instead of toLocaleString so the day-month-year order and
+// spacing stay stable across Node/system locales — thermal receipts can't
+// afford surprise commas or reordering.
+const _MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtDT(input) {
+  const d = input instanceof Date ? input : new Date(input);
+  if (isNaN(d.getTime())) return '';
+  const day  = String(d.getDate()).padStart(2, '0');
+  const mon  = _MONTHS[d.getMonth()];
+  const yr   = d.getFullYear();
+  const hh   = String(d.getHours()).padStart(2, '0');
+  const mm   = String(d.getMinutes()).padStart(2, '0');
+  return `${day} ${mon} ${yr} ${hh}:${mm}`;
+}
+
 function buildKitchenTicket({ order, items, waiterName, tableName, companyName, address, phone, tagline, location, addOn }) {
   const baseLabel = location === 'bar' ? 'BAR ORDER' : 'KITCHEN ORDER';
   const locLabel  = addOn ? `*** ${baseLabel} — ADD-ON ***` : `*** ${baseLabel} ***`;
@@ -92,7 +108,7 @@ function buildKitchenTicket({ order, items, waiterName, tableName, companyName, 
   t += CMD.ALIGN_LEFT;
   t += pad('Table :', tableName || 'Take Away', WIDTH);
   t += pad('Waiter:', waiterName || '—',        WIDTH);
-  t += pad('Time  :', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), WIDTH);
+  t += pad('Date  :', fmtDT(new Date()),        WIDTH);
   t += LINE;
 
   // Items — double height for readability
@@ -171,7 +187,7 @@ function buildCustomerBill({ order, items, tableName, companyName, address, phon
   t += CMD.ALIGN_LEFT;
   t += pad('Order :', order.order_number, WIDTH);
   t += pad('Table :', tableName || 'Take Away', WIDTH);
-  t += pad('Time  :', new Date(order.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), WIDTH);
+  t += pad('Date  :', fmtDT(new Date(order.created_at + 'Z')), WIDTH);
   t += LINE;
 
   // Items
@@ -257,6 +273,7 @@ function buildCheckoutReceipt({ booking, totals, companyName, address, phone, ta
   t += pad('In    :', booking.check_in_date,          WIDTH);
   t += pad('Out   :', booking.check_out_date,         WIDTH);
   t += pad('Nights:', String(booking.num_nights),     WIDTH);
+  t += pad('Date  :', fmtDT(new Date()),              WIDTH);
   t += LINE;
 
   // Charges
@@ -348,7 +365,7 @@ function buildCheckInReceipt({ booking, amountPaid, paymentMethod, companyName, 
   t += LINE;
   t += CMD.ALIGN_CENTER;
   t += 'Welcome — Enjoy your stay!\n';
-  t += new Date().toLocaleString() + '\n';
+  t += fmtDT(new Date()) + '\n';
   t += '\n\n';
   t += CMD.CUT;
   return t;
