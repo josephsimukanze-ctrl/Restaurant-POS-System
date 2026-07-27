@@ -16,6 +16,33 @@ const SYNC_TABLES = [
   'stock_movements', 'settings',
 ];
 
+// ─── Push guardrails (ported from Liquor v1.5.7) ─────────────────────────────
+// A sync PUSH is never allowed to un-reverse an order, decrease a partial
+// reverse quantity, blank a Reversed/Partial order status, or un-soft-delete
+// a row. Legitimate un-reverse / restore must go through explicit routes.
+function pushWouldRegress(table, existing, row) {
+  if (!existing || !row) return null;
+  if (existing.deleted_at && !row.deleted_at && 'deleted_at' in row) {
+    return 'would un-delete a soft-deleted row';
+  }
+  if (table === 'order_items') {
+    if (existing.reversed === 1 && row.reversed === 0) {
+      return 'would un-reverse a fully-reversed order_item';
+    }
+    if (parseFloat(existing.reversed_quantity || 0) > parseFloat(row.reversed_quantity || 0)) {
+      return 'would decrease reversed_quantity';
+    }
+  }
+  if (table === 'orders') {
+    const cur = String(existing.status || '').toLowerCase();
+    const nxt = String(row.status || '').toLowerCase();
+    if ((cur === 'reversed' || cur === 'partial') && (nxt === '' || nxt === 'completed')) {
+      return `would blank order.status (was '${existing.status}')`;
+    }
+  }
+  return null;
+}
+
 // ── GET /api/sync/status ──────────────────────────────────────────────────────
 router.get('/status', (req, res) => {
   try {
@@ -89,6 +116,7 @@ router.post('/push', (req, res) => {
     const { tenantId, branchId, deviceId, records } = req.body;
     if (!tenantId) return res.status(400).json({ error: 'tenantId is required' });
 
+    const conflicts = [];
     db.pragma('foreign_keys = OFF');
     db.transaction(() => {
       for (const [table, rows] of Object.entries(records || {})) {
@@ -99,7 +127,10 @@ router.post('/push', (req, res) => {
 
         for (const row of rows) {
           if (!row.sync_id) continue;
-          const existing = db.prepare(`SELECT id FROM ${table} WHERE sync_id = ?`).get(row.sync_id);
+          // Fetch the FULL existing row so pushWouldRegress can inspect its
+          // status / reversed / deleted_at fields. Previously we only pulled
+          // `id`, which was enough for the blind UPDATE but not for the guard.
+          const existing = db.prepare(`SELECT * FROM ${table} WHERE sync_id = ?`).get(row.sync_id);
 
           if (!existing) {
             const insertCols = cols.filter(c => c !== 'id' && row[c] !== undefined);
@@ -107,6 +138,11 @@ router.post('/push', (req, res) => {
               `INSERT OR IGNORE INTO ${table} (${insertCols.join(',')}) VALUES (${insertCols.map(() => '?').join(',')})`
             ).run(...insertCols.map(c => row[c]));
           } else {
+            const stale = pushWouldRegress(table, existing, row);
+            if (stale) {
+              conflicts.push({ table, sync_id: row.sync_id, reason: stale });
+              continue;
+            }
             const updateCols = cols.filter(c => c !== 'id' && c !== 'sync_id' && row[c] !== undefined);
             if (updateCols.length > 0) {
               db.prepare(
@@ -122,7 +158,10 @@ router.post('/push', (req, res) => {
     })();
     db.pragma('foreign_keys = ON');
 
-    res.json({ success: true });
+    if (conflicts.length > 0) {
+      console.warn(`[sync-push] ${conflicts.length} row(s) rejected as regressions:`, JSON.stringify(conflicts.slice(0, 20)));
+    }
+    res.json({ success: true, conflicts, rejected: conflicts.length });
   } catch (err) {
     db.pragma('foreign_keys = ON');
     res.status(500).json({ error: err.message });
