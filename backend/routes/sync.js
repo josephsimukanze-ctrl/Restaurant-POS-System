@@ -138,6 +138,18 @@ router.post('/push', (req, res) => {
               `INSERT OR IGNORE INTO ${table} (${insertCols.join(',')}) VALUES (${insertCols.map(() => '?').join(',')})`
             ).run(...insertCols.map(c => row[c]));
           } else {
+            // v1.4.23 (ported from Sosna v1.8.89 + v1.8.91) — TIMESTAMP CHECK.
+            // Reject any pushed row whose updated_at <= server's. Closes the
+            // whole class of stale-device-overwrites-newer-server bugs.
+            if (hasUpdatedAt && existing.updated_at && row.updated_at) {
+              const parse = (s) => new Date(typeof s === 'string' && !s.includes('T') ? s.replace(' ', 'T') + 'Z' : s).getTime();
+              const incomingMs = parse(row.updated_at);
+              const existingMs = parse(existing.updated_at);
+              if (isFinite(incomingMs) && isFinite(existingMs) && incomingMs <= existingMs) {
+                conflicts.push({ table, sync_id: row.sync_id, reason: `stale updated_at (incoming ${row.updated_at} <= server ${existing.updated_at})` });
+                continue;
+              }
+            }
             const stale = pushWouldRegress(table, existing, row);
             if (stale) {
               conflicts.push({ table, sync_id: row.sync_id, reason: stale });
@@ -150,9 +162,9 @@ router.post('/push', (req, res) => {
               ).run(...updateCols.map(c => row[c]), row.sync_id);
             }
           }
-          if (hasUpdatedAt) {
-            db.prepare(`UPDATE ${table} SET updated_at=datetime('now') WHERE sync_id=?`).run(row.sync_id);
-          }
+          // v1.4.23 (ported from Sosna v1.9.5) — no longer re-stamp
+          // updated_at on receive. Would break the timestamp check above
+          // by making the server clock newer than every incoming row.
         }
       }
     })();
