@@ -11,6 +11,9 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
@@ -47,6 +50,8 @@ const STATUS_STYLE = {
   'Slight Short': { bg: THEME.warningBg, color: THEME.warning },
   Short:          { bg: THEME.dangerBg, color: THEME.danger },
 };
+
+const PIE_COLORS = [THEME.success, THEME.blue, THEME.warning, THEME.danger, THEME.purple];
 
 const inputStyle = {
   width: '100%',
@@ -542,7 +547,18 @@ export default function CashReport() {
       expected: parseFloat(r.expected || 0),
       counted: parseFloat(r.physical_count || 0),
       difference: parseFloat(r.difference || 0),
+      cashSales: parseFloat(r.cash_sales || 0),
+      expenses: parseFloat(r.till_expenses || 0),
     }));
+  }, [reports]);
+
+  const statusPieData = useMemo(() => {
+    const counts = {};
+    reports.forEach((r) => {
+      const s = r.status || 'Unknown';
+      counts[s] = (counts[s] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [reports]);
 
   const hasReports = reports.length > 0;
@@ -554,102 +570,105 @@ export default function CashReport() {
         background: THEME.bgApp,
         minHeight: '100%',
         fontFamily: 'Inter, system-ui, sans-serif',
+        display: 'flex',
+        justifyContent: 'center',
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 20,
-          flexWrap: 'wrap',
-          gap: 12,
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: THEME.textMain }}>Cash Reports</h2>
-          <div style={{ fontSize: 13, color: THEME.textMuted, marginTop: 4 }}>
-            End-of-shift till reconciliation per cashier
-          </div>
-        </div>
-        {!showForm && (
-          <button
-            onClick={openNew}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: THEME.primary,
-              color: '#fff',
-              border: 'none',
-              borderRadius: 10,
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <MdAdd /> New Report
-          </button>
-        )}
-      </div>
-
-      {/* Date filter */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          marginBottom: 20,
-          background: '#fff',
-          padding: '12px 16px',
-          borderRadius: 12,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          border: `1px solid ${THEME.border}`,
-          flexWrap: 'wrap',
-        }}
-      >
-        <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Date:</span>
-        <input
-          type="date"
-          value={fromDate}
-          onChange={(e) => handleDateChange('from', e.target.value)}
-          style={dateInputStyle}
-        />
-        <span style={{ color: THEME.textLight }}>to</span>
-        <input
-          type="date"
-          value={toDate}
-          onChange={(e) => handleDateChange('to', e.target.value)}
-          style={dateInputStyle}
-        />
-        <button
-          onClick={() => {
-            const t = todayStr();
-            setFromDate(t);
-            setToDate(t);
-            loadReports(t, t);
-          }}
+      <div style={{ width: '100%', maxWidth: 1400 }}>
+        <div
           style={{
-            padding: '8px 14px',
-            background: THEME.bgApp,
-            border: 'none',
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-            color: THEME.textMain,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 20,
+            flexWrap: 'wrap',
+            gap: 12,
           }}
         >
-          Today
-        </button>
-        <button
-          onClick={() => {
-            const fmt = (v) => parseFloat(v || 0).toFixed(2);
-            const tRows = reports
-              .map((r, i) => {
-                const diff = parseFloat(r.difference);
-                return `<tr style="${i % 2 === 1 ? 'background:#fafafa' : ''}">
+          <div>
+            <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: THEME.textMain }}>Cash Reports</h2>
+            <div style={{ fontSize: 13, color: THEME.textMuted, marginTop: 4 }}>
+              End-of-shift till reconciliation per cashier
+            </div>
+          </div>
+          {!showForm && (
+            <button
+              onClick={openNew}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                background: THEME.primary,
+                color: '#fff',
+                border: 'none',
+                borderRadius: 10,
+                padding: '10px 18px',
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <MdAdd /> New Report
+            </button>
+          )}
+        </div>
+
+        {/* Date filter */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 20,
+            background: '#fff',
+            padding: '12px 16px',
+            borderRadius: 12,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            border: `1px solid ${THEME.border}`,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Date:</span>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => handleDateChange('from', e.target.value)}
+            style={dateInputStyle}
+          />
+          <span style={{ color: THEME.textLight }}>to</span>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => handleDateChange('to', e.target.value)}
+            style={dateInputStyle}
+          />
+          <button
+            onClick={() => {
+              const t = todayStr();
+              setFromDate(t);
+              setToDate(t);
+              loadReports(t, t);
+            }}
+            style={{
+              padding: '8px 14px',
+              background: THEME.bgApp,
+              border: 'none',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              color: THEME.textMain,
+            }}
+          >
+            Today
+          </button>
+          <button
+            onClick={() => {
+              const fmt = (v) => parseFloat(v || 0).toFixed(2);
+              const tRows = reports
+                .map((r, i) => {
+                  const diff = parseFloat(r.difference);
+                  return `<tr style="${i % 2 === 1 ? 'background:#fafafa' : ''}">
               <td>${r.date}</td><td style="font-weight:600">${r.cashier_name}</td>
               <td style="text-align:right;color:${THEME.blue}">$${fmt(r.opening_float)}</td>
               <td style="text-align:right;color:${THEME.success}">$${fmt(r.cash_sales)}</td>
@@ -662,341 +681,392 @@ export default function CashReport() {
               <td style="text-align:center;font-weight:700;font-size:10px">${r.status}</td>
               <td style="font-size:10px;color:#6b7280">${r.comment || '—'}</td>
             </tr>`;
-              })
-              .join('');
-            openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+                })
+                .join('');
+              openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
             ${header('Cash Reports', 'Accounting — Till Reconciliation', `${fromDate} — ${toDate}`)}
             <table><thead><tr><th>Date</th><th>Cashier</th><th style="text-align:right">Float</th><th style="text-align:right">Cash Sales</th><th style="text-align:right">Expenses</th><th style="text-align:right">Expected</th><th style="text-align:right">Counted</th><th style="text-align:right">Difference</th><th style="text-align:center">Status</th><th>Comment</th></tr></thead>
             <tbody>${tRows}</tbody></table>${footer()}</body></html>`);
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 5,
-            padding: '8px 14px',
-            background: THEME.bgApp,
-            border: 'none',
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-            color: THEME.textMain,
-          }}
-        >
-          <MdPrint size={14} /> Print
-        </button>
-        <button
-          onClick={() => loadReports()}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 5,
-            padding: '8px 14px',
-            background: THEME.bgApp,
-            border: 'none',
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-            color: THEME.textMain,
-          }}
-        >
-          <MdRefresh size={14} /> Refresh
-        </button>
-      </div>
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '8px 14px',
+              background: THEME.bgApp,
+              border: 'none',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              color: THEME.textMain,
+            }}
+          >
+            <MdPrint size={14} /> Print
+          </button>
+          <button
+            onClick={() => loadReports()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '8px 14px',
+              background: THEME.bgApp,
+              border: 'none',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              color: THEME.textMain,
+            }}
+          >
+            <MdRefresh size={14} /> Refresh
+          </button>
+        </div>
 
-      {/* Form */}
-      {showForm && (
-        <>
+        {/* Form */}
+        {showForm && (
+          <>
+            <div
+              style={{
+                background: '#fff',
+                borderRadius: 12,
+                padding: '14px 18px',
+                marginBottom: 12,
+                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                border: `1px solid ${THEME.border}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Date:</span>
+              <input
+                type="date"
+                value={formDate}
+                onChange={(e) => {
+                  const d = e.target.value;
+                  setFormDate(d);
+                  if (!formCashier) return;
+                  const existing = reports.find((r) => r.date === d && r.cashier_id === formCashier.id);
+                  if (existing && !editTarget)
+                    toast.info(`${formCashier.full_name} already has a report for ${d} — loaded for edit.`);
+                  setEditTarget(existing || null);
+                }}
+                style={{
+                  padding: '8px 12px',
+                  border: `1.5px solid ${THEME.border}`,
+                  borderRadius: 8,
+                  fontSize: 13,
+                  outline: 'none',
+                }}
+              />
+              <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Cashier:</span>
+              <select
+                value={formCashier?.id || ''}
+                onChange={(e) => {
+                  const c = cashiers.find((c) => c.id === parseInt(e.target.value));
+                  if (!c) {
+                    setFormCashier(null);
+                    setEditTarget(null);
+                    return;
+                  }
+                  setFormCashier(c);
+                  const existing = reports.find((r) => r.date === formDate && r.cashier_id === c.id);
+                  if (existing) toast.info(`${c.full_name} already has a report for ${formDate} — loaded for edit.`);
+                  setEditTarget(existing || null);
+                }}
+                style={{
+                  padding: '8px 12px',
+                  border: `1.5px solid ${THEME.border}`,
+                  borderRadius: 8,
+                  fontSize: 13,
+                  outline: 'none',
+                  minWidth: 200,
+                }}
+              >
+                <option value="">— Pick a cashier —</option>
+                {cashiers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.full_name}
+                    {c.role ? ` (${c.role})` : ''}
+                  </option>
+                ))}
+              </select>
+              {!formCashier && (
+                <span style={{ fontSize: 12, color: THEME.textLight, fontStyle: 'italic' }}>
+                  Pick a cashier to begin
+                </span>
+              )}
+            </div>
+            {formCashier && (
+              <ReportForm
+                key={`${formDate}-${formCashier.id}`}
+                date={formDate}
+                cashierId={formCashier.id}
+                cashierName={formCashier.full_name}
+                existing={editTarget}
+                onSaved={() => {
+                  setShowForm(false);
+                  loadReports();
+                }}
+                onCancel={() => setShowForm(false)}
+              />
+            )}
+          </>
+        )}
+
+        {/* Charts */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 16, marginBottom: 24 }}>
+          {/* Expected vs Counted */}
           <div
             style={{
               background: '#fff',
-              borderRadius: 12,
-              padding: '14px 18px',
-              marginBottom: 12,
+              borderRadius: 16,
+              padding: '20px 24px',
               boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
               border: `1px solid ${THEME.border}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              flexWrap: 'wrap',
             }}
           >
-            <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Date:</span>
-            <input
-              type="date"
-              value={formDate}
-              onChange={(e) => {
-                const d = e.target.value;
-                setFormDate(d);
-                if (!formCashier) return;
-                const existing = reports.find((r) => r.date === d && r.cashier_id === formCashier.id);
-                if (existing && !editTarget)
-                  toast.info(`${formCashier.full_name} already has a report for ${d} — loaded for edit.`);
-                setEditTarget(existing || null);
-              }}
+            <h3
               style={{
-                padding: '8px 12px',
-                border: `1.5px solid ${THEME.border}`,
-                borderRadius: 8,
-                fontSize: 13,
-                outline: 'none',
-              }}
-            />
-            <span style={{ fontSize: 13, fontWeight: 600, color: THEME.textMuted }}>Cashier:</span>
-            <select
-              value={formCashier?.id || ''}
-              onChange={(e) => {
-                const c = cashiers.find((c) => c.id === parseInt(e.target.value));
-                if (!c) {
-                  setFormCashier(null);
-                  setEditTarget(null);
-                  return;
-                }
-                setFormCashier(c);
-                const existing = reports.find((r) => r.date === formDate && r.cashier_id === c.id);
-                if (existing) toast.info(`${c.full_name} already has a report for ${formDate} — loaded for edit.`);
-                setEditTarget(existing || null);
-              }}
-              style={{
-                padding: '8px 12px',
-                border: `1.5px solid ${THEME.border}`,
-                borderRadius: 8,
-                fontSize: 13,
-                outline: 'none',
-                minWidth: 200,
+                margin: '0 0 16px',
+                fontSize: 16,
+                fontWeight: 700,
+                color: THEME.textMain,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
               }}
             >
-              <option value="">— Pick a cashier —</option>
-              {cashiers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.full_name}
-                  {c.role ? ` (${c.role})` : ''}
-                </option>
-              ))}
-            </select>
-            {!formCashier && (
-              <span style={{ fontSize: 12, color: THEME.textLight, fontStyle: 'italic' }}>
-                Pick a cashier to begin
-              </span>
+              <MdShowChart style={{ color: THEME.primary }} /> Expected vs Counted
+            </h3>
+            {hasReports ? (
+              <ResponsiveContainer width="100%" height={280}>
+                <ComposedChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={THEME.border} />
+                  <XAxis dataKey="date" tick={{ fontSize: 12, fill: THEME.textMuted }} />
+                  <YAxis tick={{ fontSize: 12, fill: THEME.textMuted }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 10,
+                      border: `1px solid ${THEME.border}`,
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                    }}
+                    formatter={(value) => [`$${Number(value).toFixed(2)}`, '']}
+                  />
+                  <Legend />
+                  <Bar dataKey="expected" name="Expected" fill={THEME.blue} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="counted" name="Counted" fill={THEME.primary} radius={[4, 4, 0, 0]} />
+                  <Line
+                    type="monotone"
+                    dataKey="difference"
+                    name="Difference"
+                    stroke={THEME.danger}
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div
+                style={{
+                  height: 220,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: THEME.textMuted,
+                  background: THEME.bgApp,
+                  borderRadius: 12,
+                  border: `1px dashed ${THEME.border}`,
+                }}
+              >
+                <MdShowChart size={48} style={{ opacity: 0.3, marginBottom: 12 }} />
+                <div style={{ fontSize: 15, fontWeight: 600 }}>No cash reports in this period</div>
+                <div style={{ fontSize: 13, marginTop: 4 }}>Chart will appear once reports are saved</div>
+              </div>
             )}
           </div>
-          {formCashier && (
-            <ReportForm
-              key={`${formDate}-${formCashier.id}`}
-              date={formDate}
-              cashierId={formCashier.id}
-              cashierName={formCashier.full_name}
-              existing={editTarget}
-              onSaved={() => {
-                setShowForm(false);
-                loadReports();
-              }}
-              onCancel={() => setShowForm(false)}
-            />
-          )}
-        </>
-      )}
 
-      {/* Chart section — always visible */}
-      <div
-        style={{
-          background: '#fff',
-          borderRadius: 16,
-          padding: '20px 24px',
-          marginBottom: 24,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          border: `1px solid ${THEME.border}`,
-        }}
-      >
-        <h3
-          style={{
-            margin: '0 0 16px',
-            fontSize: 16,
-            fontWeight: 700,
-            color: THEME.textMain,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
-        >
-          <MdShowChart style={{ color: THEME.primary }} /> Expected vs Counted
-        </h3>
-        {hasReports ? (
-          <ResponsiveContainer width="100%" height={280}>
-            <ComposedChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={THEME.border} />
-              <XAxis dataKey="date" tick={{ fontSize: 12, fill: THEME.textMuted }} />
-              <YAxis tick={{ fontSize: 12, fill: THEME.textMuted }} />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: 10,
-                  border: `1px solid ${THEME.border}`,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                }}
-                formatter={(value) => [`$${Number(value).toFixed(2)}`, '']}
-              />
-              <Legend />
-              <Bar dataKey="expected" name="Expected" fill={THEME.blue} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="counted" name="Counted" fill={THEME.primary} radius={[4, 4, 0, 0]} />
-              <Line
-                type="monotone"
-                dataKey="difference"
-                name="Difference"
-                stroke={THEME.danger}
-                strokeWidth={2}
-                dot={{ r: 3 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        ) : (
+          {/* Status distribution pie */}
           <div
             style={{
-              height: 220,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: THEME.textMuted,
-              background: THEME.bgApp,
-              borderRadius: 12,
-              border: `1px dashed ${THEME.border}`,
+              background: '#fff',
+              borderRadius: 16,
+              padding: '20px 24px',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+              border: `1px solid ${THEME.border}`,
             }}
           >
-            <MdShowChart size={48} style={{ opacity: 0.3, marginBottom: 12 }} />
-            <div style={{ fontSize: 15, fontWeight: 600 }}>No cash reports in this period</div>
-            <div style={{ fontSize: 13, marginTop: 4 }}>Chart will appear once reports are saved</div>
+            <h3 style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: THEME.textMain }}>
+              Status Distribution
+            </h3>
+            {statusPieData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={statusPieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={90}
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  >
+                    {statusPieData.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div
+                style={{
+                  height: 220,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: THEME.textMuted,
+                }}
+              >
+                No data
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* History table */}
-      <div
-        style={{
-          background: '#fff',
-          borderRadius: 16,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-          border: `1px solid ${THEME.border}`,
-          overflow: 'hidden',
-        }}
-      >
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr style={{ background: THEME.textMain }}>
-              {['Date', 'Cashier', 'Opening Float', 'Cash Sales', 'Expenses', 'Expected', 'Physical Count', 'Difference', 'Status', 'Comment', ''].map(
-                (h, i) => (
-                  <th
-                    key={h}
-                    style={{
-                      padding: '11px 14px',
-                      textAlign: i >= 2 ? 'right' : 'left',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: THEME.textLight,
-                      whiteSpace: 'nowrap',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    {h}
-                  </th>
-                )
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
-              <tr>
-                <td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: THEME.textLight }}>
-                  Loading...
-                </td>
-              </tr>
-            )}
-            {!loading && !hasReports && (
-              <tr>
-                <td colSpan={11} style={{ padding: '40px', textAlign: 'center', color: THEME.textMuted }}>
-                  <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>No cash reports for selected period</div>
-                  <div style={{ fontSize: 13 }}>Create a new report or try a different date range</div>
-                </td>
-              </tr>
-            )}
-            {reports.map((r, i) => {
-              const ss = statusSt(r.status);
-              return (
-                <tr
-                  key={r.id}
-                  style={{
-                    borderBottom: '1px solid #F1F5F9',
-                    background: i % 2 === 0 ? '#fff' : '#F8FAFC',
-                  }}
-                >
-                  <td style={{ padding: '11px 14px', color: '#475569', whiteSpace: 'nowrap' }}>{r.date}</td>
-                  <td style={{ padding: '11px 14px', fontWeight: 600, color: THEME.textMain }}>{r.cashier_name}</td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.blue, fontWeight: 600 }}>
-                    ${parseFloat(r.opening_float).toFixed(2)}
-                  </td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.success, fontWeight: 600 }}>
-                    ${parseFloat(r.cash_sales).toFixed(2)}
-                  </td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.danger }}>
-                    ${parseFloat(r.till_expenses).toFixed(2)}
-                  </td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700 }}>
-                    ${parseFloat(r.expected).toFixed(2)}
-                  </td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.primary, fontWeight: 700 }}>
-                    ${parseFloat(r.physical_count).toFixed(2)}
-                  </td>
-                  <td
-                    style={{
-                      padding: '11px 14px',
-                      textAlign: 'right',
-                      fontWeight: 800,
-                      color: parseFloat(r.difference) >= 0 ? THEME.success : THEME.danger,
-                    }}
-                  >
-                    {parseFloat(r.difference) >= 0 ? '+' : ''}${parseFloat(r.difference).toFixed(2)}
-                  </td>
-                  <td style={{ padding: '11px 14px', textAlign: 'right' }}>
-                    <span
+        {/* History table */}
+        <div
+          style={{
+            background: '#fff',
+            borderRadius: 16,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            border: `1px solid ${THEME.border}`,
+            overflow: 'hidden',
+          }}
+        >
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: THEME.textMain }}>
+                {['Date', 'Cashier', 'Opening Float', 'Cash Sales', 'Expenses', 'Expected', 'Physical Count', 'Difference', 'Status', 'Comment', ''].map(
+                  (h, i) => (
+                    <th
+                      key={h}
                       style={{
-                        background: ss.bg,
-                        color: ss.color,
-                        padding: '2px 9px',
-                        borderRadius: 20,
+                        padding: '11px 14px',
+                        textAlign: i >= 2 ? 'right' : 'left',
                         fontSize: 11,
                         fontWeight: 700,
+                        color: THEME.textLight,
+                        whiteSpace: 'nowrap',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      {h}
+                    </th>
+                  )
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: THEME.textLight }}>
+                    Loading...
+                  </td>
+                </tr>
+              )}
+              {!loading && !hasReports && (
+                <tr>
+                  <td colSpan={11} style={{ padding: '40px', textAlign: 'center', color: THEME.textMuted }}>
+                    <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>No cash reports for selected period</div>
+                    <div style={{ fontSize: 13 }}>Create a new report or try a different date range</div>
+                  </td>
+                </tr>
+              )}
+              {reports.map((r, i) => {
+                const ss = statusSt(r.status);
+                return (
+                  <tr
+                    key={r.id}
+                    style={{
+                      borderBottom: '1px solid #F1F5F9',
+                      background: i % 2 === 0 ? '#fff' : '#F8FAFC',
+                    }}
+                  >
+                    <td style={{ padding: '11px 14px', color: '#475569', whiteSpace: 'nowrap' }}>{r.date}</td>
+                    <td style={{ padding: '11px 14px', fontWeight: 600, color: THEME.textMain }}>{r.cashier_name}</td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.blue, fontWeight: 600 }}>
+                      ${parseFloat(r.opening_float).toFixed(2)}
+                    </td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.success, fontWeight: 600 }}>
+                      ${parseFloat(r.cash_sales).toFixed(2)}
+                    </td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.danger }}>
+                      ${parseFloat(r.till_expenses).toFixed(2)}
+                    </td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700 }}>
+                      ${parseFloat(r.expected).toFixed(2)}
+                    </td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right', color: THEME.primary, fontWeight: 700 }}>
+                      ${parseFloat(r.physical_count).toFixed(2)}
+                    </td>
+                    <td
+                      style={{
+                        padding: '11px 14px',
+                        textAlign: 'right',
+                        fontWeight: 800,
+                        color: parseFloat(r.difference) >= 0 ? THEME.success : THEME.danger,
+                      }}
+                    >
+                      {parseFloat(r.difference) >= 0 ? '+' : ''}${parseFloat(r.difference).toFixed(2)}
+                    </td>
+                    <td style={{ padding: '11px 14px', textAlign: 'right' }}>
+                      <span
+                        style={{
+                          background: ss.bg,
+                          color: ss.color,
+                          padding: '2px 9px',
+                          borderRadius: 20,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td
+                      style={{
+                        padding: '11px 14px',
+                        color: THEME.textMuted,
+                        fontSize: 12,
+                        maxWidth: 140,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {r.status}
-                    </span>
-                  </td>
-                  <td
-                    style={{
-                      padding: '11px 14px',
-                      color: THEME.textMuted,
-                      fontSize: 12,
-                      maxWidth: 140,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {r.comment || '—'}
-                  </td>
-                  <td style={{ padding: '11px 14px' }}>
-                    <button
-                      onClick={() => openEdit(r)}
-                      style={{ background: 'none', border: 'none', color: THEME.blue, cursor: 'pointer', fontSize: 17 }}
-                    >
-                      <MdEdit />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      {r.comment || '—'}
+                    </td>
+                    <td style={{ padding: '11px 14px' }}>
+                      <button
+                        onClick={() => openEdit(r)}
+                        style={{ background: 'none', border: 'none', color: THEME.blue, cursor: 'pointer', fontSize: 17 }}
+                      >
+                        <MdEdit />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
