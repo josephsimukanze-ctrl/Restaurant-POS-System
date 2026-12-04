@@ -8,3 +8,7 @@ dist/
 tenants/
 master.db
 sync-config.json
+
+# Local backups
+local-backups/
+frontend/src.backup-*/

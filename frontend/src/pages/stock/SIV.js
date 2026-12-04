@@ -10,12 +10,40 @@ import IngredientPicker from '../../components/IngredientPicker';
 
 const API = process.env.REACT_APP_API_URL || '/api';
 
-const inputStyle = { width: '100%', padding: '8px 10px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', boxSizing: 'border-box' };
-const labelStyle = { fontSize: 11, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 3 };
+// ── UNIFIED PALETTE ─────────────────────────────────────────────────────
+const C = {
+  primary:    '#0F766E',
+  primaryDk:  '#115E59',
+  textMain:   '#0F172A',
+  textMuted:  '#64748B',
+  textLight:  '#94A3B8',
+  bgApp:      '#F1F5F9',
+  bgRow:      '#F8FAFC',
+  border:     '#E2E8F0',
+  borderSoft: '#F1F5F9',
+  success:    '#059669',
+  successBg:  '#ECFDF5',
+  successBdr: '#A7F3D0',
+  warning:    '#B45309',
+  warningBg:  '#FEF3C7',
+  warningBdr: '#FDE68A',
+  danger:     '#DC2626',
+  dangerBg:   '#FEF2F2',
+  dangerBdr:  '#FECACA',
+  blue:       '#2563EB',
+};
+
+const inputStyle = { width: '100%', padding: '8px 10px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', boxSizing: 'border-box', background: '#fff', color: C.textMain };
+const labelStyle = { fontSize: 11, fontWeight: 600, color: C.textMuted, display: 'block', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.04em' };
 const today = () => new Date().toISOString().slice(0, 10);
 
-const DEST_COLORS = { kitchen: { bg: '#dcfce7', color: '#15803d' }, bar: { bg: '#fef3c7', color: '#b45309' } };
+// Kitchen = green, Bar = amber — semantic, matches identity across the app
+const DEST_COLORS = {
+  kitchen: { bg: C.successBg, color: C.success, border: C.successBdr },
+  bar:     { bg: C.warningBg, color: C.warning, border: C.warningBdr },
+};
 
+// ── SIV Form ─────────────────────────────────────────────────────────
 function SIVForm({ ingredients, onSaved, onCancel }) {
   const { t } = useLanguage();
   const [toLocation, setToLocation] = useState('kitchen');
@@ -56,11 +84,14 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
   const dc = DEST_COLORS[toLocation];
 
   return (
-    <div style={{ background: '#fff', borderRadius: 14, padding: 24, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', marginBottom: 24 }}>
+    <div style={{ background: '#fff', borderRadius: 14, padding: 24, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: `1px solid ${C.border}`, marginBottom: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <h3 style={{ margin: 0, fontSize: 16, color: '#0d1b4b' }}>New SIV — Store → ?</h3>
-        <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+        <h3 style={{ margin: 0, fontSize: 17, color: C.textMain, fontWeight: 800 }}>New SIV — Store → ?</h3>
+        <button onClick={onCancel} style={{ background: C.bgRow, border: 'none', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', color: C.textMuted, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>
+          <MdClose />
+        </button>
       </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
         <div><label style={labelStyle}>{t('Issue To')} *</label>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -68,7 +99,13 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
               const c = DEST_COLORS[loc];
               return (
                 <button key={loc} onClick={() => setToLocation(loc)}
-                  style={{ flex: 1, padding: '9px', border: toLocation === loc ? `2px solid ${c.color}` : '1px solid #d1d5db', borderRadius: 8, background: toLocation === loc ? c.bg : '#fff', color: toLocation === loc ? c.color : '#374151', fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>
+                  style={{
+                    flex: 1, padding: '9px', border: toLocation === loc ? `2px solid ${c.color}` : `1px solid ${C.border}`,
+                    borderRadius: 8, background: toLocation === loc ? c.bg : '#fff',
+                    color: toLocation === loc ? c.color : '#374151',
+                    fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize',
+                    transition: 'all 0.15s',
+                  }}>
                   {loc}
                 </button>
               );
@@ -78,16 +115,23 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
         <div><label style={labelStyle}>{t('Date')} *</label><input type="date" style={inputStyle} value={date} onChange={e => setDate(e.target.value)} /></div>
         <div><label style={labelStyle}>{t('Notes')}</label><input style={inputStyle} value={notes} onChange={e => setNotes(e.target.value)} placeholder={t('Optional')} /></div>
       </div>
-      <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
-        <span style={{ fontWeight: 700, color: '#6366f1' }}>Store</span>
-        <span style={{ color: '#94a3b8' }}>→</span>
-        <span style={{ fontWeight: 700, color: dc.color, background: dc.bg, padding: '2px 10px', borderRadius: 10, textTransform: 'capitalize' }}>{toLocation}</span>
+
+      <div style={{ background: C.bgRow, borderRadius: 10, padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, border: `1px solid ${C.border}` }}>
+        <span style={{ fontWeight: 700, color: C.primary }}>Store</span>
+        <span style={{ color: C.textLight }}>→</span>
+        <span style={{ fontWeight: 700, color: dc.color, background: dc.bg, padding: '3px 12px', borderRadius: 20, textTransform: 'capitalize', border: `1px solid ${dc.border}` }}>{toLocation}</span>
       </div>
+
       <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 12 }}>
         <thead>
-          <tr style={{ background: '#f8fafc' }}>
-            {[t('Ingredient *'), t('Store Available'), t('Qty to Issue *'), t('Unit'), ''].map(h => (
-              <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
+          <tr style={{ background: C.textMain }}>
+            {[t('Ingredient *'), t('Store Available'), t('Qty to Issue *'), t('Unit'), ''].map((h, i) => (
+              <th key={h} style={{
+                padding: '8px 10px',
+                textAlign: i === 1 || i === 2 ? 'right' : 'left',
+                fontSize: 10.5, fontWeight: 700, color: C.textLight,
+                letterSpacing: '0.05em', textTransform: 'uppercase',
+              }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -95,7 +139,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
           {items.map((row, i) => {
             const isOver = row.available !== null && parseFloat(row.qty || 0) > row.available;
             return (
-              <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+              <tr key={i} style={{ borderBottom: `1px solid ${C.borderSoft}` }}>
                 <td style={{ padding: '6px 4px' }}>
                   <IngredientPicker
                     ingredients={ingredients}
@@ -105,29 +149,33 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
                     minWidth={160}
                   />
                 </td>
-                <td style={{ padding: '6px 10px', fontSize: 13, color: row.available <= 0 ? '#ef4444' : '#374151', fontWeight: 500 }}>
+                <td style={{ padding: '6px 10px', fontSize: 13, color: row.available <= 0 ? C.danger : '#374151', fontWeight: 500, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                   {row.available !== null ? `${row.available.toFixed(3)} ${row.unit || ''}` : '—'}
                 </td>
-                <td style={{ padding: '6px 4px' }}>
+                <td style={{ padding: '6px 4px', textAlign: 'right' }}>
                   <input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i, 'qty', e.target.value)} placeholder="0"
-                    style={{ ...inputStyle, width: 100, borderColor: isOver ? '#ef4444' : '#e2e8f0' }} />
-                  {isOver && <div style={{ fontSize: 10, color: '#ef4444', marginTop: 2 }}>Exceeds available</div>}
+                    style={{ ...inputStyle, width: 100, borderColor: isOver ? C.danger : C.border, textAlign: 'right' }} />
+                  {isOver && <div style={{ fontSize: 10, color: C.danger, marginTop: 2, textAlign: 'right', fontWeight: 600 }}>Exceeds available</div>}
                 </td>
-                <td style={{ padding: '6px 10px', fontSize: 13, color: '#64748b' }}>{row.unit || '—'}</td>
-                <td style={{ padding: '6px 4px' }}>
-                  <button onClick={() => removeRow(i)} disabled={items.length === 1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18 }}><MdDelete /></button>
+                <td style={{ padding: '6px 10px', fontSize: 13, color: C.textMuted }}>{row.unit || '—'}</td>
+                <td style={{ padding: '6px 4px', textAlign: 'center' }}>
+                  <button onClick={() => removeRow(i)} disabled={items.length === 1}
+                    style={{ background: 'none', border: 'none', color: C.danger, cursor: items.length === 1 ? 'not-allowed' : 'pointer', fontSize: 18, opacity: items.length === 1 ? 0.3 : 1 }}>
+                    <MdDelete />
+                  </button>
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', color: '#374151', marginBottom: 20 }}>
+      <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', color: '#374151', marginBottom: 20, fontWeight: 600 }}>
         <MdAdd /> {t('Add Row')}
       </button>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-        <button onClick={onCancel} style={{ padding: '10px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
-        <button onClick={save} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', background: dc.color, color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+        <button onClick={onCancel} style={{ padding: '10px 20px', background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 14, cursor: 'pointer', color: '#374151', fontWeight: 600 }}>{t('Cancel')}</button>
+        <button onClick={save} disabled={saving}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', background: saving ? C.textLight : C.primary, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', boxShadow: saving ? 'none' : '0 4px 12px rgba(15,118,110,0.25)' }}>
           <MdSave /> {saving ? 'Issuing...' : `Issue to ${toLocation.charAt(0).toUpperCase() + toLocation.slice(1)}`}
         </button>
       </div>
@@ -135,6 +183,7 @@ function SIVForm({ ingredients, onSaved, onCancel }) {
   );
 }
 
+// ── Edit Modal ───────────────────────────────────────────────────────
 function EditModal({ siv, ingredients, onSaved, onCancel }) {
   const { t } = useLanguage();
   const [date, setDate]       = useState(siv.date);
@@ -180,11 +229,13 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
-      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.22)' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
+      <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 640, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.30)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h3 style={{ margin: 0, color: '#0d1b4b' }}>Edit {siv.siv_number}</h3>
-          <button onClick={onCancel} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#64748b' }}><MdClose /></button>
+          <h3 style={{ margin: 0, color: C.textMain, fontSize: 17, fontWeight: 800 }}>Edit {siv.siv_number}</h3>
+          <button onClick={onCancel} style={{ background: C.bgRow, border: 'none', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', color: C.textMuted, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>
+            <MdClose />
+          </button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 14, marginBottom: 20 }}>
@@ -192,8 +243,16 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
             <div style={{ display: 'flex', gap: 8 }}>
               {['kitchen','bar'].map(loc => {
                 const c = DEST_COLORS[loc];
-                return <button key={loc} onClick={() => setToLocation(loc)}
-                  style={{ flex: 1, padding: '9px', border: toLocation===loc?`2px solid ${c.color}`:'1px solid #d1d5db', borderRadius: 8, background: toLocation===loc?c.bg:'#fff', color: toLocation===loc?c.color:'#374151', fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>{loc}</button>;
+                return (
+                  <button key={loc} onClick={() => setToLocation(loc)}
+                    style={{
+                      flex: 1, padding: '9px', border: toLocation === loc ? `2px solid ${c.color}` : `1px solid ${C.border}`,
+                      borderRadius: 8, background: toLocation === loc ? c.bg : '#fff',
+                      color: toLocation === loc ? c.color : '#374151',
+                      fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize',
+                      transition: 'all 0.15s',
+                    }}>{loc}</button>
+                );
               })}
             </div>
           </div>
@@ -201,18 +260,20 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
           <div><label style={labelStyle}>{t('Notes')}</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder={t('Optional')} style={inputStyle} /></div>
         </div>
 
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b', marginBottom: 10 }}>Items</div>
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
-          <thead><tr style={{ background: '#f8fafc' }}>
-            {[t('Ingredient *'),t('Store Available'),'Qty *',t('Unit'),''].map(h => (
-              <th key={h} style={{ padding: '7px 8px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
-            ))}
-          </tr></thead>
+        <div style={{ fontSize: 11, fontWeight: 700, color: C.textMuted, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Items</div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 12 }}>
+          <thead>
+            <tr style={{ background: C.bgRow, borderBottom: `1px solid ${C.border}` }}>
+              {[t('Ingredient *'), t('Store Available'), 'Qty *', t('Unit'), ''].map((h, i) => (
+                <th key={h} style={{ padding: '7px 8px', textAlign: i === 1 || i === 2 ? 'right' : 'left', fontSize: 10.5, fontWeight: 700, color: C.textMuted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
             {items.map((row, i) => {
               const isOver = row.available !== null && parseFloat(row.qty||0) > row.available;
               return (
-                <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                <tr key={i} style={{ borderBottom: `1px solid ${C.borderSoft}` }}>
                   <td style={{ padding: '5px 4px' }}>
                     <IngredientPicker
                       ingredients={ingredients}
@@ -222,35 +283,42 @@ function EditModal({ siv, ingredients, onSaved, onCancel }) {
                       minWidth={150}
                     />
                   </td>
-                  <td style={{ padding: '5px 10px', fontSize: 13, color: row.available<=0?'#ef4444':'#374151' }}>
-                    {row.available!==null?`${row.available.toFixed(3)} ${row.unit||''}` : '—'}
+                  <td style={{ padding: '5px 10px', fontSize: 13, color: row.available<=0 ? C.danger : '#374151', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    {row.available !== null ? `${row.available.toFixed(3)} ${row.unit || ''}` : '—'}
                   </td>
-                  <td style={{ padding: '5px 4px' }}>
-                    <input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i,'qty',e.target.value)}
-                      style={{ ...inputStyle, width: 90, borderColor: isOver?'#ef4444':'#e2e8f0' }} />
+                  <td style={{ padding: '5px 4px', textAlign: 'right' }}>
+                    <input type="number" min="0" step="0.001" value={row.qty} onChange={e => updateItem(i, 'qty', e.target.value)}
+                      style={{ ...inputStyle, width: 90, borderColor: isOver ? C.danger : C.border, textAlign: 'right' }} />
                   </td>
-                  <td style={{ padding: '5px 10px', fontSize: 13, color: '#64748b' }}>{row.unit||'—'}</td>
-                  <td><button onClick={() => removeRow(i)} disabled={items.length===1} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 17 }}><MdDelete /></button></td>
+                  <td style={{ padding: '5px 10px', fontSize: 13, color: C.textMuted }}>{row.unit || '—'}</td>
+                  <td style={{ textAlign: 'center' }}>
+                    <button onClick={() => removeRow(i)} disabled={items.length===1}
+                      style={{ background: 'none', border: 'none', color: C.danger, cursor: items.length === 1 ? 'not-allowed' : 'pointer', fontSize: 17, opacity: items.length === 1 ? 0.3 : 1 }}>
+                      <MdDelete />
+                    </button>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', marginBottom: 16 }}>
+        <button onClick={addRow} style={{ display: 'flex', alignItems: 'center', gap: 5, background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 7, padding: '7px 14px', fontSize: 13, cursor: 'pointer', marginBottom: 16, fontWeight: 600 }}>
           <MdAdd /> {t('Add Row')}
         </button>
 
         <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={save} disabled={saving} style={{ flex: 1, padding: '11px', background: dc.color, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={save} disabled={saving}
+            style={{ flex: 1, padding: '11px', background: saving ? C.textLight : C.primary, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', boxShadow: saving ? 'none' : '0 4px 12px rgba(15,118,110,0.25)' }}>
             {saving ? t('Loading...') : t('Update SIV')}
           </button>
-          <button onClick={onCancel} style={{ padding: '11px 20px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 14, cursor: 'pointer' }}>{t('Cancel')}</button>
+          <button onClick={onCancel} style={{ padding: '11px 20px', background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 14, cursor: 'pointer', color: '#374151', fontWeight: 600 }}>{t('Cancel')}</button>
         </div>
       </div>
     </div>
   );
 }
 
+// ── Main page ────────────────────────────────────────────────────────
 export default function SIV() {
   const { t } = useLanguage();
   const [sivs, setSivs]           = useState([]);
@@ -293,7 +361,6 @@ export default function SIV() {
   const exportCsv = async () => {
     if (sivs.length === 0) { toast.warning('No SIVs to export'); return; }
     try {
-      // Ensure we have line items for every visible SIV
       const detailMap = { ...details };
       const missing = sivs.filter(s => !detailMap[s.id]);
       if (missing.length > 0) {
@@ -332,24 +399,30 @@ export default function SIV() {
     } catch (err) { toast.error(err.response?.data?.error || 'Error deleting'); }
   };
 
-  const dateInputStyle = { padding: '8px 12px', border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', cursor: 'pointer' };
+  const dateInputStyle = { padding: '9px 12px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', cursor: 'pointer', background: '#fff', color: C.textMain };
 
   return (
-    <div style={{ padding: 32 }}>
+    <div style={{ padding: 32, fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}>
       {ConfirmDialog}
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0d1b4b' }}>{t('Store Issue Vouchers (SIV)')}</h2>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: C.textMain, letterSpacing: '-0.02em' }}>{t('Store Issue Vouchers (SIV)')}</h2>
+          <div style={{ fontSize: 13, color: C.textMuted, marginTop: 3 }}>Issue stock from the store to Kitchen or Bar</div>
+        </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={() => {
             const fmt = v => parseFloat(v||0).toFixed(3);
-            const DEST = { kitchen: { bg:'#dcfce7', color:'#15803d' }, bar: { bg:'#fef3c7', color:'#b45309' } };
+            const DEST = {
+              kitchen: { color: C.success },
+              bar:     { color: C.warning },
+            };
             const tRows = sivs.map((s,i) => {
               const dc = DEST[s.to_location] || DEST.kitchen;
               return `<tr style="${i%2===1?'background:#fafafa':''}">
                 <td style="font-weight:700">${s.siv_number}</td>
                 <td>${s.date}</td>
-                <td style="font-weight:700;color:#6366f1">Store</td>
+                <td style="font-weight:700;color:${C.primary}">Store</td>
                 <td>→</td>
                 <td style="font-weight:700;color:${dc.color};text-transform:capitalize">${s.to_location}</td>
                 <td>${s.notes||'—'}</td>
@@ -364,15 +437,15 @@ export default function SIV() {
               <table><thead><tr><th>SIV Number</th><th>Date</th><th>From</th><th></th><th>To</th><th>Notes</th></tr></thead>
               <tbody>${tRows}</tbody>
               </table>${footer()}</body></html>`);
-          }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+          }} style={{ display: 'flex', alignItems: 'center', gap: 6, background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 16px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
             <MdPrint /> {t('Print')}
           </button>
           <button onClick={exportCsv} title="Export current SIVs to CSV"
-            style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+            style={{ display: 'flex', alignItems: 'center', gap: 6, background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 16px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
             <MdFileDownload /> Export CSV
           </button>
           {!showForm && (
-            <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0d1b4b', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: C.primary, color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 12px rgba(15,118,110,0.25)' }}>
               <MdAdd /> {t('New SIV')}
             </button>
           )}
@@ -380,13 +453,13 @@ export default function SIV() {
       </div>
 
       {/* Date filter */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, background: '#fff', padding: '12px 16px', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>{t('Date:')}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, background: '#fff', padding: '12px 16px', borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: C.textMuted }}>{t('Date:')}</span>
         <input type="date" value={fromDate} onChange={e => handleDateChange('from', e.target.value)} style={dateInputStyle} />
-        <span style={{ color: '#94a3b8' }}>{t('to')}</span>
+        <span style={{ color: C.textLight }}>{t('to')}</span>
         <input type="date" value={toDate} onChange={e => handleDateChange('to', e.target.value)} style={dateInputStyle} />
         <button onClick={() => { setFromDate(today()); setToDate(today()); loadSivs(today(), today()); }}
-          style={{ padding: '8px 14px', background: '#f1f5f9', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+          style={{ padding: '9px 16px', background: C.bgApp, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
           {t('Today')}
         </button>
       </div>
@@ -398,54 +471,68 @@ export default function SIV() {
         />
       )}
 
-      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-        {loading && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('Loading...')}</div>}
-        {!loading && sivs.length === 0 && <div style={{ padding: '32px', textAlign: 'center', color: '#94a3b8' }}>{t('No SIVs for selected date range')}</div>}
+      <div style={{ background: '#fff', borderRadius: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: `1px solid ${C.border}`, overflow: 'hidden' }}>
+        {loading && <div style={{ padding: '40px', textAlign: 'center', color: C.textMuted }}>{t('Loading...')}</div>}
+        {!loading && sivs.length === 0 && <div style={{ padding: '40px', textAlign: 'center', color: C.textMuted }}>{t('No SIVs for selected date range')}</div>}
         {sivs.map((siv, idx) => {
           const isOpen = expanded === siv.id;
           const det    = details[siv.id];
           const dc     = DEST_COLORS[siv.to_location] || DEST_COLORS.kitchen;
           return (
-            <div key={siv.id} style={{ borderBottom: idx < sivs.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 16 }}>
-                <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => toggleExpand(siv.id)}>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: '#0d1b4b' }}>{siv.siv_number}</div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{siv.date}{siv.notes ? ` · ${siv.notes}` : ''}</div>
+            <div key={siv.id} style={{ borderBottom: idx < sivs.length - 1 ? `1px solid ${C.borderSoft}` : 'none' }}>
+              <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 16, transition: 'background 0.12s' }}
+                onMouseEnter={e => { if (!isOpen) e.currentTarget.style.background = C.bgRow; }}
+                onMouseLeave={e => { if (!isOpen) e.currentTarget.style.background = 'transparent'; }}>
+                <div style={{ flex: 1, cursor: 'pointer', minWidth: 0 }} onClick={() => toggleExpand(siv.id)}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: C.textMain }}>{siv.siv_number}</div>
+                  <div style={{ fontSize: 12, color: C.textMuted, marginTop: 2 }}>{siv.date}{siv.notes ? ` · ${siv.notes}` : ''}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                  <span style={{ color: '#6366f1', fontWeight: 600 }}>Store</span>
-                  <span style={{ color: '#94a3b8' }}>→</span>
-                  <span style={{ background: dc.bg, color: dc.color, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{siv.to_location}</span>
+                  <span style={{ color: C.primary, fontWeight: 700 }}>Store</span>
+                  <span style={{ color: C.textLight }}>→</span>
+                  <span style={{ background: dc.bg, color: dc.color, border: `1px solid ${dc.border}`, padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700, textTransform: 'capitalize' }}>{siv.to_location}</span>
                 </div>
                 <button onClick={e => { e.stopPropagation(); setEditModal(siv); }}
-                  style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', fontSize: 18, padding: 4 }}>
+                  title="Edit this SIV"
+                  style={{ background: 'none', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 18, padding: 6, borderRadius: 6, transition: 'background 0.15s' }}
+                  onMouseEnter={e => e.currentTarget.style.background = C.bgApp}
+                  onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                   <MdEdit />
                 </button>
                 <button onClick={e => { e.stopPropagation(); deleteSiv(siv); }}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 18, padding: 4 }}>
+                  title="Delete this SIV"
+                  style={{ background: 'none', border: 'none', color: C.danger, cursor: 'pointer', fontSize: 18, padding: 6, borderRadius: 6, transition: 'background 0.15s' }}
+                  onMouseEnter={e => e.currentTarget.style.background = C.bgApp}
+                  onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                   <MdDelete />
                 </button>
-                <button onClick={() => toggleExpand(siv.id)} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 22 }}>
+                <button onClick={() => toggleExpand(siv.id)} style={{ background: 'none', border: 'none', color: C.textMuted, cursor: 'pointer', fontSize: 22, padding: 4 }}>
                   {isOpen ? <MdExpandLess /> : <MdExpandMore />}
                 </button>
               </div>
 
               {isOpen && (
-                <div style={{ padding: '0 20px 16px', background: '#fafafa', borderTop: '1px solid #f1f5f9' }}>
-                  {!det && <div style={{ padding: '16px 0', color: '#94a3b8', fontSize: 13 }}>{t('Loading...')}</div>}
+                <div style={{ padding: '12px 20px 20px 32px', background: C.bgRow, borderTop: `1px solid ${C.borderSoft}`, borderLeft: `3px solid ${C.primary}`, marginLeft: 16 }}>
+                  {!det && <div style={{ padding: '16px 0', color: C.textMuted, fontSize: 13 }}>{t('Loading...')}</div>}
                   {det && (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 12 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
                       <thead>
-                        <tr>{['Ingredient', 'Unit', 'Qty Issued'].map(h => (
-                          <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
-                        ))}</tr>
+                        <tr>
+                          {[
+                            { label: 'Ingredient', align: 'left' },
+                            { label: 'Unit', align: 'left' },
+                            { label: 'Qty Issued', align: 'right' },
+                          ].map((h, i) => (
+                            <th key={i} style={{ padding: '8px 12px', textAlign: h.align, fontSize: 10.5, fontWeight: 700, color: C.textMuted, textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: `1px solid ${C.border}` }}>{h.label}</th>
+                          ))}
+                        </tr>
                       </thead>
                       <tbody>
                         {(det.items || []).map(item => (
-                          <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '8px 12px', fontSize: 13, fontWeight: 600, color: '#0d1b4b' }}>{item.ingredient_name}</td>
-                            <td style={{ padding: '8px 12px', fontSize: 13, color: '#64748b' }}>{item.unit}</td>
-                            <td style={{ padding: '8px 12px', fontSize: 14, fontWeight: 700, color: dc.color }}>{parseFloat(item.qty).toFixed(3)}</td>
+                          <tr key={item.id} style={{ borderBottom: `1px solid ${C.borderSoft}` }}>
+                            <td style={{ padding: '8px 12px', fontSize: 13, fontWeight: 600, color: C.textMain }}>{item.ingredient_name}</td>
+                            <td style={{ padding: '8px 12px', fontSize: 12.5, color: C.textMuted }}>{item.unit}</td>
+                            <td style={{ padding: '8px 12px', fontSize: 14, fontWeight: 700, color: dc.color, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{parseFloat(item.qty).toFixed(3)}</td>
                           </tr>
                         ))}
                       </tbody>

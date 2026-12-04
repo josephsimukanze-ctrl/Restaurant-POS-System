@@ -98,7 +98,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/setup" element={
           <Setup
-            startAtCreateAdmin={isConfigured && !hasUsers}
+            startAtCreateAdmin={!hasUsers}
             onComplete={() => { setIsConfigured(true); setHasUsers(true); }}
           />
         } />

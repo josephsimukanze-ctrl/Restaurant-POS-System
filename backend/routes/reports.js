@@ -389,4 +389,56 @@ router.get('/dashboard', auth, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+
+// Sales trend for a selected date range
+router.get('/sales-trend', auth, (req, res) => {
+  try {
+    const { from, to } = req.query;
+
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!from || !to || !datePattern.test(from) || !datePattern.test(to)) {
+      return res.status(400).json({ error: 'Valid from and to dates are required.' });
+    }
+
+    if (from > to) {
+      return res.status(400).json({ error: 'From date must be on or before To date.' });
+    }
+
+    const salesTrend = db.prepare(`
+      SELECT
+        date(created_at) AS date,
+        COALESCE(SUM(total_amount), 0) AS total
+      FROM orders
+      WHERE status = 'closed'
+        AND date(created_at) >= date(?)
+        AND date(created_at) <= date(?)
+      GROUP BY date(created_at)
+      ORDER BY date(created_at)
+    `).all(from, to);
+
+    const salesByCategory = db.prepare(`
+      SELECT
+        COALESCE(mc.name, 'Uncategorized') AS category,
+        COALESCE(SUM(oi.line_total), 0) AS total
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      JOIN menu_items mi ON mi.id = oi.menu_item_id
+      LEFT JOIN menu_categories mc ON mc.id = mi.category_id
+      WHERE o.status = 'closed'
+        AND date(o.created_at) >= date(?)
+        AND date(o.created_at) <= date(?)
+      GROUP BY mc.name
+      ORDER BY total DESC
+    `).all(from, to);
+
+    res.json({
+      sales_trend: salesTrend,
+      sales_by_category: salesByCategory
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
