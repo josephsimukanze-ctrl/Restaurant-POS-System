@@ -28,7 +28,9 @@ import {
   Cell,
 } from 'recharts';
 
-const API = process.env.REACT_APP_API_URL || '/api';
+const API =
+  process.env.REACT_APP_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
 // ── UNIFIED THEME (matches SIDAN Hub + Profit Report) ──────────────────
 const THEME = {
@@ -192,6 +194,29 @@ function buildCategories(rows) {
   };
 }
 
+// ── Tiny responsive hook (added, no logic change) ──────────────────────
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia(query);
+    const handler = (e) => setMatches(e.matches);
+    // Older Safari support
+    if (mq.addEventListener) mq.addEventListener('change', handler);
+    else mq.addListener(handler);
+    setMatches(mq.matches);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', handler);
+      else mq.removeListener(handler);
+    };
+  }, [query]);
+
+  return matches;
+}
+
 function StatCard({ icon, label, value, color, bg, sub, onClick }) {
   const [hov, setHov] = useState(false);
 
@@ -218,6 +243,7 @@ function StatCard({ icon, label, value, color, bg, sub, onClick }) {
         border: `1px solid ${THEME.border}`,
         position: 'relative',
         overflow: 'hidden',
+        minHeight: 0,
       }}
     >
       {/* Left accent bar */}
@@ -258,6 +284,9 @@ function StatCard({ icon, label, value, color, bg, sub, onClick }) {
             color: THEME.textMain,
             lineHeight: 1.15,
             fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
           }}
         >
           {value}
@@ -357,6 +386,10 @@ export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // ── Responsive flags (no logic impact, purely layout) ──
+  const isMobile = useMediaQuery('(max-width: 640px)');
+  const isTablet = useMediaQuery('(max-width: 1023px)');
+
   // ── Sales trend range state ──
   const initialRange = rangeFor(7);
   const [preset, setPreset] = useState('7d');
@@ -372,13 +405,24 @@ export default function Dashboard() {
 
   const rangeValid = Boolean(from && to && from <= to);
 
-  useEffect(() => {
-    axios
-      .get(`${API}/reports/dashboard`)
-      .then((r) => setStats(r.data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  
+useEffect(() => {
+  axios
+    .get(`${API}/reports/dashboard`)
+    .then((r) => {
+      console.log('[Dashboard API] Response:', r.data);
+      setStats(r.data);
+    })
+    .catch((err) => {
+      console.error('[Dashboard API] Failed:', {
+        url: `${API}/reports/dashboard`,
+        status: err.response?.status,
+        response: err.response?.data,
+        message: err.message,
+      });
+    })
+    .finally(() => setLoading(false));
+}, []);
 
   // Fetch the trend whenever the range changes.
   // The default "7 days" view uses the data already loaded by /reports/dashboard,
@@ -519,11 +563,11 @@ export default function Dashboard() {
   const todayKey = toKey(new Date());
 
   const summaryTiles = [
-    { label: t('Total'), value: `$${trendTotal.toFixed(2)}`, color: THEME.primary },
-    { label: t('Daily average'), value: `$${avgPerDay.toFixed(2)}`, color: THEME.textMain },
+    { label: t('Total'), value: `K${trendTotal.toFixed(2)}`, color: THEME.primary },
+    { label: t('Daily average'), value: `K${avgPerDay.toFixed(2)}`, color: THEME.textMain },
     {
       label: bestLabel,
-      value: hasTrendSales ? `${bestBucket.label} · $${bestBucket.total.toFixed(2)}` : '—',
+      value: hasTrendSales ? `${bestBucket.label} · K${bestBucket.total.toFixed(2)}` : '—',
       color: THEME.textMain,
     },
   ];
@@ -547,29 +591,36 @@ export default function Dashboard() {
   return (
     <div
       style={{
-        padding: '28px 32px',
+        // ── Responsive outer padding: 16px phones / 24px tablets / 28-32px desktop ──
+        padding: isMobile ? '16px 14px' : isTablet ? '22px 20px' : '28px 32px',
         background: THEME.bgApp,
         minHeight: '100%',
         fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+        boxSizing: 'border-box',
+        width: '100%',
+        overflowX: 'hidden',
       }}
     >
       {/* ── Header ──────────────────────────────────────────────── */}
       <div
         style={{
-          marginBottom: 28,
+          marginBottom: isMobile ? 18 : 28,
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'flex-end',
+          alignItems: isMobile ? 'flex-start' : 'flex-end',
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 10 : 0,
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <h2
             style={{
               margin: 0,
-              fontSize: 24,
+              fontSize: isMobile ? 20 : 24,
               fontWeight: 800,
               color: THEME.textMain,
               letterSpacing: '-0.02em',
+              wordBreak: 'break-word',
             }}
           >
             {t('Good day')}
@@ -579,7 +630,7 @@ export default function Dashboard() {
             style={{
               margin: '6px 0 0',
               color: THEME.textMuted,
-              fontSize: 14,
+              fontSize: isMobile ? 13 : 14,
               fontWeight: 500,
             }}
           >
@@ -588,26 +639,28 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── Stat Cards ──────────────────────────────────────────── */}
+      {/* ── Stat Cards — responsive grid, 1 col phone / 2 col tablet / 4+ col laptop ── */}
       <div
         style={{
-          display: 'flex',
-          gap: 14,
-          flexWrap: 'wrap',
-          marginBottom: 24,
+          display: 'grid',
+          gridTemplateColumns: isMobile
+            ? '1fr'
+            : 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: isMobile ? 10 : 14,
+          marginBottom: isMobile ? 18 : 24,
         }}
       >
         <StatCard
           icon={<MdAttachMoney />}
           label={t("Today's Sales")}
-          value={`$${parseFloat(stats?.today_sales || 0).toFixed(2)}`}
+          value={`K${parseFloat(stats?.today_sales || 0).toFixed(2)}`}
           color={THEME.success}
           bg={THEME.successLight}
         />
         <StatCard
           icon={<MdTrendingUp />}
           label={t('Weekly Revenue')}
-          value={`$${parseFloat(stats?.weekly_revenue || 0).toFixed(2)}`}
+          value={`K${parseFloat(stats?.weekly_revenue || 0).toFixed(2)}`}
           color={THEME.primary}
           bg={THEME.primaryLight}
         />
@@ -648,17 +701,17 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* ── Charts Row ──────────────────────────────────────────── */}
+      {/* ── Charts Row — stacked on phones/tablets, 2:1 on laptop ── */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '2fr 1fr',
-          gap: 20,
-          marginBottom: 24,
+          gridTemplateColumns: isTablet ? '1fr' : '2fr 1fr',
+          gap: isMobile ? 14 : 20,
+          marginBottom: isMobile ? 18 : 24,
         }}
       >
         {/* Sales Trend */}
-        <div style={cardStyle}>
+        <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
           <h3 style={{ ...sectionTitle, marginBottom: 14 }}>
             <span
               style={{
@@ -671,14 +724,14 @@ export default function Dashboard() {
             {trendTitle}
           </h3>
 
-          {/* Range toolbar */}
+          {/* Range toolbar — wraps naturally, inputs full-width on phone */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 10,
+              gap: isMobile ? 8 : 10,
               flexWrap: 'wrap',
-              padding: '10px 12px',
+              padding: isMobile ? '10px' : '10px 12px',
               background: THEME.bgApp,
               borderRadius: 12,
               marginBottom: 16,
@@ -688,7 +741,12 @@ export default function Dashboard() {
               value={preset}
               onChange={handlePreset}
               aria-label={t('Date range')}
-              style={{ ...controlStyle, fontWeight: 600, minWidth: 120 }}
+              style={{
+                ...controlStyle,
+                fontWeight: 600,
+                minWidth: 120,
+                flex: isMobile ? '1 1 100%' : '0 0 auto',
+              }}
             >
               {PRESETS.map((p) => (
                 <option key={p.key} value={p.key}>
@@ -698,7 +756,9 @@ export default function Dashboard() {
               <option value="custom">{t('Custom range')}</option>
             </select>
 
-            <div style={{ width: 1, height: 22, background: THEME.border }} />
+            {!isMobile && (
+              <div style={{ width: 1, height: 22, background: THEME.border }} />
+            )}
 
             <span style={controlLabel}>{t('From')}</span>
             <input
@@ -707,9 +767,15 @@ export default function Dashboard() {
               max={to || todayKey}
               onChange={handleFrom}
               aria-label={t('From')}
-              style={controlStyle}
+              style={{
+                ...controlStyle,
+                flex: isMobile ? '1 1 40%' : '0 0 auto',
+                minWidth: 0,
+              }}
             />
-            <MdArrowForward style={{ color: THEME.textLight, fontSize: 16 }} />
+            {!isMobile && (
+              <MdArrowForward style={{ color: THEME.textLight, fontSize: 16 }} />
+            )}
             <span style={controlLabel}>{t('To')}</span>
             <input
               type="date"
@@ -718,11 +784,15 @@ export default function Dashboard() {
               max={todayKey}
               onChange={handleTo}
               aria-label={t('To')}
-              style={controlStyle}
+              style={{
+                ...controlStyle,
+                flex: isMobile ? '1 1 40%' : '0 0 auto',
+                minWidth: 0,
+              }}
             />
 
             {trendLoading && (
-              <span style={{ ...controlLabel, marginLeft: 'auto' }}>
+              <span style={{ ...controlLabel, marginLeft: isMobile ? 0 : 'auto' }}>
                 {t('Loading…')}
               </span>
             )}
@@ -748,17 +818,16 @@ export default function Dashboard() {
           {/* Summary tiles */}
           <div
             style={{
-              display: 'flex',
+              display: 'grid',
+              gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
               gap: 12,
               marginBottom: 16,
-              flexWrap: 'wrap',
             }}
           >
             {summaryTiles.map((s) => (
               <div
                 key={s.label}
                 style={{
-                  flex: '1 1 120px',
                   minWidth: 0,
                   padding: '12px 14px',
                   border: `1px solid ${THEME.border}`,
@@ -798,12 +867,12 @@ export default function Dashboard() {
           {!hasTrendSales ? (
             <div
               style={{
-                height: 240,
+                height: isMobile ? 200 : 240,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 textAlign: 'center',
-                padding: '0 24px',
+                padding: '0 16px',
                 color: rangeUnavailable ? '#991B1B' : THEME.textMuted,
                 background: rangeUnavailable ? THEME.dangerLight : 'transparent',
                 borderRadius: 12,
@@ -821,12 +890,14 @@ export default function Dashboard() {
               style={{
                 opacity: trendLoading ? 0.5 : 1,
                 transition: 'opacity 0.2s',
+                width: '100%',
+                minWidth: 0,
               }}
             >
-              <ResponsiveContainer width="100%" height={280}>
+              <ResponsiveContainer width="100%" height={isMobile ? 220 : 280}>
                 <ComposedChart
                   data={trendData}
-                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                  margin={{ top: 10, right: 6, left: 0, bottom: 0 }}
                 >
                   <defs>
                     <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
@@ -841,25 +912,26 @@ export default function Dashboard() {
                   />
                   <XAxis
                     dataKey="label"
-                    fontSize={12}
+                    fontSize={isMobile ? 10 : 12}
                     tick={{ fill: THEME.textMuted, fontWeight: 500 }}
                     axisLine={false}
                     tickLine={false}
                     dy={10}
-                    minTickGap={14}
+                    minTickGap={isMobile ? 20 : 14}
+                    interval="preserveStartEnd"
                   />
                   <YAxis
-                    fontSize={12}
+                    fontSize={isMobile ? 10 : 12}
                     tick={{ fill: THEME.textMuted }}
-                    tickFormatter={(v) => `$${v}`}
+                    tickFormatter={(v) => `K${v}`}
                     axisLine={false}
                     tickLine={false}
-                    width={56}
+                    width={isMobile ? 44 : 56}
                     allowDecimals={false}
                     domain={[0, 'auto']}
                   />
                   <Tooltip
-                    formatter={(v) => [`$${parseFloat(v).toFixed(2)}`, t('Revenue')]}
+                    formatter={(v) => [`K${parseFloat(v).toFixed(2)}`, t('Revenue')]}
                     labelFormatter={(label, payload) =>
                       payload && payload[0] && payload[0].payload
                         ? payload[0].payload.full
@@ -903,7 +975,7 @@ export default function Dashboard() {
                     stroke={THEME.primary}
                     strokeWidth={3}
                     dot={
-                      trendData.length > 31
+                      trendData.length > 31 || isMobile
                         ? false
                         : { fill: THEME.primary, r: 4, strokeWidth: 0 }
                     }
@@ -921,7 +993,7 @@ export default function Dashboard() {
         </div>
 
         {/* Sales by Category */}
-        <div style={cardStyle}>
+        <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
           <h3 style={sectionTitle}>
             <span
               style={{
@@ -950,7 +1022,7 @@ export default function Dashboard() {
           ) : (
             <>
               {/* Donut with live centre label */}
-              <div style={{ position: 'relative', height: 190 }}>
+              <div style={{ position: 'relative', height: isMobile ? 180 : 190 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -959,8 +1031,8 @@ export default function Dashboard() {
                       nameKey="category"
                       cx="50%"
                       cy="50%"
-                      innerRadius={62}
-                      outerRadius={86}
+                      innerRadius={isMobile ? 54 : 62}
+                      outerRadius={isMobile ? 76 : 86}
                       paddingAngle={catData.length > 1 ? 3 : 0}
                       stroke="none"
                       onMouseEnter={(_, i) => setHoverCat(i)}
@@ -1007,14 +1079,14 @@ export default function Dashboard() {
                   </div>
                   <div
                     style={{
-                      fontSize: 20,
+                      fontSize: isMobile ? 18 : 20,
                       fontWeight: 800,
                       color: THEME.textMain,
                       marginTop: 2,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    ${(hoveredCat ? hoveredCat.total : catSum).toFixed(2)}
+                    K{(hoveredCat ? hoveredCat.total : catSum).toFixed(2)}
                   </div>
                   {hoveredCat && (
                     <div
@@ -1101,7 +1173,7 @@ export default function Dashboard() {
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            ${c.total.toFixed(2)}
+                            K{c.total.toFixed(2)}
                           </span>
                           <span
                             style={{
@@ -1143,17 +1215,17 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── Bottom Row ──────────────────────────────────────────── */}
+      {/* ── Bottom Row — stacked on phones/tablets, 2-col on laptop ── */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 20,
-          marginBottom: 24,
+          gridTemplateColumns: isTablet ? '1fr' : '1fr 1fr',
+          gap: isMobile ? 14 : 20,
+          marginBottom: isMobile ? 18 : 24,
         }}
       >
         {/* Top Selling Items */}
-        <div style={cardStyle}>
+        <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
           <h3 style={sectionTitle}>
             <span
               style={{
@@ -1241,7 +1313,7 @@ export default function Dashboard() {
                     flexShrink: 0,
                   }}
                 >
-                  ${parseFloat(item.revenue).toFixed(2)}
+                  K{parseFloat(item.revenue).toFixed(2)}
                 </div>
               </div>
             ))
@@ -1249,7 +1321,7 @@ export default function Dashboard() {
         </div>
 
         {/* Low Stock Alerts */}
-        <div style={cardStyle}>
+        <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
           <h3 style={sectionTitle}>
             <FiAlertTriangle style={{ color: THEME.warning, fontSize: 15 }} />
             Low Stock Alerts
@@ -1281,18 +1353,22 @@ export default function Dashboard() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '12px 0',
+                    gap: 12,
                     borderBottom:
                       i < stats.low_stock_items.length - 1
                         ? `1px solid ${THEME.border}`
                         : 'none',
                   }}
                 >
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div
                       style={{
                         fontWeight: 600,
                         color: THEME.textMain,
                         fontSize: 14,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
                       }}
                     >
                       {item.name}
@@ -1307,7 +1383,7 @@ export default function Dashboard() {
                       {t('Reorder at')} {item.reorder_level} {item.unit}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div
                       style={{
                         fontWeight: 800,
@@ -1360,8 +1436,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── Quick Actions ───────────────────────────────────────── */}
-      <div style={cardStyle}>
+      {/* ── Quick Actions — full-width buttons on phone ── */}
+      <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
         <h3 style={sectionTitle}>
           <span
             style={{
@@ -1373,7 +1449,13 @@ export default function Dashboard() {
           />
           {t('Quick Actions')}
         </h3>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
+            gap: 12,
+          }}
+        >
           {quickActionDefs.map((a) => (
             <button
               key={a.path}
@@ -1391,6 +1473,7 @@ export default function Dashboard() {
                   ? '0 4px 12px rgba(15, 118, 110, 0.22)'
                   : '0 1px 2px rgba(0,0,0,0.04)',
                 transition: 'all 0.15s ease',
+                width: '100%',
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-1px)';

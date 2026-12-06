@@ -80,6 +80,66 @@ function initTenantDb(db) {
       updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- ── Independent Bar Product Categories ───────────────────────────────────
+    CREATE TABLE IF NOT EXISTS bar_categories (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      description TEXT,
+      color       TEXT DEFAULT '#6B7280',
+      status      TEXT NOT NULL DEFAULT 'Active',
+      sync_id     TEXT UNIQUE,
+      synced      INTEGER DEFAULT 0,
+      deleted_at  TEXT,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Independent Bar Products
+    CREATE TABLE IF NOT EXISTS bar_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT,
+      category_id INTEGER REFERENCES bar_categories(id) ON DELETE SET NULL,
+      image TEXT,
+      buying_price REAL NOT NULL DEFAULT 0,
+      selling_price REAL NOT NULL DEFAULT 0,
+      stock_quantity REAL NOT NULL DEFAULT 0,
+      base_unit TEXT NOT NULL DEFAULT 'bottle',
+      status TEXT NOT NULL DEFAULT 'Active',
+      sync_id TEXT UNIQUE,
+      synced INTEGER DEFAULT 0,
+      deleted_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_bar_products_category
+    ON bar_products(category_id);
+
+    CREATE TABLE IF NOT EXISTS bar_stock_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES bar_products(id),
+    movement_type TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    quantity_before REAL NOT NULL DEFAULT 0,
+    quantity_after REAL NOT NULL DEFAULT 0,
+    supplier TEXT,
+    reference TEXT,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    total_cost REAL NOT NULL DEFAULT 0,
+    reference_type TEXT,
+    reference_id INTEGER,
+    note TEXT,
+    user_id INTEGER,
+    sync_id TEXT UNIQUE,
+    synced INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+    CREATE INDEX IF NOT EXISTS idx_bar_stock_movements_product
+    ON bar_stock_movements(product_id);
+
+
     -- ── Ingredients ────────────────────────────────────────────────────────────
     -- location: store | kitchen | bar (default location this ingredient is managed from)
     CREATE TABLE IF NOT EXISTS ingredients (
@@ -319,14 +379,19 @@ function initTenantDb(db) {
       updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    -- ── Order Items ────────────────────────────────────────────────────────────
+       -- ── Order Items ────────────────────────────────────────────────────────────
+    -- Supports normal menu items and independent Bar Products.
+    -- menu_item_id is NULL for independent Bar Products.
+    -- bar_product_id is NULL for normal menu items.
     -- status: pending | in_kitchen | in_bar | ready | served
+
     CREATE TABLE IF NOT EXISTS order_items (
       id                INTEGER PRIMARY KEY AUTOINCREMENT,
       order_id          INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
       order_sync_id     TEXT,
-      menu_item_id      INTEGER NOT NULL REFERENCES menu_items(id),
+      menu_item_id      INTEGER REFERENCES menu_items(id),
       menu_item_sync_id TEXT,
+      bar_product_id    INTEGER REFERENCES bar_products(id),
       qty               INTEGER NOT NULL DEFAULT 1,
       unit_price        REAL NOT NULL DEFAULT 0,
       modifier_price    REAL NOT NULL DEFAULT 0,
@@ -341,13 +406,12 @@ function initTenantDb(db) {
     );
 
     CREATE TABLE IF NOT EXISTS order_item_modifiers (
-      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_item_id      INTEGER NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
-      modifier_option_id INTEGER NOT NULL REFERENCES modifier_options(id),
-      extra_price        REAL NOT NULL DEFAULT 0,
-      created_at         TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_item_id      INTEGER NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
+    modifier_option_id INTEGER NOT NULL REFERENCES modifier_options(id),
+    extra_price        REAL NOT NULL DEFAULT 0,
+    created_at         TEXT NOT NULL DEFAULT (datetime('now'))
+  );
     -- ── BOM Log (auto-logged per order item when order is placed) ──────────────
     CREATE TABLE IF NOT EXISTS bom_log (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -535,7 +599,33 @@ function initTenantDb(db) {
       const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
       if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
     };
+    // Individual order item voiding
+    ensureColumn('order_items', 'voided_at', 'TEXT');
+    ensureColumn('order_items', 'voided_by', 'INTEGER REFERENCES users(id)');
+    ensureColumn('order_items', 'void_reason', 'TEXT');
 
+    // Individual order item removal audit history
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS order_item_audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES orders(id),
+        order_item_id INTEGER NOT NULL REFERENCES order_items(id),
+        item_name TEXT NOT NULL,
+        original_qty INTEGER NOT NULL,
+        original_unit_price REAL NOT NULL DEFAULT 0,
+        original_line_total REAL NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL,
+        requested_by INTEGER REFERENCES users(id),
+        approved_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_order_item_audit_order
+      ON order_item_audit_log(order_id);
+
+      CREATE INDEX IF NOT EXISTS idx_order_item_audit_item
+      ON order_item_audit_log(order_item_id);
+    `);
     for (const t of ['ingredient_categories', 'menu_categories']) {
       ensureColumn(t, 'sync_id',    'TEXT');
       ensureColumn(t, 'synced',     'INTEGER DEFAULT 0');
@@ -645,6 +735,96 @@ function initTenantDb(db) {
       for (const r of orphans) db.prepare(`UPDATE stock_movements SET sync_id = ?, synced = 0 WHERE id = ?`).run(crypto.randomUUID(), r.id);
     }
     db.exec(`UPDATE stock_movements SET ingredient_sync_id = (SELECT sync_id FROM ingredients WHERE id = stock_movements.ingredient_id) WHERE ingredient_sync_id IS NULL AND ingredient_id IS NOT NULL`);
+
+    // ── Independent Bar Categories sync and timestamp migration ─────────────
+    for (const col of [
+      ['sync_id', 'TEXT'],
+      ['synced', 'INTEGER DEFAULT 0'],
+      ['deleted_at', 'TEXT'],
+      ['updated_at', 'TEXT'],
+    ]) {
+      ensureColumn('bar_categories', col[0], col[1]);
+    }
+
+    db.prepare(`
+      UPDATE bar_categories
+      SET updated_at = COALESCE(updated_at, created_at, datetime('now'))
+      WHERE updated_at IS NULL
+    `).run();
+
+    const barCategoryOrphans = db.prepare(
+      'SELECT id FROM bar_categories WHERE sync_id IS NULL'
+    ).all();
+
+    for (const row of barCategoryOrphans) {
+      db.prepare(
+        'UPDATE bar_categories SET sync_id = ?, synced = 0 WHERE id = ?'
+      ).run(crypto.randomUUID(), row.id);
+    }
+
+    // ── Independent Bar Products sync and timestamp migration ─────────────
+    for (const col of [
+      ['sync_id', 'TEXT'],
+      ['synced', 'INTEGER DEFAULT 0'],
+      ['deleted_at', 'TEXT'],
+      ['updated_at', 'TEXT'],
+    ]) {
+      ensureColumn('bar_products', col[0], col[1]);
+    }
+
+    db.prepare(`
+      UPDATE bar_products
+      SET updated_at = COALESCE(updated_at, created_at, datetime('now'))
+      WHERE updated_at IS NULL
+    `).run();
+
+    {
+      const orphans = db.prepare(
+        'SELECT id FROM bar_products WHERE sync_id IS NULL'
+      ).all();
+
+      for (const row of orphans) {
+        db.prepare(
+          'UPDATE bar_products SET sync_id = ?, synced = 0 WHERE id = ?'
+        ).run(crypto.randomUUID(), row.id);
+      }
+    }
+    // ── Independent Bar Stock Movements migration ────────────────────────
+for (const col of [
+  ['supplier', 'TEXT'],
+  ['reference', 'TEXT'],
+  ['unit_cost', 'REAL NOT NULL DEFAULT 0'],
+  ['total_cost', 'REAL NOT NULL DEFAULT 0'],
+  ['sync_id', 'TEXT'],
+  ['synced', 'INTEGER DEFAULT 0'],
+]) {
+  ensureColumn('bar_stock_movements', col[0], col[1]);
+}
+
+// Backfill missing movement sync IDs
+const barMovementOrphans = db.prepare(
+  'SELECT id FROM bar_stock_movements WHERE sync_id IS NULL'
+).all();
+
+for (const row of barMovementOrphans) {
+  db.prepare(
+    'UPDATE bar_stock_movements SET sync_id = ?, synced = 0 WHERE id = ?'
+  ).run(crypto.randomUUID(), row.id);
+}
+
+// ── Bar POS order item link ──────────────────────────────────────────
+ensureColumn(
+  'order_items',
+  'bar_product_id',
+  'INTEGER REFERENCES bar_products(id)'
+);
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_order_items_bar_product
+  ON order_items(bar_product_id)
+`);
+
+
 
     // ── cash_reports — ensure new columns exist on older DBs ──────────────────
     // Older deployments created cash_reports without updated_at / sync_id / synced.

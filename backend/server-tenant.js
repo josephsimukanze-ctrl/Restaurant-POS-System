@@ -96,6 +96,9 @@ io.on('connection', (socket) => {
   socket.on('join-bar',     () => socket.join('bar'));
 });
 
+// ── Serve uploaded files ───────────────────────────────────────────────────
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 // ── Serve React frontend (web version) ────────────────────────────────────────
 const frontendBuild = path.join(__dirname, '..', 'frontend', 'build');
 if (fs.existsSync(frontendBuild)) {

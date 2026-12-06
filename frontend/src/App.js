@@ -28,6 +28,10 @@ import KitchenStockCount from './pages/kitchen/KitchenStockCount';
 import BarScreen from './pages/bar/BarScreen';
 import BarConsumption from './pages/bar/BarConsumption';
 import BarStockCount from './pages/bar/BarStockCount';
+import BarCategories from './pages/bar/management/BarCategories';
+import BarProducts from './pages/bar/management/BarProducts';
+import BarStockIn from './pages/bar/management/BarStockIn';
+import BarStockOut from './pages/bar/management/BarStockOut';
 
 // Stock
 import StoreInventory from './pages/stock/StoreInventory';
@@ -138,6 +142,10 @@ function AppRoutes() {
         <Route path="/bar" element={<BarScreen />} />
         <Route path="/bar/consumption" element={<BarConsumption />} />
         <Route path="/bar/stock-count" element={<BarStockCount />} />
+        <Route path="/bar/management/categories" element={<BarCategories />} />
+        <Route path="/bar/management/products" element={<BarProducts />} />
+        <Route path="/bar/management/stock-in" element={<BarStockIn />} />
+        <Route path="/bar/management/stock-out" element={<BarStockOut />} />
 
         {/* Stock */}
         <Route path="/stock/store" element={<StoreInventory />} />

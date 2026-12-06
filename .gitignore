@@ -12,3 +12,10 @@ sync-config.json
 # Local backups
 local-backups/
 frontend/src.backup-*/
+# Temporary backup files
+*.bak
+*.backup
+*.backup-*
+
+# Runtime uploaded files
+backend/uploads/

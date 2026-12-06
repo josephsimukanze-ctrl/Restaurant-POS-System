@@ -54,6 +54,7 @@ app.use('/api/stock-counts',          require('./routes/stockCounts'));
 app.use('/api/orders',                require('./routes/orders'));
 app.use('/api/kitchen',               require('./routes/kitchen'));
 app.use('/api/bar',                   require('./routes/bar'));
+app.use('/api/bar-management', require('./routes/bar-management'));
 app.use('/api/payments',              require('./routes/payments'));
 
 // Lodge
@@ -89,6 +90,9 @@ io.on('connection', (socket) => {
   socket.on('join-bar',     () => socket.join('bar'));
   socket.on('disconnect',   () => console.log('[socket] Client disconnected:', socket.id));
 });
+
+// ── Serve uploaded files ───────────────────────────────────────────────────
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ── Serve React frontend ───────────────────────────────────────────────────────
 // In Electron: ELECTRON_FRONTEND_BUILD env var points to the packaged build
