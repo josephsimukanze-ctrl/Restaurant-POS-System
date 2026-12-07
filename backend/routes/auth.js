@@ -1,3 +1,4 @@
+
 const router = require('express').Router();
 const db = require('../config/database');
 const bcrypt = require('bcrypt');
@@ -6,51 +7,92 @@ const { randomUUID } = require('crypto');
 
 const SECRET = process.env.JWT_SECRET || 'restaurant-pos-secret-2026';
 
+const generateToken = (user) => {
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: `${user.first_name} ${user.last_name}`.trim()
+    },
+    SECRET,
+    { expiresIn: '24h' }
+  );
+};
+
+const formatUser = (user) => ({
+  id: user.id,
+  firstName: user.first_name,
+  lastName: user.last_name,
+  email: user.email,
+  role: user.role,
+  phone: user.phone,
+  permissions: JSON.parse(user.permissions || '[]')
+});
+
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = db.prepare('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL').get(email);
-    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+
+    if (!email || !password) {
+      return res.status(400).json({
+        error: 'Email and password are required.'
+      });
+    }
+
+    const user = db.prepare(
+      'SELECT * FROM users WHERE email = ? AND deleted_at IS NULL'
+    ).get(email.trim());
+
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid credentials.' });
+    }
+
     const valid = await bcrypt.compare(password, user.password);
-    if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
-    if (user.status !== 'Active') return res.status(403).json({ error: 'Account is inactive' });
 
-    db.prepare("UPDATE users SET last_login = datetime('now') WHERE id = ?").run(user.id);
+    if (!valid) {
+      return res.status(401).json({ error: 'Invalid credentials.' });
+    }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, name: `${user.first_name} ${user.last_name}` },
-      SECRET,
-      { expiresIn: '24h' }
-    );
+    if (user.status !== 'Active') {
+      return res.status(403).json({ error: 'Account is inactive.' });
+    }
 
-    res.json({
+    db.prepare(
+      "UPDATE users SET last_login = datetime('now') WHERE id = ?"
+    ).run(user.id);
+
+    const token = generateToken(user);
+
+    return res.json({
       token,
-      user: {
-        id: user.id,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        permissions: JSON.parse(user.permissions || '[]')
-      }
+      user: formatUser(user)
     });
+
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[LOGIN ERROR]:', err.message);
+
+    return res.status(500).json({
+      error: 'Login failed. Please try again.'
+    });
   }
 });
 
 router.get('/account-status', (req, res) => {
   try {
-    const { n } = db.prepare('SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL').get();
+    const { n } = db.prepare(
+      'SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL'
+    ).get();
+
     res.json({ hasUsers: n > 0 });
+
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[ACCOUNT STATUS ERROR]:', err.message);
+    res.status(500).json({ error: 'Unable to check account status.' });
   }
 });
 
 // Public list of active users for the login dropdown.
-// Returns email (used as username) + display name + role. No passwords or hashes.
 router.get('/login-users', (req, res) => {
   try {
     const users = db.prepare(`
@@ -59,43 +101,73 @@ router.get('/login-users', (req, res) => {
       WHERE status = 'Active' AND deleted_at IS NULL
       ORDER BY first_name, last_name
     `).all();
-    res.json(users.map(u => ({
-      email: u.email,
-      name:  `${u.first_name} ${u.last_name}`.trim(),
-      role:  u.role,
+
+    res.json(users.map(user => ({
+      email: user.email,
+      name: `${user.first_name} ${user.last_name}`.trim(),
+      role: user.role
     })));
+
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[LOGIN USERS ERROR]:', err.message);
+    res.status(500).json({ error: 'Unable to load users.' });
   }
 });
 
 router.post('/register-first', async (req, res) => {
   try {
-    const { n } = db.prepare('SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL').get();
-    if (n > 0) return res.status(403).json({ error: 'Account already exists. Please log in.' });
+    const { n } = db.prepare(
+      'SELECT COUNT(*) as n FROM users WHERE deleted_at IS NULL'
+    ).get();
+
+    if (n > 0) {
+      return res.status(403).json({
+        error: 'Account already exists. Please log in.'
+      });
+    }
 
     const { firstName, lastName, email, password, phone } = req.body;
-    if (!firstName || !lastName || !email || !password)
-      return res.status(400).json({ error: 'All fields are required.' });
+
+    if (!firstName || !lastName || !email || !password) {
+      return res.status(400).json({
+        error: 'All fields are required.'
+      });
+    }
 
     const hash = await bcrypt.hash(password, 10);
-    const info = db.prepare(
-      'INSERT INTO users (first_name, last_name, email, password, phone, role, permissions, sync_id) VALUES (?,?,?,?,?,?,?,?)'
-    ).run(firstName, lastName, email, hash, phone || '', 'Administrator', '[]', randomUUID());
 
-    const newUser = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-    const token = jwt.sign(
-      { id: newUser.id, email: newUser.email, role: newUser.role, name: `${newUser.first_name} ${newUser.last_name}` },
-      SECRET,
-      { expiresIn: '24h' }
+    const info = db.prepare(`
+      INSERT INTO users
+      (first_name, last_name, email, password, phone, role, permissions, sync_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      firstName,
+      lastName,
+      email.trim(),
+      hash,
+      phone || '',
+      'Administrator',
+      '[]',
+      randomUUID()
     );
 
-    res.status(201).json({
+    const newUser = db.prepare(
+      'SELECT * FROM users WHERE id = ?'
+    ).get(info.lastInsertRowid);
+
+    const token = generateToken(newUser);
+
+    return res.status(201).json({
       token,
-      user: { id: newUser.id, firstName: newUser.first_name, lastName: newUser.last_name, email: newUser.email, role: newUser.role, permissions: [] }
+      user: formatUser(newUser)
     });
+
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[REGISTRATION ERROR]:', err.message);
+
+    return res.status(500).json({
+      error: 'Registration failed. Please try again.'
+    });
   }
 });
 

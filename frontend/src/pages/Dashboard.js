@@ -9,18 +9,23 @@ import {
   MdArrowForward,
   MdTrendingUp,
   MdAttachMoney,
+  MdRestaurant,
+  MdLocalBar,
 } from 'react-icons/md';
 import { FiAlertTriangle } from 'react-icons/fi';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import {
   ComposedChart,
+  BarChart,
+  Bar,
   Area,
   Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
   ResponsiveContainer,
   ReferenceLine,
   PieChart,
@@ -31,6 +36,12 @@ import {
 const API =
   process.env.REACT_APP_API_URL ||
   `${window.location.protocol}//${window.location.hostname}:5000/api`;
+
+// Sends the login token only when there is one (avoids "Bearer null")
+const authHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
 // ── UNIFIED THEME (matches SIDAN Hub + Profit Report) ──────────────────
 const THEME = {
@@ -63,6 +74,13 @@ const PIE_COLORS = [
   '#F97316',
   THEME.danger,
 ];
+
+// Department colours: teal shades + slate, same family as the reports
+const DEPT = {
+  kitchen: '#0F766E',
+  bar:     '#14B8A6',
+  lodge:   '#64748B',
+};
 
 // ── Date helpers ───────────────────────────────────────────────────────
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -192,6 +210,137 @@ function buildCategories(rows) {
     data: top.map((c) => ({ ...c, pct: sum > 0 ? (c.total / sum) * 100 : 0 })),
     sum,
   };
+}
+
+// ── Department (Kitchen / Bar / Lodge) helpers ─────────────────────────
+// These use the UTC calendar date, like the report pages, so figures match.
+const num = (v) => parseFloat(v) || 0;
+const K = (v) => `K${num(v).toFixed(2)}`;
+const axisK = (v) => {
+  const a = Math.abs(v);
+  return `K${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
+};
+const truncate = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
+
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const shiftUtc = (key, n) => {
+  const d = new Date(key + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const utcDate = (k) => new Date(k + 'T00:00:00Z');
+const fmtShortUtc = (k) =>
+  utcDate(k).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const fmtLongUtc = (k) =>
+  utcDate(k).toLocaleDateString('en-GB', {
+    weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+  });
+const dayKey = (v) => (v ? String(v).slice(0, 10) : null);
+const fmtHour = (h) => `${h % 12 === 0 ? 12 : h % 12}${h % 24 < 12 ? 'am' : 'pm'}`;
+
+// Server timestamps are UTC ("YYYY-MM-DD HH:MM:SS" or full ISO)
+const parseTs = (d) => {
+  if (!d) return new Date(NaN);
+  if (d instanceof Date) return d;
+  const s = String(d);
+  const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(s);
+  return new Date(hasTz ? s : s.replace(' ', 'T') + 'Z');
+};
+const tsDayKey = (v) => {
+  const x = parseTs(v);
+  return isNaN(x) ? null : x.toISOString().slice(0, 10);
+};
+
+const DEPT_PRESETS = [
+  { key: 'today', label: 'Today',    title: 'Today' },
+  { key: '7d',    label: '7 days',   title: 'Last 7 Days',   days: 7 },
+  { key: '1m',    label: '1 month',  title: 'Last 1 Month',  days: 30 },
+  { key: '3m',    label: '3 months', title: 'Last 3 Months', days: 90 },
+  { key: '6m',    label: '6 months', title: 'Last 6 Months', days: 180 },
+  { key: '1y',    label: '1 year',   title: 'Last 1 Year',   days: 365 },
+];
+const deptRangeFor = (key) => {
+  const today = utcToday();
+  if (key === 'today') return { from: today, to: today };
+  const p = DEPT_PRESETS.find((x) => x.key === key);
+  return { from: shiftUtc(today, -((p?.days || 1) - 1)), to: today };
+};
+
+/** Revenue per day for Kitchen, Bar and Lodge (room charges), bucketed like the sales trend. */
+function buildDeptTrend(kTx, bTx, bookings, from, to) {
+  const kBy = {};
+  const bBy = {};
+  const lBy = {};
+  kTx.forEach((r) => { const k = tsDayKey(r.created_at); if (k) kBy[k] = (kBy[k] || 0) + num(r.total_amount); });
+  bTx.forEach((r) => { const k = tsDayKey(r.created_at); if (k) bBy[k] = (bBy[k] || 0) + num(r.total_amount); });
+  bookings.forEach((b) => {
+    const k = dayKey(b.check_out_date) || dayKey(b.check_in_date);
+    if (k) lBy[k] = (lBy[k] || 0) + num(b.room_charge);
+  });
+
+  const days = [];
+  let k = from;
+  let guard = 0;
+  while (k <= to && guard < 800) {
+    days.push({ key: k, kitchen: kBy[k] || 0, bar: bBy[k] || 0, lodge: lBy[k] || 0 });
+    k = shiftUtc(k, 1);
+    guard += 1;
+  }
+
+  const span = days.length;
+  const gran = span <= 31 ? 'day' : span <= 200 ? 'week' : 'month';
+
+  if (gran === 'day') {
+    return days.map((d) => {
+      const dt = utcDate(d.key);
+      return {
+        ...d,
+        label: span <= 7 ? `${DAY_LABELS[dt.getUTCDay()]} ${dt.getUTCDate()}` : fmtShortUtc(d.key),
+        full: fmtLongUtc(d.key),
+      };
+    });
+  }
+
+  const map = new Map();
+  days.forEach((d) => {
+    const dt = utcDate(d.key);
+    let bk;
+    let label;
+    let full;
+    if (gran === 'week') {
+      const ws = shiftUtc(d.key, -((dt.getUTCDay() + 6) % 7));
+      bk = ws;
+      label = fmtShortUtc(ws);
+      full = `Week of ${fmtShortUtc(ws)}, ${ws.slice(0, 4)}`;
+    } else {
+      bk = d.key.slice(0, 7);
+      label = dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+      full = dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    }
+    if (!map.has(bk)) map.set(bk, { key: bk, label, full, kitchen: 0, bar: 0, lodge: 0 });
+    const b = map.get(bk);
+    b.kitchen += d.kitchen;
+    b.bar += d.bar;
+    b.lodge += d.lodge;
+  });
+  return Array.from(map.values());
+}
+
+/** Single-day view: Kitchen and Bar sales per hour (local time). */
+function buildDeptHourly(kTx, bTx) {
+  const hours = Array.from({ length: 24 }, (_, h) => ({
+    h, label: fmtHour(h), full: `${fmtHour(h)} – ${fmtHour(h + 1)}`, kitchen: 0, bar: 0, lodge: 0,
+  }));
+  const add = (rows, field) =>
+    rows.forEach((r) => {
+      const d = parseTs(r.created_at);
+      if (!isNaN(d)) hours[d.getHours()][field] += num(r.total_amount);
+    });
+  add(kTx, 'kitchen');
+  add(bTx, 'bar');
+  const active = hours.filter((x) => x.kitchen > 0 || x.bar > 0).map((x) => x.h);
+  if (active.length === 0) return [];
+  return hours.slice(Math.min(...active), Math.max(...active) + 1);
 }
 
 // ── Tiny responsive hook (added, no logic change) ──────────────────────
@@ -330,6 +479,201 @@ function StatCard({ icon, label, value, color, bg, sub, onClick }) {
   );
 }
 
+/** One department (Kitchen / Bar / Lodge) at a glance. */
+function DeptCard({ icon, title, color, value, share, rows, onClick }) {
+  const [hov, setHov] = useState(false);
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        background: '#fff',
+        borderRadius: 14,
+        border: `1px solid ${THEME.border}`,
+        boxShadow: hov && onClick ? '0 10px 25px -5px rgba(0,0,0,0.08)' : '0 1px 3px rgba(0,0,0,0.04)',
+        transform: hov && onClick ? 'translateY(-2px)' : 'none',
+        transition: 'all 0.2s ease',
+        padding: '18px 20px',
+        position: 'relative',
+        overflow: 'hidden',
+        minWidth: 0,
+        cursor: onClick ? 'pointer' : 'default',
+      }}
+    >
+      <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: color }} />
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: `${color}1F`, color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>
+            {icon}
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: THEME.textMain, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            {title}
+          </div>
+        </div>
+        {share !== null && (
+          <span style={{ background: THEME.bgApp, color: THEME.textMuted, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, whiteSpace: 'nowrap' }}>
+            {fmtPct(share)}
+          </span>
+        )}
+      </div>
+
+      <div style={{ fontSize: 26, fontWeight: 800, color: THEME.textMain, marginTop: 12, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {value}
+      </div>
+
+      <div style={{ marginTop: 12, borderTop: `1px solid ${THEME.border}`, paddingTop: 10 }}>
+        {rows.map(([label, val]) => (
+          <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, padding: '3px 0' }}>
+            <span style={{ color: THEME.textMuted }}>{label}</span>
+            <strong style={{ color: THEME.textMain, fontVariantNumeric: 'tabular-nums' }}>{val}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Donut with live centre label + legend (Revenue by Department). */
+function DeptDonut({ data, isMobile }) {
+  const [hover, setHover] = useState(null);
+  const items = data.filter((d) => d.value > 0);
+  const total = items.reduce((s, d) => s + d.value, 0);
+  const hv = hover !== null ? items[hover] : null;
+
+  if (items.length === 0) {
+    return (
+      <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', color: THEME.textMuted, fontSize: 14 }}>
+        No revenue in this period
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div style={{ position: 'relative', height: isMobile ? 170 : 180 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={items}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={isMobile ? 50 : 58}
+              outerRadius={isMobile ? 72 : 82}
+              paddingAngle={items.length > 1 ? 3 : 0}
+              stroke="none"
+              onMouseEnter={(_, i) => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+            >
+              {items.map((d, i) => (
+                <Cell key={d.name} fill={d.color} opacity={hover === null || hover === i ? 1 : 0.35} style={{ transition: 'opacity 0.15s', outline: 'none' }} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', textAlign: 'center' }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: THEME.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            {hv ? hv.name : 'Total'}
+          </div>
+          <div style={{ fontSize: isMobile ? 17 : 19, fontWeight: 800, color: THEME.textMain, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+            {K(hv ? hv.value : total)}
+          </div>
+          {hv && <div style={{ fontSize: 12, fontWeight: 700, color: THEME.primary, marginTop: 1 }}>{fmtPct((hv.value / total) * 100)}</div>}
+        </div>
+      </div>
+
+      <div style={{ marginTop: 10 }}>
+        {items.map((d, i) => {
+          const pct = total > 0 ? (d.value / total) * 100 : 0;
+          return (
+            <div
+              key={d.name}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              style={{ padding: '7px 10px', margin: '0 -10px', borderRadius: 10, background: hover === i ? THEME.bgApp : 'transparent', transition: 'background 0.15s' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: d.color, flexShrink: 0 }} />
+                  <span style={{ fontWeight: 600, color: THEME.textMain }}>{d.name}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+                  <span style={{ fontSize: 12, color: THEME.textMuted, fontVariantNumeric: 'tabular-nums' }}>{K(d.value)}</span>
+                  <span style={{ fontWeight: 800, color: THEME.textMain, minWidth: 34, textAlign: 'right' }}>{fmtPct(pct)}</span>
+                </div>
+              </div>
+              <div style={{ height: 5, borderRadius: 3, background: THEME.bgApp, marginTop: 6, overflow: 'hidden' }}>
+                <div style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%`, height: '100%', background: d.color, borderRadius: 3 }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function DeptTooltip({ active, payload }) {
+  if (!active || !payload || !payload.length) return null;
+  const p = payload[0].payload;
+  const total = (p.kitchen || 0) + (p.bar || 0) + (p.lodge || 0);
+  const row = (label, value, color) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 22, marginTop: 4, alignItems: 'center' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: THEME.textMuted }}>
+        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
+        {label}
+      </span>
+      <span style={{ fontWeight: 700, color: THEME.textMain, fontVariantNumeric: 'tabular-nums' }}>{K(value)}</span>
+    </div>
+  );
+  return (
+    <div style={{ background: '#fff', borderRadius: 12, border: `1px solid ${THEME.border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.08)', padding: '10px 14px', fontSize: 13, minWidth: 180 }}>
+      <div style={{ fontWeight: 700, color: THEME.textMain }}>{p.full}</div>
+      {row('Kitchen', p.kitchen || 0, DEPT.kitchen)}
+      {row('Bar', p.bar || 0, DEPT.bar)}
+      {p.lodge !== undefined && p.lodge > 0 && row('Lodge', p.lodge, DEPT.lodge)}
+      <div style={{ borderTop: `1px solid ${THEME.border}`, marginTop: 8, paddingTop: 6, display: 'flex', justifyContent: 'space-between' }}>
+        <span style={{ color: THEME.textMuted }}>Total</span>
+        <span style={{ fontWeight: 800, color: THEME.primary, fontVariantNumeric: 'tabular-nums' }}>{K(total)}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Ranked list used for Top Bar Items / Top Kitchen Items. */
+function TopList({ title, accent, rows, emptyText, t }) {
+  return (
+    <div style={cardStyle}>
+      <h3 style={sectionTitle}>
+        <span style={{ width: 4, height: 14, background: accent, borderRadius: 2 }} />
+        {title}
+      </h3>
+      {rows.length === 0 ? (
+        <div style={{ padding: '28px 0', textAlign: 'center', color: THEME.textMuted, fontSize: 14 }}>{emptyText}</div>
+      ) : (
+        rows.map((r, i) => (
+          <div
+            key={`${r.name}-${i}`}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: i < rows.length - 1 ? `1px solid ${THEME.border}` : 'none' }}
+          >
+            <div style={{ width: 28, height: 28, borderRadius: 8, background: i === 0 ? THEME.primaryLight : THEME.bgApp, color: i === 0 ? THEME.primary : THEME.textMuted, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+              {i + 1}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, color: THEME.textMain, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
+              <div style={{ fontSize: 12, color: THEME.textMuted, marginTop: 2 }}>{r.qty} {t('sold')}</div>
+            </div>
+            <div style={{ fontWeight: 800, color: THEME.textMain, fontSize: 14, flexShrink: 0 }}>{K(r.revenue)}</div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 const quickActionDefs = [
   { key: 'New Order',      path: '/pos',            bg: THEME.primary, color: '#fff',          isPrimary: true },
   { key: 'Check In Guest', path: '/lodge/check-in', bg: '#fff',        color: THEME.textMain,  isPrimary: false },
@@ -403,26 +747,32 @@ export default function Dashboard() {
   // ── Category donut hover state ──
   const [hoverCat, setHoverCat] = useState(null);
 
-  const rangeValid = Boolean(from && to && from <= to);
+  // ── Departments (Kitchen / Bar / Lodge) state ──
+  const initialDept = deptRangeFor('7d');
+  const [deptPreset, setDeptPreset] = useState('7d');
+  const [deptFrom, setDeptFrom] = useState(initialDept.from);
+  const [deptTo, setDeptTo] = useState(initialDept.to);
+  const [dept, setDept] = useState(null);
+  const [deptFailed, setDeptFailed] = useState([]);
+  const [deptLoading, setDeptLoading] = useState(true);
 
-  
-useEffect(() => {
-  axios
-    .get(`${API}/reports/dashboard`)
-    .then((r) => {
-      console.log('[Dashboard API] Response:', r.data);
-      setStats(r.data);
-    })
-    .catch((err) => {
-      console.error('[Dashboard API] Failed:', {
-        url: `${API}/reports/dashboard`,
-        status: err.response?.status,
-        response: err.response?.data,
-        message: err.message,
-      });
-    })
-    .finally(() => setLoading(false));
-}, []);
+  const rangeValid = Boolean(from && to && from <= to);
+  const deptRangeValid = Boolean(deptFrom && deptTo && deptFrom <= deptTo);
+
+  useEffect(() => {
+    axios
+      .get(`${API}/reports/dashboard`, { headers: authHeaders() })
+      .then((r) => setStats(r.data))
+      .catch((err) => {
+        console.error('[Dashboard API] Failed:', {
+          url: `${API}/reports/dashboard`,
+          status: err.response?.status,
+          response: err.response?.data,
+          message: err.message,
+        });
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   // Fetch the trend whenever the range changes.
   // The default "7 days" view uses the data already loaded by /reports/dashboard,
@@ -442,7 +792,7 @@ useEffect(() => {
     setTrendError(false);
 
     axios
-      .get(`${API}/reports/sales-trend`, { params: { from, to } })
+      .get(`${API}/reports/sales-trend`, { params: { from, to }, headers: authHeaders() })
       .then((r) => {
         if (cancelled) return;
         const data = r.data;
@@ -474,6 +824,51 @@ useEffect(() => {
     };
   }, [from, to, preset, rangeValid]);
 
+  // Kitchen, Bar and Lodge data for the department section.
+  // Uses the same report endpoints as the Sales / Room Revenue pages.
+  useEffect(() => {
+    if (!deptRangeValid) return undefined;
+    let cancelled = false;
+    setDeptLoading(true);
+
+    const headers = authHeaders();
+    const get = (path, params) => axios.get(`${API}${path}`, { params, headers });
+    const base = { from: deptFrom, to: deptTo };
+    const names = ['Kitchen sales', 'Bar sales', 'Room service', 'Room bookings', 'Kitchen items', 'Bar items'];
+
+    Promise.allSettled([
+      get('/reports/transactions', { ...base, location: 'kitchen' }),
+      get('/reports/transactions', { ...base, location: 'bar' }),
+      get('/reports/transactions', { ...base, location: 'lodge' }),
+      get('/reports/room-revenue', base),
+      get('/reports/item-summary', { ...base, location: 'kitchen' }),
+      get('/reports/item-summary', { ...base, location: 'bar' }),
+    ])
+      .then((results) => {
+        if (cancelled) return;
+        const val = (i) =>
+          results[i].status === 'fulfilled' && Array.isArray(results[i].value.data)
+            ? results[i].value.data
+            : null;
+        setDept({
+          kitchenTx: val(0) || [],
+          barTx: val(1) || [],
+          serviceTx: val(2) || [],
+          bookings: val(3) || [],
+          kitchenItems: val(4) || [],
+          barItems: val(5) || [],
+        });
+        setDeptFailed(names.filter((_, i) => val(i) === null));
+      })
+      .finally(() => {
+        if (!cancelled) setDeptLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [deptFrom, deptTo, deptRangeValid]);
+
   const handlePreset = (e) => {
     const value = e.target.value;
     setPreset(value);
@@ -496,6 +891,25 @@ useEffect(() => {
     if (!e.target.value) return;
     setTo(e.target.value);
     setPreset('custom');
+  };
+
+  const handleDeptPreset = (e) => {
+    const value = e.target.value;
+    setDeptPreset(value);
+    if (value === 'custom') return;
+    const r = deptRangeFor(value);
+    setDeptFrom(r.from);
+    setDeptTo(r.to);
+  };
+  const handleDeptFrom = (e) => {
+    if (!e.target.value) return;
+    setDeptFrom(e.target.value);
+    setDeptPreset('custom');
+  };
+  const handleDeptTo = (e) => {
+    if (!e.target.value) return;
+    setDeptTo(e.target.value);
+    setDeptPreset('custom');
   };
 
   if (loading) {
@@ -577,6 +991,69 @@ useEffect(() => {
     rangeCategories ?? stats?.sales_by_category ?? []
   );
   const hoveredCat = hoverCat !== null ? catData[hoverCat] : null;
+
+  // ── Departments: Kitchen, Bar, Lodge ──
+  // Kitchen and Bar are item-based (an order's food and drinks are counted in
+  // their own department, including room service). Lodge is room charges from
+  // bookings, so the three never overlap.
+  const closedOf = (rows) => (rows || []).filter((r) => r.status === 'closed');
+  const sumAmount = (rows) => rows.reduce((s, r) => s + num(r.total_amount), 0);
+
+  const kClosed = closedOf(dept?.kitchenTx);
+  const bClosed = closedOf(dept?.barTx);
+  const sClosed = closedOf(dept?.serviceTx);
+  const kRev = sumAmount(kClosed);
+  const bRev = sumAmount(bClosed);
+  const serviceRev = sumAmount(sClosed);
+
+  const countedBookings = (dept?.bookings || []).filter(
+    (b) => b.status !== 'cancelled' && b.status !== 'reversed'
+  );
+  const lodgeRev = countedBookings.reduce((s, b) => s + num(b.room_charge), 0);
+  const lodgeNights = countedBookings.reduce((s, b) => s + (parseInt(b.num_nights || 0, 10) || 0), 0);
+
+  const deptTotal = kRev + bRev + lodgeRev;
+  const shareOf = (v) => (deptTotal > 0 ? (v / deptTotal) * 100 : null);
+
+  const deptSplit = [
+    { name: 'Kitchen', value: kRev,     color: DEPT.kitchen },
+    { name: 'Bar',     value: bRev,     color: DEPT.bar },
+    { name: 'Lodge',   value: lodgeRev, color: DEPT.lodge },
+  ];
+
+  const deptSpan = deptRangeValid
+    ? Math.round((utcDate(deptTo) - utcDate(deptFrom)) / 86400000) + 1
+    : 0;
+  const singleDay = deptSpan === 1;
+  const deptChartData = !dept || !deptRangeValid
+    ? []
+    : singleDay
+    ? buildDeptHourly(kClosed, bClosed)
+    : buildDeptTrend(kClosed, bClosed, countedBookings, deptFrom, deptTo);
+  const deptChartHasData = deptChartData.some((d) => d.kitchen + d.bar + d.lodge > 0);
+
+  const topOf = (rows) =>
+    [...(rows || [])]
+      .sort((a, b) => num(b.total_revenue) - num(a.total_revenue))
+      .filter((r) => num(r.total_revenue) > 0)
+      .slice(0, 5)
+      .map((r) => ({ name: r.item_name, qty: num(r.total_qty).toFixed(0), revenue: num(r.total_revenue) }));
+  const topBar = topOf(dept?.barItems);
+  const topKitchen = topOf(dept?.kitchenItems);
+
+  const typeMap = {};
+  countedBookings.forEach((b) => {
+    const k = b.room_type || 'Unspecified';
+    if (!typeMap[k]) typeMap[k] = { name: k, revenue: 0, nights: 0 };
+    typeMap[k].revenue += num(b.room_charge);
+    typeMap[k].nights += parseInt(b.num_nights || 0, 10) || 0;
+  });
+  const roomTypes = Object.values(typeMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+  const activeDeptPreset = DEPT_PRESETS.find((p) => p.key === deptPreset);
+  const deptRangeLabel =
+    deptFrom === deptTo ? deptFrom : `${deptFrom} → ${deptTo}`;
+  const deptAllFailed = deptFailed.length >= 6;
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
   const displayName =
@@ -1213,6 +1690,275 @@ useEffect(() => {
             </>
           )}
         </div>
+      </div>
+
+      {/* ── Departments: Kitchen, Bar & Lodge ───────────────────── */}
+      <div style={{ marginBottom: isMobile ? 18 : 24 }}>
+        {/* Section header + period controls */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: isMobile ? 'flex-start' : 'center',
+            flexDirection: isMobile ? 'column' : 'row',
+            gap: 12,
+            marginBottom: 14,
+          }}
+        >
+          <div>
+            <h3 style={{ ...sectionTitle, margin: 0 }}>
+              <span style={{ width: 4, height: 14, background: THEME.primary, borderRadius: 2 }} />
+              {t('Kitchen, Bar & Lodge')}
+            </h3>
+            <div style={{ fontSize: 12.5, color: THEME.textMuted, marginTop: 5 }}>
+              {activeDeptPreset ? t(activeDeptPreset.title) : t('Custom range')} ({deptRangeLabel})
+              {deptTotal > 0 && <> · {t('Combined')}: <strong style={{ color: THEME.textMain }}>{K(deptTotal)}</strong></>}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              padding: '8px 10px',
+              background: '#fff',
+              border: `1px solid ${THEME.border}`,
+              borderRadius: 12,
+              width: isMobile ? '100%' : 'auto',
+              boxSizing: 'border-box',
+            }}
+          >
+            <select
+              value={deptPreset}
+              onChange={handleDeptPreset}
+              aria-label={t('Date range')}
+              style={{ ...controlStyle, fontWeight: 600, minWidth: 110, flex: isMobile ? '1 1 100%' : '0 0 auto' }}
+            >
+              {DEPT_PRESETS.map((p) => (
+                <option key={p.key} value={p.key}>{t(p.label)}</option>
+              ))}
+              <option value="custom">{t('Custom range')}</option>
+            </select>
+            <input
+              type="date"
+              value={deptFrom}
+              max={deptTo || utcToday()}
+              onChange={handleDeptFrom}
+              aria-label={t('From')}
+              style={{ ...controlStyle, flex: isMobile ? '1 1 40%' : '0 0 auto', minWidth: 0 }}
+            />
+            {!isMobile && <MdArrowForward style={{ color: THEME.textLight, fontSize: 16 }} />}
+            <input
+              type="date"
+              value={deptTo}
+              min={deptFrom}
+              max={utcToday()}
+              onChange={handleDeptTo}
+              aria-label={t('To')}
+              style={{ ...controlStyle, flex: isMobile ? '1 1 40%' : '0 0 auto', minWidth: 0 }}
+            />
+            {deptLoading && <span style={controlLabel}>{t('Loading…')}</span>}
+          </div>
+        </div>
+
+        {!deptRangeValid && (
+          <div style={{ marginBottom: 14, padding: '8px 12px', background: THEME.warningLight, color: '#92400E', border: `1px solid ${THEME.warning}55`, borderRadius: 8, fontSize: 13, fontWeight: 500 }}>
+            {t('"From" date must be on or before the "To" date.')}
+          </div>
+        )}
+
+        {deptAllFailed ? (
+          <div style={{ ...cardStyle, textAlign: 'center', color: '#991B1B', background: THEME.dangerLight, border: `1px solid ${THEME.danger}33`, fontSize: 14 }}>
+            {t("Couldn't load department data. Check your connection and try another range.")}
+          </div>
+        ) : (
+          <>
+            {deptFailed.length > 0 && (
+              <div style={{ marginBottom: 14, padding: '8px 12px', background: THEME.warningLight, color: '#92400E', border: `1px solid ${THEME.warning}55`, borderRadius: 8, fontSize: 13, fontWeight: 500 }}>
+                {t("Some figures couldn't be loaded")}: {deptFailed.join(', ')}.
+              </div>
+            )}
+
+            <div style={{ opacity: deptLoading ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+              {/* Department cards */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: isMobile ? 10 : 14,
+                  marginBottom: isMobile ? 14 : 20,
+                }}
+              >
+                <DeptCard
+                  icon={<MdRestaurant />}
+                  title={t('Kitchen')}
+                  color={DEPT.kitchen}
+                  value={K(kRev)}
+                  share={shareOf(kRev)}
+                  onClick={() => navigate('/kitchen')}
+                  rows={[
+                    [t('Orders'), kClosed.length],
+                    [t('Avg order'), K(kClosed.length > 0 ? kRev / kClosed.length : 0)],
+                  ]}
+                />
+                <DeptCard
+                  icon={<MdLocalBar />}
+                  title={t('Bar')}
+                  color={DEPT.bar}
+                  value={K(bRev)}
+                  share={shareOf(bRev)}
+                  onClick={() => navigate('/bar')}
+                  rows={[
+                    [t('Orders'), bClosed.length],
+                    [t('Avg order'), K(bClosed.length > 0 ? bRev / bClosed.length : 0)],
+                  ]}
+                />
+                <DeptCard
+                  icon={<MdHotel />}
+                  title={t('Lodge')}
+                  color={DEPT.lodge}
+                  value={K(lodgeRev)}
+                  share={shareOf(lodgeRev)}
+                  onClick={() => navigate('/lodge')}
+                  rows={[
+                    [t('Bookings'), countedBookings.length],
+                    [t('Nights'), lodgeNights],
+                    [t('Avg / night'), K(lodgeNights > 0 ? lodgeRev / lodgeNights : 0)],
+                    [t('In house now'), stats?.occupied_rooms || 0],
+                    [t('Room service'), `${K(serviceRev)} · ${sClosed.length}`],
+                  ]}
+                />
+              </div>
+
+              {/* Charts */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isTablet ? '1fr' : '2fr 1fr',
+                  gap: isMobile ? 14 : 20,
+                  marginBottom: isMobile ? 14 : 20,
+                }}
+              >
+                <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
+                  <h3 style={{ ...sectionTitle, marginBottom: 6 }}>
+                    <span style={{ width: 4, height: 14, background: THEME.primary, borderRadius: 2 }} />
+                    {singleDay ? t('Sales by Hour — Kitchen & Bar') : t('Revenue by Department')}
+                  </h3>
+                  {singleDay && (
+                    <div style={{ fontSize: 12, color: THEME.textLight, marginBottom: 10 }}>
+                      {t("Room charges aren't time-stamped, so Lodge is shown in the cards only.")}
+                    </div>
+                  )}
+                  {!deptChartHasData ? (
+                    <div style={{ height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', color: THEME.textMuted, fontSize: 14, textAlign: 'center' }}>
+                      {deptLoading ? t('Loading…') : t('No sales in this period')}
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={isMobile ? 240 : 290}>
+                      <BarChart data={deptChartData} margin={{ top: 8, right: 6, left: 0, bottom: 0 }} barCategoryGap="24%">
+                        <CartesianGrid strokeDasharray="4 4" vertical={false} stroke={THEME.border} />
+                        <XAxis
+                          dataKey="label"
+                          fontSize={isMobile ? 10 : 12}
+                          tick={{ fill: THEME.textMuted, fontWeight: 500 }}
+                          axisLine={false}
+                          tickLine={false}
+                          dy={8}
+                          minTickGap={isMobile ? 18 : 12}
+                          interval="preserveStartEnd"
+                        />
+                        <YAxis
+                          fontSize={isMobile ? 10 : 12}
+                          tick={{ fill: THEME.textMuted }}
+                          tickFormatter={axisK}
+                          axisLine={false}
+                          tickLine={false}
+                          width={isMobile ? 46 : 56}
+                          allowDecimals={false}
+                          domain={[0, 'auto']}
+                        />
+                        <Tooltip content={<DeptTooltip />} cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }} />
+                        <Legend verticalAlign="top" align="right" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12.5, fontWeight: 500, color: THEME.textMuted }} />
+                        <Bar dataKey="kitchen" name={t('Kitchen')} stackId="dept" fill={DEPT.kitchen} maxBarSize={38} />
+                        <Bar dataKey="bar" name={t('Bar')} stackId="dept" fill={DEPT.bar} maxBarSize={38} />
+                        {!singleDay && (
+                          <Bar dataKey="lodge" name={t('Lodge')} stackId="dept" fill={DEPT.lodge} radius={[4, 4, 0, 0]} maxBarSize={38} />
+                        )}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+
+                <div style={{ ...cardStyle, padding: isMobile ? '16px 14px' : cardStyle.padding }}>
+                  <h3 style={sectionTitle}>
+                    <span style={{ width: 4, height: 14, background: THEME.primary, borderRadius: 2 }} />
+                    {t('Revenue Split')}
+                  </h3>
+                  <DeptDonut data={deptSplit} isMobile={isMobile} />
+                </div>
+              </div>
+
+              {/* Top items + room types */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gap: isMobile ? 14 : 20,
+                }}
+              >
+                <TopList
+                  title={t('Top Bar Items')}
+                  accent={DEPT.bar}
+                  rows={topBar}
+                  emptyText={t('No bar sales in this period')}
+                  t={t}
+                />
+                <TopList
+                  title={t('Top Kitchen Items')}
+                  accent={DEPT.kitchen}
+                  rows={topKitchen}
+                  emptyText={t('No kitchen sales in this period')}
+                  t={t}
+                />
+
+                <div style={cardStyle}>
+                  <h3 style={sectionTitle}>
+                    <span style={{ width: 4, height: 14, background: DEPT.lodge, borderRadius: 2 }} />
+                    {t('Lodge — Revenue by Room Type')}
+                  </h3>
+                  {roomTypes.length === 0 ? (
+                    <div style={{ padding: '28px 0', textAlign: 'center', color: THEME.textMuted, fontSize: 14 }}>
+                      {t('No room bookings in this period')}
+                    </div>
+                  ) : (
+                    roomTypes.map((r) => {
+                      const pct = lodgeRev > 0 ? (r.revenue / lodgeRev) * 100 : 0;
+                      return (
+                        <div key={r.name} style={{ padding: '9px 0' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontSize: 13 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <span style={{ fontWeight: 600, color: THEME.textMain }}>{truncate(r.name, 22)}</span>
+                              <span style={{ color: THEME.textMuted, fontSize: 12, marginLeft: 8 }}>{r.nights} {t('nights')}</span>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexShrink: 0 }}>
+                              <strong style={{ color: THEME.textMain, fontVariantNumeric: 'tabular-nums' }}>{K(r.revenue)}</strong>
+                              <span style={{ color: THEME.textMuted, fontSize: 12, minWidth: 32, textAlign: 'right' }}>{fmtPct(pct)}</span>
+                            </div>
+                          </div>
+                          <div style={{ height: 5, borderRadius: 3, background: THEME.bgApp, marginTop: 6, overflow: 'hidden' }}>
+                            <div style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%`, height: '100%', background: DEPT.lodge, borderRadius: 3 }} />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* ── Bottom Row — stacked on phones/tablets, 2-col on laptop ── */}
