@@ -241,7 +241,7 @@ export default function CashReceipts() {
         <StatCard
           icon={<MdAttachMoney />}
           label={`Total · ${rangeLabel}`}
-          value={`$${totalAmount.toFixed(2)}`}
+          value={`K${totalAmount.toFixed(2)}`}
           color={C.success}
           sub={`${filtered.length} receipt${filtered.length !== 1 ? 's' : ''}`}
         />
@@ -358,7 +358,7 @@ export default function CashReceipts() {
                     {row.notes || '—'}
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 14.5, fontWeight: 700, color: C.success, textAlign: 'right', fontVariantNumeric: 'tabular-nums', verticalAlign: 'middle' }}>
-                    ${parseFloat(row.amount).toFixed(2)}
+                    K{parseFloat(row.amount).toFixed(2)}
                   </td>
                   <td style={{ padding: '12px 16px', verticalAlign: 'middle' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>

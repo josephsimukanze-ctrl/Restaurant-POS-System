@@ -12,6 +12,8 @@ import {
   MdRefresh,
   MdLocalBar,
   MdInventory2,
+  MdAccessTime,
+  MdCalendarToday,
 } from 'react-icons/md';
 import { io } from 'socket.io-client';
 import { useLanguage } from '../../context/LanguageContext';
@@ -55,24 +57,69 @@ const THEME = {
 /*                                Helpers                                     */
 /* -------------------------------------------------------------------------- */
 
-function elapsed(createdAt, now) {
-  if (!createdAt) return '';
-  const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
+function parseTs(v) {
+  if (!v) return new Date(NaN);
+  if (v instanceof Date) return v;
+  const s = String(v);
+  const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(s);
+  return new Date(hasTz ? s : s.replace(' ', 'T') + 'Z');
+}
+
+/** Friendly relative time — s/m/h/d — with optional localized suffix. */
+function elapsed(createdAt, now, t) {
+  const date = parseTs(createdAt);
   if (Number.isNaN(date.getTime())) return '';
   const diff = Math.max(0, Math.floor((now - date.getTime()) / 1000));
-  if (diff < 60) return `${diff}s ago`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  return `${Math.floor(diff / 3600)}h ago`;
+  const ago = t ? t('ago') : 'ago';
+  if (diff < 60) return `${diff}${t ? t('s') : 's'} ${ago}`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}${t ? t('m') : 'm'} ${ago}`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}${t ? t('h') : 'h'} ${ago}`;
+  return `${Math.floor(diff / 86400)}${t ? t('d') : 'd'} ${ago}`;
 }
 
 function urgencyColor(createdAt, now) {
-  if (!createdAt) return THEME.success;
-  const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
+  const date = parseTs(createdAt);
   if (Number.isNaN(date.getTime())) return THEME.success;
   const mins = (now - date.getTime()) / 60000;
   if (mins > 15) return THEME.danger;
   if (mins > 8) return THEME.warning;
   return THEME.success;
+}
+
+function fmtClock(v) {
+  const d = parseTs(v);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function fmtDate(v) {
+  const d = parseTs(v);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  });
+}
+
+function fmtFullStamp(v) {
+  const d = parseTs(v);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })} · ${d.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })}`;
 }
 
 function itemQuantity(item) {
@@ -81,13 +128,34 @@ function itemQuantity(item) {
 }
 
 function getItemName(item) {
-  return item.item_name || item.name || item.product_name || 'Unnamed bar item';
+  return item.item_name || item.name || item.product_name || '—';
 }
 
 function formatMoney(value) {
   const n = Number(value);
   return `K${(Number.isFinite(n) ? n : 0).toFixed(2)}`;
 }
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia(query);
+    const handler = (e) => setMatches(e.matches);
+    if (mq.addEventListener) mq.addEventListener('change', handler);
+    else mq.addListener(handler);
+    setMatches(mq.matches);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', handler);
+      else mq.removeListener(handler);
+    };
+  }, [query]);
+  return matches;
+}
+
+const warnedImages = new Set();
 
 /* -------------------------------------------------------------------------- */
 /*                              Shared styles                                 */
@@ -100,25 +168,6 @@ const cardStyle = {
   border: `1px solid ${THEME.border}`,
   boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
   minWidth: 0,
-};
-
-const sectionTitle = {
-  margin: '0 0 18px',
-  fontSize: 13,
-  fontWeight: 700,
-  color: THEME.textMain,
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-};
-
-const sectionBar = {
-  width: 4,
-  height: 14,
-  background: THEME.primary,
-  borderRadius: 2,
 };
 
 const buttonBase = {
@@ -136,10 +185,6 @@ const buttonBase = {
   transition: 'all 0.15s ease',
 };
 
-/* -------------------------------------------------------------------------- */
-/*                            Shared components                               */
-/* -------------------------------------------------------------------------- */
-
 const Spinner = ({ size = 20 }) => (
   <div
     style={{
@@ -148,28 +193,31 @@ const Spinner = ({ size = 20 }) => (
       border: `3px solid ${THEME.border}`,
       borderTopColor: THEME.primary,
       borderRadius: '50%',
-      animation: 'spin 0.7s linear infinite',
+      animation: 'barSpin 0.7s linear infinite',
       flexShrink: 0,
     }}
   />
 );
 
-function StatPill({ icon, label, value, color, bg }) {
+/* -------------------------------------------------------------------------- */
+/*                              Stat components                               */
+/* -------------------------------------------------------------------------- */
+
+function StatPill({ icon, label, value, color, bg, compact }) {
   return (
     <div
       style={{
         background: bg || '#fff',
         borderRadius: 14,
-        padding: '16px 20px',
+        padding: compact ? '12px 14px' : '16px 20px',
         border: `1px solid ${THEME.border}`,
-        minWidth: 170,
-        flex: '1 1 0',
+        minWidth: 0,
         boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
         position: 'relative',
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
-        gap: 14,
+        gap: compact ? 10 : 14,
       }}
     >
       <div
@@ -186,14 +234,14 @@ function StatPill({ icon, label, value, color, bg }) {
       {icon && (
         <div
           style={{
-            width: 44,
-            height: 44,
+            width: compact ? 34 : 44,
+            height: compact ? 34 : 44,
             borderRadius: 12,
             background: `${color}18`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: 22,
+            fontSize: compact ? 18 : 22,
             color,
             flexShrink: 0,
           }}
@@ -205,7 +253,7 @@ function StatPill({ icon, label, value, color, bg }) {
         <div
           aria-live="polite"
           style={{
-            fontSize: 24,
+            fontSize: compact ? 20 : 24,
             fontWeight: 800,
             color: THEME.textMain,
             lineHeight: 1.1,
@@ -216,7 +264,7 @@ function StatPill({ icon, label, value, color, bg }) {
         </div>
         <div
           style={{
-            fontSize: 12.5,
+            fontSize: compact ? 11 : 12.5,
             color: THEME.textMuted,
             marginTop: 4,
             fontWeight: 500,
@@ -229,14 +277,14 @@ function StatPill({ icon, label, value, color, bg }) {
   );
 }
 
-function MiniStat({ label, value, color, accent }) {
+function MiniStat({ label, value, color, accent, compact }) {
   return (
     <div
       style={{
         background: '#fff',
         border: `1px solid ${THEME.border}`,
         borderRadius: 12,
-        padding: '14px 16px',
+        padding: compact ? '10px 12px' : '14px 16px',
         boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
         position: 'relative',
         overflow: 'hidden',
@@ -256,11 +304,14 @@ function MiniStat({ label, value, color, accent }) {
       )}
       <div
         style={{
-          fontSize: 11.5,
+          fontSize: compact ? 10.5 : 11.5,
           color: THEME.textMuted,
           fontWeight: 600,
           textTransform: 'uppercase',
           letterSpacing: '0.04em',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
         }}
       >
         {label}
@@ -268,7 +319,7 @@ function MiniStat({ label, value, color, accent }) {
       <div
         aria-live="polite"
         style={{
-          fontSize: 23,
+          fontSize: compact ? 20 : 23,
           fontWeight: 800,
           color: color || THEME.textMain,
           marginTop: 5,
@@ -285,12 +336,12 @@ function MiniStat({ label, value, color, accent }) {
 /*                              Product card                                  */
 /* -------------------------------------------------------------------------- */
 
-const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError }) {
+const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError, isMobile, t }) {
   const stock = Number(product.stock_quantity || 0);
   const isOut = stock <= 0;
   const isLow = !isOut && stock <= 5;
 
-  const badge = isOut ? 'OUT OF STOCK' : isLow ? 'LOW STOCK' : 'IN STOCK';
+  const badgeKey = isOut ? 'OUT OF STOCK' : isLow ? 'LOW STOCK' : 'IN STOCK';
   const badgeColor = isOut
     ? THEME.dangerText
     : isLow
@@ -330,7 +381,7 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
     >
       <div
         style={{
-          height: 155,
+          height: isMobile ? 120 : 155,
           background: THEME.bgApp,
           display: 'flex',
           alignItems: 'center',
@@ -352,7 +403,7 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         ) : (
-          <MdLocalBar size={50} color={THEME.textLight} />
+          <MdLocalBar size={isMobile ? 40 : 50} color={THEME.textLight} />
         )}
         <div
           style={{
@@ -369,14 +420,14 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
             border: `1px solid ${badgeBdr}`,
           }}
         >
-          {badge}
+          {t(badgeKey)}
         </div>
       </div>
 
-      <div style={{ padding: 15, flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ padding: isMobile ? 12 : 15, flex: 1, display: 'flex', flexDirection: 'column' }}>
         <div
           style={{
-            fontSize: 15,
+            fontSize: isMobile ? 14 : 15,
             fontWeight: 800,
             color: THEME.textMain,
             wordBreak: 'break-word',
@@ -393,7 +444,7 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
             marginBottom: 13,
           }}
         >
-          {product.category_name || 'Uncategorised'}
+          {product.category_name || t('Uncategorised')}
         </div>
 
         <div
@@ -405,7 +456,7 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
             marginTop: 'auto',
           }}
         >
-          <span style={{ fontSize: 12, color: THEME.textMuted }}>Selling Price</span>
+          <span style={{ fontSize: 12, color: THEME.textMuted }}>{t('Selling Price')}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: THEME.primary }}>
             {formatMoney(product.selling_price)}
           </span>
@@ -421,7 +472,7 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
               paddingTop: 11,
             }}
           >
-            <span style={{ fontSize: 12, color: THEME.textMuted }}>Available Stock</span>
+            <span style={{ fontSize: 12, color: THEME.textMuted }}>{t('Available Stock')}</span>
             <span
               style={{
                 fontSize: 13,
@@ -430,7 +481,10 @@ const ProductCard = memo(function ProductCard({ product, imageUrl, onImageError 
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {stock} {product.base_unit || 'units'}
+              {stock}{' '}
+              {product.base_unit
+                ? t(product.base_unit)
+                : t('units')}
             </span>
           </div>
         )}
@@ -450,6 +504,8 @@ const OrderCard = memo(function OrderCard({
   isItemBusy,
   onMarkReady,
   onMarkAll,
+  isMobile,
+  t,
 }) {
   const items = order.items || [];
   const totalQty = items.reduce((s, i) => s + itemQuantity(i), 0);
@@ -460,8 +516,19 @@ const OrderCard = memo(function OrderCard({
   const urgency = urgencyColor(order.created_at, now);
   const progressPct = totalQty > 0 ? Math.round((readyQty / totalQty) * 100) : 0;
 
+  const clockText = fmtClock(order.created_at);
+  const dateText = fmtDate(order.created_at);
+  const fullStamp = fmtFullStamp(order.created_at);
+
+  const locationLabel = order.table_number
+    ? `${t('Table')} ${order.table_number}`
+    : order.guest_name
+    ? `${t('Room')} — ${order.guest_name}`
+    : t('Order');
+
   return (
     <div
+      aria-label={`${order.order_number}, ${locationLabel}, ${fullStamp}, ${readyQty}/${totalQty} ${t('ready')}, ${elapsed(order.created_at, now, t)}`}
       style={{
         background: '#fff',
         borderRadius: 16,
@@ -486,19 +553,19 @@ const OrderCard = memo(function OrderCard({
 
       <div
         style={{
-          padding: '16px 18px',
+          padding: isMobile ? '12px 14px' : '16px 18px',
           background: allReady ? THEME.successLight : THEME.bgApp,
           borderBottom: `1px solid ${THEME.border}`,
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: 12,
         }}
       >
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div
             style={{
-              fontSize: 18,
+              fontSize: isMobile ? 16 : 18,
               fontWeight: 800,
               color: THEME.textMain,
               fontVariantNumeric: 'tabular-nums',
@@ -506,21 +573,41 @@ const OrderCard = memo(function OrderCard({
           >
             {order.order_number}
           </div>
+
+          <div
+            title={fullStamp}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              marginTop: 4,
+              fontSize: 11.5,
+              color: THEME.textMuted,
+              fontWeight: 600,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <MdCalendarToday size={11} />
+              {dateText || '—'}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <MdAccessTime size={11} />
+              {clockText || '—'}
+            </span>
+          </div>
+
           <div
             style={{
               fontSize: 13,
               color: THEME.textMuted,
-              marginTop: 3,
+              marginTop: 4,
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}
           >
-            {order.table_number
-              ? `Table ${order.table_number}`
-              : order.guest_name
-              ? `Room — ${order.guest_name}`
-              : 'Order'}
+            {locationLabel}
           </div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -531,15 +618,15 @@ const OrderCard = memo(function OrderCard({
               color: allReady ? THEME.success : urgency,
             }}
           >
-            {elapsed(order.created_at, now)}
+            {elapsed(order.created_at, now, t)}
           </div>
           <div style={{ fontSize: 12, color: THEME.textMuted, marginTop: 3 }}>
-            {readyQty}/{totalQty} ready
+            {readyQty}/{totalQty} {t('ready')}
           </div>
         </div>
       </div>
 
-      <div style={{ padding: '16px 18px', flex: 1 }}>
+      <div style={{ padding: isMobile ? '12px 14px' : '16px 18px', flex: 1 }}>
         {items.map((item) => {
           const itemReady = item.status === 'ready';
           const itemBusy = isItemBusy(item.id);
@@ -549,22 +636,22 @@ const OrderCard = memo(function OrderCard({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 14,
+                gap: isMobile ? 10 : 14,
                 marginBottom: 14,
                 opacity: itemReady ? 0.55 : 1,
               }}
             >
               <div
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: isMobile ? 36 : 40,
+                  height: isMobile ? 36 : 40,
                   borderRadius: 12,
                   background: THEME.bgApp,
                   border: `1px solid ${THEME.border}`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 14,
+                  fontSize: isMobile ? 13 : 14,
                   fontWeight: 800,
                   color: THEME.primary,
                   flexShrink: 0,
@@ -577,7 +664,7 @@ const OrderCard = memo(function OrderCard({
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: 15,
+                    fontSize: isMobile ? 14 : 15,
                     fontWeight: 700,
                     textDecoration: itemReady ? 'line-through' : 'none',
                     color: itemReady ? THEME.textMuted : THEME.textMain,
@@ -596,7 +683,7 @@ const OrderCard = memo(function OrderCard({
                       letterSpacing: '0.04em',
                     }}
                   >
-                    BAR PRODUCT
+                    {t('BAR PRODUCT')}
                   </div>
                 )}
                 {item.modifier_summary && (
@@ -621,8 +708,8 @@ const OrderCard = memo(function OrderCard({
               {itemReady ? (
                 <div
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: isMobile ? 36 : 40,
+                    height: isMobile ? 36 : 40,
                     borderRadius: '50%',
                     background: THEME.successLight,
                     border: `1px solid ${THEME.primaryBdr}`,
@@ -631,20 +718,21 @@ const OrderCard = memo(function OrderCard({
                     justifyContent: 'center',
                     flexShrink: 0,
                   }}
-                  aria-label="Ready"
+                  aria-label={t('Ready')}
                 >
-                  <MdCheck size={20} style={{ color: THEME.success }} />
+                  <MdCheck size={isMobile ? 18 : 20} style={{ color: THEME.success }} />
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => onMarkReady(item.id)}
                   disabled={itemBusy || isMarkingAll}
-                  title="Mark item ready"
-                  aria-label={`Mark ${getItemName(item)} ready`}
+                  aria-busy={itemBusy}
+                  title={t('Mark ready')}
+                  aria-label={`${t('Mark ready')}: ${getItemName(item)}`}
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: isMobile ? 36 : 40,
+                    height: isMobile ? 36 : 40,
                     borderRadius: '50%',
                     background: itemBusy ? THEME.textLight : THEME.primary,
                     border: 'none',
@@ -657,7 +745,7 @@ const OrderCard = memo(function OrderCard({
                     transition: 'background 0.15s',
                   }}
                 >
-                  <MdCheck size={20} />
+                  <MdCheck size={isMobile ? 18 : 20} />
                 </button>
               )}
             </div>
@@ -666,7 +754,7 @@ const OrderCard = memo(function OrderCard({
       </div>
 
       {!allReady && items.length > 0 ? (
-        <div style={{ padding: '0 18px 18px' }}>
+        <div style={{ padding: isMobile ? '0 14px 14px' : '0 18px 18px' }}>
           <button
             type="button"
             onClick={() => onMarkAll(order)}
@@ -674,10 +762,10 @@ const OrderCard = memo(function OrderCard({
             style={{
               ...buttonBase,
               width: '100%',
-              padding: 13,
+              padding: isMobile ? 12 : 13,
               background: isMarkingAll ? THEME.textLight : THEME.primary,
               color: '#fff',
-              fontSize: 14.5,
+              fontSize: isMobile ? 13.5 : 14.5,
               fontWeight: 700,
               cursor: isMarkingAll ? 'not-allowed' : 'pointer',
               boxShadow: isMarkingAll
@@ -686,7 +774,7 @@ const OrderCard = memo(function OrderCard({
             }}
           >
             <MdCheck size={18} />
-            {isMarkingAll ? 'Updating…' : 'Mark All Ready'}
+            {isMarkingAll ? t('Updating…') : t('Mark All Ready')}
           </button>
         </div>
       ) : items.length > 0 ? (
@@ -701,7 +789,7 @@ const OrderCard = memo(function OrderCard({
             borderTop: `1px solid ${THEME.primaryBdr}`,
           }}
         >
-          ✓ All drinks ready — waiting for service
+          ✓ {t('All drinks ready — waiting for service')}
         </div>
       ) : null}
     </div>
@@ -714,11 +802,13 @@ const OrderCard = memo(function OrderCard({
 
 export default function BarScreen() {
   const { t } = useLanguage();
+  const isMobile = useMediaQuery('(max-width: 640px)');
+  const isTablet = useMediaQuery('(max-width: 1023px)');
 
- const [orders, setOrders] = useState([]);
-const [loading, setLoading] = useState(true);
-const [ordersError, setOrdersError] = useState('');
-const [lastManualUpdate, setLastManualUpdate] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState('');
+  const [lastManualUpdate, setLastManualUpdate] = useState(null);
 
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -728,7 +818,7 @@ const [lastManualUpdate, setLastManualUpdate] = useState(null);
   const [busyItems, setBusyItems] = useState([]);
   const [markingAll, setMarkingAll] = useState([]);
 
-  const [socketConnected, setSocketConnected] = useState(Boolean(!SOCKET));
+  const [socketConnected, setSocketConnected] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const socketRef = useRef(null);
@@ -737,6 +827,7 @@ const [lastManualUpdate, setLastManualUpdate] = useState(null);
   const productsAbortRef = useRef(null);
   const busyItemsRef = useRef(busyItems);
   const markingAllRef = useRef(markingAll);
+  const productsErrorRef = useRef(productsError);
 
   useEffect(() => {
     busyItemsRef.current = busyItems;
@@ -744,6 +835,9 @@ const [lastManualUpdate, setLastManualUpdate] = useState(null);
   useEffect(() => {
     markingAllRef.current = markingAll;
   }, [markingAll]);
+  useEffect(() => {
+    productsErrorRef.current = productsError;
+  }, [productsError]);
 
   /* -------------------------------- Loaders ------------------------------- */
 
@@ -768,34 +862,29 @@ const [lastManualUpdate, setLastManualUpdate] = useState(null);
         })),
       }));
 
-     setOrders(normalised);
-setOrdersError('');
-setLastManualUpdate(new Date());
-
-} catch (err) {
-  if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-
-  console.error('Failed to load bar orders:', err);
-
-  if (mountedRef.current) {
-    setOrdersError(
-      err.response?.data?.error ||
-      'Unable to load bar orders. Please refresh.'
-    );
-  }
-} finally {
-  if (mountedRef.current) {
-    setLoading(false);
-  }
-}
-}, []);
+      setOrders(normalised);
+      setOrdersError('');
+      if (manual) setLastManualUpdate(new Date());
+    } catch (err) {
+      if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
+      // eslint-disable-next-line no-console
+      console.error('Failed to load bar orders:', err);
+      if (mountedRef.current) {
+        setOrdersError(
+          err.response?.data?.error || t('Unable to load bar orders. Please refresh.')
+        );
+      }
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, [t]);
 
   const loadProducts = useCallback(async () => {
     productsAbortRef.current?.abort();
     const controller = new AbortController();
     productsAbortRef.current = controller;
 
-    if (productsError) setProductsLoading(true);
+    if (productsErrorRef.current) setProductsLoading(true);
     try {
       setProductsError('');
       const response = await axios.get(`${API}/bar-management/products`, {
@@ -811,17 +900,17 @@ setLastManualUpdate(new Date());
       );
     } catch (err) {
       if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
+      // eslint-disable-next-line no-console
       console.error('Failed to load bar products:', err);
       if (mountedRef.current) {
         setProductsError(
-          err.response?.data?.error ||
-            'Unable to load bar products. Please refresh.'
+          err.response?.data?.error || t('Unable to load bar products. Please refresh.')
         );
       }
     } finally {
       if (mountedRef.current) setProductsLoading(false);
     }
-  }, [productsError]);
+  }, [t]);
 
   const refreshAll = useCallback(() => {
     load({ manual: true });
@@ -884,13 +973,14 @@ setLastManualUpdate(new Date());
 
       try {
         await axios.patch(`${API}/bar/items/${itemId}/ready`);
-        if (mountedRef.current) await load();
+        if (mountedRef.current) load();
       } catch (err) {
         if (!mountedRef.current) return;
+        // eslint-disable-next-line no-console
         console.error('Failed to mark item ready:', err);
         toast.error(
           err.response?.data?.error ||
-            'Unable to mark this item as ready. Please try again.'
+            t('Unable to mark this item as ready. Please try again.')
         );
       } finally {
         if (mountedRef.current) {
@@ -898,19 +988,19 @@ setLastManualUpdate(new Date());
         }
       }
     },
-    [load]
+    [load, t]
   );
 
   const markAllReady = useCallback(
     async (order) => {
       if (!order?.id || markingAllRef.current.includes(order.id)) return;
 
+      const pending = (order.items || []).filter((i) => i.status !== 'ready');
+      if (pending.length === 0) return;
+
       setMarkingAll((prev) => [...prev, order.id]);
 
       try {
-        const pending = (order.items || []).filter((i) => i.status !== 'ready');
-        if (pending.length === 0) return;
-
         const results = await Promise.allSettled(
           pending.map((item) =>
             axios.patch(`${API}/bar/items/${item.id}/ready`)
@@ -922,26 +1012,27 @@ setLastManualUpdate(new Date());
         const failed = results.filter((r) => r.status === 'rejected');
         if (failed.length > 0) {
           toast.error(
-            `${failed.length} of ${pending.length} items could not be marked ready. Please refresh.`
+            `${failed.length} ${t('of')} ${pending.length} ${t('items could not be marked ready. Please refresh.')}`
           );
         }
 
-        await load();
+        load();
       } catch (err) {
         if (!mountedRef.current) return;
+        // eslint-disable-next-line no-console
         console.error('Failed to mark all items ready:', err);
         toast.error(
           err.response?.data?.error ||
-            'Some items could not be marked ready. Please refresh.'
+            t('Some items could not be marked ready. Please refresh.')
         );
-        if (mountedRef.current) await load();
+        if (mountedRef.current) load();
       } finally {
         if (mountedRef.current) {
           setMarkingAll((prev) => prev.filter((id) => id !== order.id));
         }
       }
     },
-    [load]
+    [load, t]
   );
 
   /* ------------------------------ Image URLs ----------------------------- */
@@ -950,7 +1041,9 @@ setLastManualUpdate(new Date());
     if (!image) return null;
     if (/^https?:\/\//i.test(image)) return image;
     if (!SOCKET) {
-      if (process.env.NODE_ENV !== 'production') {
+      if (process.env.NODE_ENV !== 'production' && !warnedImages.has(image)) {
+        warnedImages.add(image);
+        // eslint-disable-next-line no-console
         console.warn(
           '[BarScreen] No SOCKET origin configured; image URL will not resolve:',
           image
@@ -1008,10 +1101,13 @@ setLastManualUpdate(new Date());
         background: THEME.bgApp,
         color: THEME.textMain,
         fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-        padding: '28px 32px',
+        padding: isMobile ? '16px 14px' : isTablet ? '22px 20px' : '28px 32px',
+        boxSizing: 'border-box',
+        width: '100%',
+        overflowX: 'hidden',
       }}
     >
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <style>{`@keyframes barSpin { to { transform: rotate(360deg); } }`}</style>
       <div style={{ maxWidth: 1400, margin: '0 auto' }}>
         {/* Header */}
         <div
@@ -1019,16 +1115,16 @@ setLastManualUpdate(new Date());
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 24,
+            marginBottom: isMobile ? 18 : 24,
             flexWrap: 'wrap',
             gap: 16,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 10 : 16 }}>
             <div
               style={{
-                width: 52,
-                height: 52,
+                width: isMobile ? 44 : 52,
+                height: isMobile ? 44 : 52,
                 borderRadius: 16,
                 background: THEME.primaryLight,
                 border: `1px solid ${THEME.primaryBdr}`,
@@ -1038,13 +1134,13 @@ setLastManualUpdate(new Date());
                 flexShrink: 0,
               }}
             >
-              <MdLocalBar style={{ fontSize: 28, color: THEME.primary }} />
+              <MdLocalBar style={{ fontSize: isMobile ? 24 : 28, color: THEME.primary }} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1
                 style={{
                   margin: 0,
-                  fontSize: 24,
+                  fontSize: isMobile ? 20 : 24,
                   fontWeight: 800,
                   letterSpacing: '-0.02em',
                 }}
@@ -1053,7 +1149,7 @@ setLastManualUpdate(new Date());
               </h1>
               <div
                 style={{
-                  fontSize: 13.5,
+                  fontSize: isMobile ? 12 : 13.5,
                   color: THEME.textMuted,
                   marginTop: 4,
                   fontWeight: 500,
@@ -1061,7 +1157,7 @@ setLastManualUpdate(new Date());
                 aria-live="polite"
               >
                 {lastManualUpdate
-                  ? `Updated ${elapsed(lastManualUpdate, now)}`
+                  ? `${t('Updated')} ${elapsed(lastManualUpdate, now, t)}`
                   : t('Loading…')}
               </div>
             </div>
@@ -1077,7 +1173,11 @@ setLastManualUpdate(new Date());
           >
             {SOCKET && (
               <div
-                title={socketConnected ? 'Live updates active' : 'Live updates disconnected'}
+                title={
+                  socketConnected
+                    ? t('Live updates active')
+                    : t('Live updates disconnected')
+                }
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1098,7 +1198,7 @@ setLastManualUpdate(new Date());
                       : '0 0 0 3px rgba(245,158,11,0.15)',
                   }}
                 />
-                {socketConnected ? 'Live' : 'Offline'}
+                {socketConnected ? t('Live') : t('Offline')}
               </div>
             )}
 
@@ -1107,11 +1207,12 @@ setLastManualUpdate(new Date());
                 background: '#fff',
                 borderRadius: 10,
                 padding: '10px 16px',
-                fontSize: 13.5,
+                fontSize: isMobile ? 12.5 : 13.5,
                 color: THEME.textMuted,
                 border: `1px solid ${THEME.border}`,
                 fontWeight: 600,
                 fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
               }}
             >
               {timeStr}
@@ -1129,7 +1230,7 @@ setLastManualUpdate(new Date());
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = THEME.border)}
             >
               <MdRefresh size={18} />
-              {t('Refresh')}
+              {!isMobile && t('Refresh')}
             </button>
           </div>
         </div>
@@ -1137,10 +1238,12 @@ setLastManualUpdate(new Date());
         {/* Bar order stats */}
         <div
           style={{
-            display: 'flex',
-            gap: 14,
-            marginBottom: 28,
-            flexWrap: 'wrap',
+            display: 'grid',
+            gridTemplateColumns: isMobile
+              ? 'repeat(2, 1fr)'
+              : 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: isMobile ? 10 : 14,
+            marginBottom: isMobile ? 20 : 28,
           }}
         >
           <StatPill
@@ -1149,6 +1252,7 @@ setLastManualUpdate(new Date());
             value={orders.length}
             color={THEME.primary}
             bg={THEME.primaryLight}
+            compact={isMobile}
           />
           <StatPill
             icon={<MdInventory2 />}
@@ -1156,6 +1260,7 @@ setLastManualUpdate(new Date());
             value={totalDrinks}
             color={THEME.warning}
             bg={THEME.warningLight}
+            compact={isMobile}
           />
           <StatPill
             icon={<MdCheck />}
@@ -1163,11 +1268,12 @@ setLastManualUpdate(new Date());
             value={readyDrinks}
             color={THEME.success}
             bg={THEME.successLight}
+            compact={isMobile}
           />
         </div>
 
         {/* Products */}
-        <div style={{ marginBottom: 28 }}>
+        <div style={{ marginBottom: isMobile ? 20 : 28 }}>
           <div
             style={{
               display: 'flex',
@@ -1181,8 +1287,8 @@ setLastManualUpdate(new Date());
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div
                 style={{
-                  width: 42,
-                  height: 42,
+                  width: isMobile ? 36 : 42,
+                  height: isMobile ? 36 : 42,
                   borderRadius: 12,
                   background: THEME.blueLight,
                   display: 'flex',
@@ -1190,28 +1296,28 @@ setLastManualUpdate(new Date());
                   justifyContent: 'center',
                 }}
               >
-                <MdInventory2 size={23} color={THEME.blue} />
+                <MdInventory2 size={isMobile ? 20 : 23} color={THEME.blue} />
               </div>
               <div>
                 <h2
                   style={{
                     margin: 0,
-                    fontSize: 21,
+                    fontSize: isMobile ? 18 : 21,
                     fontWeight: 800,
                     letterSpacing: '-0.01em',
                   }}
                 >
-                  Bar Products
+                  {t('Bar Products')}
                 </h2>
                 <div
                   style={{
-                    fontSize: 13,
+                    fontSize: isMobile ? 12 : 13,
                     color: THEME.textMuted,
                     marginTop: 3,
                     fontWeight: 500,
                   }}
                 >
-                  Products and available stock
+                  {t('Products and available stock')}
                 </div>
               </div>
             </div>
@@ -1226,7 +1332,9 @@ setLastManualUpdate(new Date());
                 fontWeight: 700,
               }}
             >
-              {productsLoading ? '…' : `${products.length} Products`}
+              {productsLoading
+                ? '…'
+                : `${products.length} ${t('Products')}`}
             </div>
           </div>
 
@@ -1234,32 +1342,38 @@ setLastManualUpdate(new Date());
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-              gap: 12,
-              marginBottom: 20,
+              gridTemplateColumns: isMobile
+                ? 'repeat(2, 1fr)'
+                : 'repeat(auto-fit, minmax(160px, 1fr))',
+              gap: isMobile ? 10 : 12,
+              marginBottom: isMobile ? 14 : 20,
             }}
           >
             <MiniStat
-              label="Total Products"
+              label={t('Total Products')}
               value={productsLoading ? '…' : products.length}
               accent={THEME.primary}
+              compact={isMobile}
             />
             <MiniStat
-              label="Total Stock Units"
+              label={t('Total Stock Units')}
               value={productsLoading ? '…' : totalStock}
               accent={THEME.blue}
+              compact={isMobile}
             />
             <MiniStat
-              label="Low Stock"
+              label={t('Low Stock')}
               value={productsLoading ? '…' : lowStock}
               color={THEME.warning}
               accent={THEME.warning}
+              compact={isMobile}
             />
             <MiniStat
-              label="Out of Stock"
+              label={t('Out of Stock')}
               value={productsLoading ? '…' : outOfStock}
               color={THEME.danger}
               accent={THEME.danger}
+              compact={isMobile}
             />
           </div>
 
@@ -1280,7 +1394,7 @@ setLastManualUpdate(new Date());
             >
               <Spinner size={24} />
               <div style={{ fontWeight: 500, fontSize: 14 }}>
-                Loading bar products…
+                {t('Loading bar products…')}
               </div>
             </div>
           )}
@@ -1299,6 +1413,7 @@ setLastManualUpdate(new Date());
                 flexWrap: 'wrap',
                 gap: 12,
               }}
+              role="alert"
             >
               <span style={{ fontWeight: 500 }}>{productsError}</span>
               <button
@@ -1312,7 +1427,7 @@ setLastManualUpdate(new Date());
                   border: `1px solid ${THEME.dangerBdr}`,
                 }}
               >
-                Retry
+                {t('Retry')}
               </button>
             </div>
           )}
@@ -1327,6 +1442,7 @@ setLastManualUpdate(new Date());
                 borderRadius: 16,
                 border: `1px dashed ${THEME.border}`,
               }}
+              role="status"
             >
               <div
                 style={{
@@ -1343,10 +1459,10 @@ setLastManualUpdate(new Date());
                 <MdLocalBar style={{ fontSize: 40, color: THEME.textLight }} />
               </div>
               <div style={{ fontSize: 17, fontWeight: 800, color: THEME.textMain }}>
-                No bar products available
+                {t('No bar products available')}
               </div>
               <div style={{ fontSize: 13, marginTop: 6 }}>
-                Add products through Bar Management → Bar Products.
+                {t('Add products through Bar Management → Bar Products.')}
               </div>
             </div>
           )}
@@ -1355,8 +1471,10 @@ setLastManualUpdate(new Date());
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                gap: 16,
+                gridTemplateColumns: isMobile
+                  ? '1fr'
+                  : 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))',
+                gap: isMobile ? 12 : 16,
               }}
             >
               {products.map((product) => (
@@ -1371,6 +1489,8 @@ setLastManualUpdate(new Date());
                   onImageError={() =>
                     setFailedImages((prev) => ({ ...prev, [product.id]: true }))
                   }
+                  isMobile={isMobile}
+                  t={t}
                 />
               ))}
             </div>
@@ -1379,21 +1499,62 @@ setLastManualUpdate(new Date());
 
         {/* Active orders */}
         <div style={{ borderTop: `1px solid ${THEME.border}`, paddingTop: 26 }}>
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: isMobile ? 14 : 20 }}>
             <h2
               style={{
                 margin: 0,
-                fontSize: 21,
+                fontSize: isMobile ? 18 : 21,
                 fontWeight: 800,
                 letterSpacing: '-0.01em',
               }}
             >
               {t('Active Bar Orders')}
             </h2>
-            <div style={{ color: THEME.textMuted, fontSize: 13, marginTop: 4, fontWeight: 500 }}>
-              Monitor incoming drink orders and preparation status
+            <div
+              style={{
+                color: THEME.textMuted,
+                fontSize: isMobile ? 12 : 13,
+                marginTop: 4,
+                fontWeight: 500,
+              }}
+            >
+              {t('Monitor incoming drink orders and preparation status')}
             </div>
           </div>
+
+          {ordersError && (
+            <div
+              style={{
+                background: THEME.dangerLight,
+                border: `1px solid ${THEME.dangerBdr}`,
+                color: THEME.dangerText,
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 16,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+              role="alert"
+            >
+              <span style={{ fontWeight: 500 }}>{ordersError}</span>
+              <button
+                type="button"
+                onClick={() => load({ manual: true })}
+                style={{
+                  ...buttonBase,
+                  background: '#fff',
+                  color: THEME.dangerText,
+                  padding: '8px 14px',
+                  border: `1px solid ${THEME.dangerBdr}`,
+                }}
+              >
+                {t('Retry')}
+              </button>
+            </div>
+          )}
 
           {loading && (
             <div
@@ -1415,11 +1576,11 @@ setLastManualUpdate(new Date());
             </div>
           )}
 
-          {!loading && orders.length === 0 && (
+          {!loading && orders.length === 0 && !ordersError && (
             <div
               style={{
                 textAlign: 'center',
-                padding: 65,
+                padding: isMobile ? 45 : 65,
                 color: THEME.textMuted,
                 background: '#fff',
                 borderRadius: 16,
@@ -1427,6 +1588,8 @@ setLastManualUpdate(new Date());
                 maxWidth: 480,
                 margin: '0 auto',
               }}
+              role="status"
+              aria-live="polite"
             >
               <div
                 style={{
@@ -1462,8 +1625,10 @@ setLastManualUpdate(new Date());
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-                gap: 16,
+                gridTemplateColumns: isMobile
+                  ? '1fr'
+                  : 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+                gap: isMobile ? 12 : 16,
                 alignItems: 'start',
               }}
             >
@@ -1476,6 +1641,8 @@ setLastManualUpdate(new Date());
                   isItemBusy={isItemBusy}
                   onMarkReady={markReady}
                   onMarkAll={markAllReady}
+                  isMobile={isMobile}
+                  t={t}
                 />
               ))}
             </div>

@@ -36,8 +36,8 @@ const formatAmount = (amount) => {
   const value = Number(amount);
 
   return Number.isFinite(value)
-    ? `$${value.toFixed(2)}`
-    : '$0.00';
+    ? `K${value.toFixed(2)}`
+    : 'K0.00';
 };
 
 const initialSplitState = {

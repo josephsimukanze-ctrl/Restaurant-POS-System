@@ -198,17 +198,17 @@ export default function GuestHistory() {
       </div>
 
       {/* Stat cards */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-        <StatCard label="Stays" value={totals.bookings} color={THEME.textMain} />
-        <StatCard label="Nights" value={totals.nights} color={THEME.textMain} />
-        <StatCard label="Charged" value={`$${totals.charged.toFixed(2)}`} color={THEME.textMain} />
-        <StatCard label="Collected" value={`$${totals.paid.toFixed(2)}`} color={THEME.success} />
-        <StatCard
-          label="Balance"
-          value={`$${totals.balance.toFixed(2)}`}
-          color={totals.balance > 0.005 ? THEME.danger : THEME.textMain}
-        />
-      </div>
+    <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
+  <StatCard label="Stays" value={totals.bookings} color={THEME.textMain} />
+  <StatCard label="Nights" value={totals.nights} color={THEME.textMain} />
+  <StatCard label="Charged" value={`K${totals.charged.toFixed(2)}`} color={THEME.textMain} />
+  <StatCard label="Collected" value={`K${totals.paid.toFixed(2)}`} color={THEME.success} />
+  <StatCard
+    label="Balance"
+    value={`K${totals.balance.toFixed(2)}`}
+    color={totals.balance > 0.005 ? THEME.danger : THEME.textMain}
+  />
+</div>
 
       {/* Filters */}
       <div
@@ -458,7 +458,7 @@ export default function GuestHistory() {
                           fontWeight: 600,
                         }}
                       >
-                        ${charged.toFixed(2)}
+                        K{charged.toFixed(2)}
                       </td>
                       <td
                         style={{
@@ -468,7 +468,7 @@ export default function GuestHistory() {
                           fontWeight: 600,
                         }}
                       >
-                        ${paid.toFixed(2)}
+                        K{paid.toFixed(2)}
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                         <span
@@ -482,7 +482,7 @@ export default function GuestHistory() {
                             fontSize: balOwed ? 12 : 13,
                           }}
                         >
-                          ${bal.toFixed(2)}
+                          K{bal.toFixed(2)}
                         </span>
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'center' }}>

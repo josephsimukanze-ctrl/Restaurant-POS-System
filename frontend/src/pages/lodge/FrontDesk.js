@@ -27,7 +27,7 @@ import { useLanguage } from '../../context/LanguageContext';
 const API = process.env.REACT_APP_API_URL || '/api';
 
 // Change this one line to switch the currency shown on this page (e.g. 'K')
-const CURRENCY = '$';
+const CURRENCY = 'K';
 
 const REFRESH_MS = 60000;
 

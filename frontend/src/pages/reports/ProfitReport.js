@@ -54,11 +54,11 @@ const C = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const num = (v) => parseFloat(v) || 0;
-const money = (v) => `$${num(v).toFixed(2)}`;
-const signed = (v) => `${v >= 0 ? '+' : '−'}$${Math.abs(v).toFixed(2)}`;
+const money = (v) => `K${num(v).toFixed(2)}`;
+const signed = (v) => `${v >= 0 ? '+' : '−'}K${Math.abs(v).toFixed(2)}`;
 const axisMoney = (v) => {
   const a = Math.abs(v);
-  return `${v < 0 ? '-' : ''}$${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
+  return `${v < 0 ? '-' : ''}K${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
 };
 
 // Date keys use the UTC calendar date, as the original report did.

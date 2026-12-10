@@ -100,10 +100,10 @@ const utcKey = (d) => {
 const fmtHour = (h) => `${h % 12 === 0 ? 12 : h % 12}${h % 24 < 12 ? 'am' : 'pm'}`;
 
 const num = (v) => parseFloat(v) || 0;
-const money = (v) => `$${num(v).toFixed(2)}`;
+const money = (v) => `K${num(v).toFixed(2)}`;
 const axisMoney = (v) => {
   const a = Math.abs(v);
-  return `${v < 0 ? '-' : ''}$${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
+  return `${v < 0 ? '-' : ''}K${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
 };
 const truncate = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 const deltaOf = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);

@@ -1,132 +1,343 @@
-import React, { useEffect, useState } from 'react';
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { MdAdd, MdClose } from 'react-icons/md';
 
 const METHODS = ['Cash', 'Card', 'Mobile Money', 'Bank Transfer'];
+const CURRENCY = 'K';
 
-/**
- * Reusable split-payment editor. Lets a user record one or more payment lines
- * (method + amount) toward a target total. Reports running totals and whether
- * the sum is enough to satisfy the bill via onChange.
- *
- * Props:
- *   total       — number, the amount due
- *   initial     — optional, [{method, amount}] to seed (defaults to one Cash line)
- *   onChange({ payments, totalTendered, change, balance, isEnough })
- *   compact     — bool, smaller paddings/font for cramped pages (Check-In)
- */
-export default function SplitPaymentEditor({ total, initial, onChange, compact = false }) {
-  const [lines, setLines] = useState(initial && initial.length > 0
-    ? initial
-    : [{ method: 'Cash', amount: '' }]);
-  // Tracks whether the user has manually edited the lines. Once true, we stop
-  // auto-syncing the amount with `total` (so the user's typed amount sticks).
+const num = (value) => {
+  const parsed = parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const money = (value) => `${CURRENCY}${num(value).toFixed(2)}`;
+
+const inputStyle = {
+  padding: '9px 12px',
+  border: '1.5px solid #e2e8f0',
+  borderRadius: 8,
+  fontSize: 13,
+  outline: 'none',
+  boxSizing: 'border-box',
+  width: '100%',
+  minWidth: 0,
+  fontFamily: 'inherit',
+};
+
+export default function SplitPaymentEditor({
+  total = 0,
+  initial,
+  onChange,
+  compact = false,
+}) {
+  const target = Math.max(0, num(total));
+
+  const [lines, setLines] = useState(() =>
+    initial?.length
+      ? initial.map((line) => ({
+          method: line.method || 'Cash',
+          amount: line.amount ?? '',
+        }))
+      : [{ method: 'Cash', amount: '' }]
+  );
+
   const [userTouched, setUserTouched] = useState(false);
 
-  // Auto-fill the first line as `total` changes — but only if the user
-  // hasn't started editing yet. Useful on Check-In: the amount fills in as
-  // the receptionist picks the room / changes the dates.
+  // Automatically update the first payment amount while the user
+  // has not manually edited the payment lines.
   useEffect(() => {
     if (userTouched) return;
-    if (!(total > 0)) return;
-    setLines(p => {
-      if (p.length !== 1) return p;
-      return [{ method: p[0].method || 'Cash', amount: total.toFixed(2) }];
+
+    setLines((previous) => {
+      if (previous.length !== 1) return previous;
+
+      const amount = target > 0 ? target.toFixed(2) : '';
+
+      if (previous[0].amount === amount) return previous;
+
+      return [{ ...previous[0], amount }];
     });
-  }, [total, userTouched]);
+  }, [target, userTouched]);
 
-  // Notify parent on every change
+  const validPayments = useMemo(
+    () =>
+      lines
+        .map((line) => ({
+          method: line.method,
+          amount: num(line.amount),
+        }))
+        .filter((line) => line.amount > 0),
+    [lines]
+  );
+
+  const tendered = validPayments.reduce(
+    (sum, payment) => sum + payment.amount,
+    0
+  );
+
+  const balance = Math.max(0, target - tendered);
+  const change = Math.max(0, tendered - target);
+  const isEnough = target === 0 || tendered >= target;
+
   useEffect(() => {
-    const valid = lines
-      .map(l => ({ method: l.method, amount: parseFloat(l.amount) || 0 }))
-      .filter(l => l.amount > 0);
-    const totalTendered = valid.reduce((s, l) => s + l.amount, 0);
-    const change   = Math.max(0, totalTendered - (total || 0));
-    const balance  = Math.max(0, (total || 0) - totalTendered);
-    const isEnough = totalTendered >= (total || 0) && totalTendered > 0;
-    onChange?.({ payments: valid, totalTendered, change, balance, isEnough });
-  }, [lines, total]); // eslint-disable-line
+    onChange?.({
+      payments: validPayments,
+      totalTendered: tendered,
+      change,
+      balance,
+      isEnough,
+    });
+  }, [validPayments, tendered, change, balance, isEnough, onChange]);
 
-  const addLine    = () => { setUserTouched(true); setLines(p => [...p, { method: 'Cash', amount: '' }]); };
-  const removeLine = (i) => { setUserTouched(true); setLines(p => p.filter((_, idx) => idx !== i)); };
-  const updateLine = (i, key, val) => { setUserTouched(true); setLines(p => p.map((l, idx) => idx === i ? { ...l, [key]: val } : l)); };
-
-  // Quick-fill: set the first empty/zero line to the remaining balance
-  const fillRemaining = () => {
+  const addLine = () => {
     setUserTouched(true);
-    const tendered = lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
-    const remaining = Math.max(0, (total || 0) - tendered);
-    if (remaining <= 0) return;
-    setLines(p => {
-      const idx = p.findIndex(l => !(parseFloat(l.amount) > 0));
-      if (idx >= 0) return p.map((l, i) => i === idx ? { ...l, amount: remaining.toFixed(2) } : l);
-      return [...p, { method: 'Cash', amount: remaining.toFixed(2) }];
+    setLines((previous) => [
+      ...previous,
+      { method: 'Cash', amount: '' },
+    ]);
+  };
+
+  const removeLine = (index) => {
+    setUserTouched(true);
+    setLines((previous) =>
+      previous.filter((_, i) => i !== index)
+    );
+  };
+
+  const updateLine = (index, key, value) => {
+    setUserTouched(true);
+    setLines((previous) =>
+      previous.map((line, i) =>
+        i === index ? { ...line, [key]: value } : line
+      )
+    );
+  };
+
+  const fillRemaining = () => {
+    if (balance <= 0) return;
+
+    setUserTouched(true);
+
+    setLines((previous) => {
+      const emptyIndex = previous.findIndex(
+        (line) => num(line.amount) <= 0
+      );
+
+      if (emptyIndex >= 0) {
+        return previous.map((line, i) =>
+          i === emptyIndex
+            ? { ...line, amount: balance.toFixed(2) }
+            : line
+        );
+      }
+
+      return [
+        ...previous,
+        { method: 'Cash', amount: balance.toFixed(2) },
+      ];
     });
   };
 
-  const tendered = lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
-  const change   = Math.max(0, tendered - (total || 0));
-  const balance  = Math.max(0, (total || 0) - tendered);
-  const isEnough = tendered >= (total || 0) && tendered > 0;
-
-  const pad = compact ? '7px 10px' : '9px 12px';
-  const inputSt = { padding: pad, border: '1.5px solid #e2e8f0', borderRadius: 8, fontSize: 13, outline: 'none', boxSizing: 'border-box', width: '100%' };
+  const pad = compact ? '7px 9px' : '9px 12px';
 
   return (
-    <div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {lines.map((line, i) => (
-          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <select value={line.method} onChange={e => updateLine(i, 'method', e.target.value)}
-              style={{ ...inputSt, width: 150 }}>
-              {METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+    <div style={{ width: '100%' }}>
+      {/* Payment lines */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+        {lines.map((line, index) => (
+          <div
+            key={index}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr) 32px',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <select
+              value={line.method}
+              onChange={(e) =>
+                updateLine(index, 'method', e.target.value)
+              }
+              aria-label={`Payment method ${index + 1}`}
+              style={{ ...inputStyle, padding: pad }}
+            >
+              {METHODS.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
             </select>
-            <input type="number" min="0" step="0.01" value={line.amount}
-              onChange={e => updateLine(i, 'amount', e.target.value)}
+
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={line.amount}
+              onChange={(e) =>
+                updateLine(index, 'amount', e.target.value)
+              }
               placeholder="0.00"
-              style={{ ...inputSt, flex: 1 }} />
-            <button type="button" onClick={() => removeLine(i)}
+              aria-label={`Payment amount ${index + 1} in ${CURRENCY}`}
+              style={{ ...inputStyle, padding: pad }}
+            />
+
+            <button
+              type="button"
+              onClick={() => removeLine(index)}
               disabled={lines.length === 1}
-              title="Remove this line"
-              style={{ background: 'none', border: 'none', color: lines.length === 1 ? '#cbd5e1' : '#ef4444', cursor: lines.length === 1 ? 'not-allowed' : 'pointer', fontSize: 18, padding: 4 }}>
-              <MdClose />
+              title="Remove payment"
+              aria-label={`Remove payment ${index + 1}`}
+              style={{
+                width: 32,
+                height: 34,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'transparent',
+                border: 'none',
+                borderRadius: 7,
+                color: lines.length === 1 ? '#cbd5e1' : '#dc2626',
+                cursor: lines.length === 1 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <MdClose size={19} />
             </button>
           </div>
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <button type="button" onClick={addLine}
-          style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#f1f5f9', border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 12, fontWeight: 600, color: '#374151', cursor: 'pointer' }}>
-          <MdAdd /> Add Payment
+      {/* Actions */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          marginTop: 12,
+        }}
+      >
+        <button
+          type="button"
+          onClick={addLine}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            background: '#f1f5f9',
+            border: '1px solid #e2e8f0',
+            borderRadius: 8,
+            padding: '8px 12px',
+            fontSize: 12,
+            fontWeight: 700,
+            color: '#334155',
+            cursor: 'pointer',
+          }}
+        >
+          <MdAdd size={17} />
+          Add Payment
         </button>
+
         {balance > 0 && (
-          <button type="button" onClick={fillRemaining}
-            style={{ background: '#dbeafe', border: 'none', borderRadius: 7, padding: '7px 12px', fontSize: 12, fontWeight: 600, color: '#1d4ed8', cursor: 'pointer' }}>
-            Fill ${balance.toFixed(2)}
+          <button
+            type="button"
+            onClick={fillRemaining}
+            style={{
+              background: '#ecfeff',
+              border: '1px solid #a5f3fc',
+              borderRadius: 8,
+              padding: '8px 12px',
+              fontSize: 12,
+              fontWeight: 700,
+              color: '#0e7490',
+              cursor: 'pointer',
+            }}
+          >
+            Fill {money(balance)}
           </button>
         )}
       </div>
 
-      {/* Totals */}
-      <div style={{ marginTop: 12, padding: '10px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span style={{ fontSize: 12, color: '#64748b' }}>Total Due</span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#0d1b4b' }}>${(total || 0).toFixed(2)}</span>
+      {/* Payment summary */}
+      <div
+        style={{
+          marginTop: 14,
+          padding: compact ? '12px' : '15px',
+          background: '#f8fafc',
+          borderRadius: 10,
+          border: '1px solid #e2e8f0',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 8,
+          }}
+        >
+          <span style={{ fontSize: 12, color: '#64748b' }}>
+            Total Due
+          </span>
+          <strong style={{ fontSize: 13, color: '#0f172a' }}>
+            {money(target)}
+          </strong>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span style={{ fontSize: 12, color: '#64748b' }}>Total Tendered</span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: isEnough ? '#15803d' : '#dc2626' }}>${tendered.toFixed(2)}</span>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 8,
+          }}
+        >
+          <span style={{ fontSize: 12, color: '#64748b' }}>
+            Total Tendered
+          </span>
+          <strong
+            style={{
+              fontSize: 13,
+              color: tendered > 0 ? '#15803d' : '#64748b',
+            }}
+          >
+            {money(tendered)}
+          </strong>
         </div>
-        <div style={{ height: 1, background: '#e2e8f0', margin: '6px 0' }} />
+
+        <div
+          style={{
+            height: 1,
+            background: '#e2e8f0',
+            margin: '9px 0',
+          }}
+        />
+
         {balance > 0 ? (
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#dc2626' }}>Balance Due</span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#dc2626' }}>${balance.toFixed(2)}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+            <strong style={{ fontSize: 13, color: '#dc2626' }}>
+              Balance Due
+            </strong>
+            <strong style={{ fontSize: 15, color: '#dc2626' }}>
+              {money(balance)}
+            </strong>
+          </div>
+        ) : change > 0 ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+            <strong style={{ fontSize: 13, color: '#b45309' }}>
+              Change Due
+            </strong>
+            <strong style={{ fontSize: 15, color: '#b45309' }}>
+              {money(change)}
+            </strong>
           </div>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: change > 0 ? '#c9a227' : '#15803d' }}>{change > 0 ? 'Change' : 'Settled'}</span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: change > 0 ? '#c9a227' : '#15803d' }}>${change.toFixed(2)}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+            <strong style={{ fontSize: 13, color: '#15803d' }}>
+              Settled
+            </strong>
+            <strong style={{ fontSize: 15, color: '#15803d' }}>
+              {money(tendered)}
+            </strong>
           </div>
         )}
       </div>

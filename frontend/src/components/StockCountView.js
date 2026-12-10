@@ -160,12 +160,21 @@ const spinnerStyle = {
   border: `3px solid ${THEME.border}`,
   borderTopColor: THEME.primary,
   borderRadius: '50%',
-  animation: 'spin 0.7s linear infinite',
+  animation: 'stockSpin 0.7s linear infinite',
 };
 
-const SpinnerStyleTag = () => (
-  <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-);
+// Inline .sr-only equivalent — works without external CSS
+const srOnly = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 /* -------------------------------------------------------------------------- */
 /*                              Small components                              */
@@ -277,7 +286,6 @@ function LoadingBox({ label }) {
     >
       <div style={spinnerStyle} />
       <span style={{ fontWeight: 500, fontSize: 14 }}>{label}</span>
-      <SpinnerStyleTag />
     </div>
   );
 }
@@ -317,6 +325,8 @@ export default function StockCountView({ location = 'store', color }) {
   const abortRef = useRef(null);
   const binAbortRef = useRef(null);
   const detailAbortRef = useRef(null);
+  const historyAbortRef = useRef(null);
+  const summaryAbortRef = useRef(null);
   const mountedRef = useRef(true);
 
   const locationLabel =
@@ -412,16 +422,23 @@ export default function StockCountView({ location = 'store', color }) {
   }, [location]);
 
   const loadSummary = useCallback(async () => {
+    summaryAbortRef.current?.abort();
+    const controller = new AbortController();
+    summaryAbortRef.current = controller;
+
     try {
       const response = await axios.get(
-        `${API}/stock-counts/bin-card?location=${encodeURIComponent(location)}`
+        `${API}/stock-counts/bin-card?location=${encodeURIComponent(location)}`,
+        { signal: controller.signal }
       );
+      if (!mountedRef.current) return;
       const map = {};
       (Array.isArray(response.data) ? response.data : []).forEach((row) => {
         map[String(row.id)] = row;
       });
       setSummaryMap(map);
     } catch (err) {
+      if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
       // eslint-disable-next-line no-console
       console.error('Unable to load stock summary:', err);
     }
@@ -429,9 +446,14 @@ export default function StockCountView({ location = 'store', color }) {
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
+    historyAbortRef.current?.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+
     try {
       const response = await axios.get(
-        `${API}/stock-counts?location=${encodeURIComponent(location)}`
+        `${API}/stock-counts?location=${encodeURIComponent(location)}`,
+        { signal: controller.signal }
       );
       if (!mountedRef.current) return;
       setHistory(Array.isArray(response.data) ? response.data : []);
@@ -486,6 +508,7 @@ export default function StockCountView({ location = 'store', color }) {
     [location]
   );
 
+  // Reset and load when `location` changes (nothing else should trigger this).
   useEffect(() => {
     mountedRef.current = true;
     setIngredients([]);
@@ -508,6 +531,8 @@ export default function StockCountView({ location = 'store', color }) {
       abortRef.current?.abort();
       binAbortRef.current?.abort();
       detailAbortRef.current?.abort();
+      historyAbortRef.current?.abort();
+      summaryAbortRef.current?.abort();
     };
   }, [location, loadIngredients, loadHistory, loadSummary]);
 
@@ -604,8 +629,9 @@ export default function StockCountView({ location = 'store', color }) {
     );
     if (!accepted) return;
 
-    // Only include ingredients the user actually counted (or values matching system).
-    // This keeps the payload small and avoids null-effect rows.
+    // Send every active ingredient so the backend has a full snapshot.
+    // Ingredients the user left blank default to their current system qty
+    // (a "no change" row), which the backend uses for reconciliation.
     const items = activeIngredients.map((item) => ({
       ingredient_id: item.id,
       physical_qty:
@@ -620,6 +646,9 @@ export default function StockCountView({ location = 'store', color }) {
       if (!mountedRef.current) return;
       setPosted(true);
       setCounts({});
+      // Invalidate cached detail so re-expanding a count shows fresh data
+      setDetail({});
+      setExpanded(null);
       await Promise.all([loadHistory(), loadSummary()]);
       toast.success('Stock count posted successfully');
     } catch (err) {
@@ -679,6 +708,7 @@ export default function StockCountView({ location = 'store', color }) {
           padding: 20,
         }}
       >
+        <style>{`@keyframes stockSpin { to { transform: rotate(360deg); } }`}</style>
         <div
           style={{
             width: '100%',
@@ -767,6 +797,7 @@ export default function StockCountView({ location = 'store', color }) {
         justifyContent: 'center',
       }}
     >
+      <style>{`@keyframes stockSpin { to { transform: rotate(360deg); } }`}</style>
       <div
         style={{
           width: '100%',
@@ -799,7 +830,12 @@ export default function StockCountView({ location = 'store', color }) {
               {locationLabel} Stock Count
             </h2>
             <div
-              style={{ fontSize: 13, color: THEME.textMuted, marginTop: 5, fontWeight: 500 }}
+              style={{
+                fontSize: 13,
+                color: THEME.textMuted,
+                marginTop: 5,
+                fontWeight: 500,
+              }}
             >
               Reconcile physical inventory against system quantities
             </div>
@@ -814,9 +850,9 @@ export default function StockCountView({ location = 'store', color }) {
                   ...buttonBase,
                   background:
                     saving || countSummary.entered === 0
-                      ? THEME.textLight
+                      ? '#CBD5E1'
                       : THEME.slate,
-                  opacity: saving || countSummary.entered === 0 ? 0.7 : 1,
+                  opacity: saving || countSummary.entered === 0 ? 0.9 : 1,
                   cursor:
                     saving || countSummary.entered === 0
                       ? 'not-allowed'
@@ -841,14 +877,14 @@ export default function StockCountView({ location = 'store', color }) {
                     loadingIngredients ||
                     activeIngredients.length === 0 ||
                     countSummary.varianceCount === 0
-                      ? THEME.textLight
+                      ? '#CBD5E1'
                       : accent,
                   opacity:
                     saving ||
                     loadingIngredients ||
                     activeIngredients.length === 0 ||
                     countSummary.varianceCount === 0
-                      ? 0.7
+                      ? 0.9
                       : 1,
                   cursor:
                     saving ||
@@ -1005,12 +1041,7 @@ export default function StockCountView({ location = 'store', color }) {
                   borderCollapse: 'collapse',
                 }}
               >
-                <caption
-                  className="sr-only"
-                  style={{ position: 'absolute', left: -9999 }}
-                >
-                  Stock count entry
-                </caption>
+                <caption style={srOnly}>Stock count entry</caption>
                 <thead>
                   <tr>
                     {[
@@ -1255,8 +1286,8 @@ export default function StockCountView({ location = 'store', color }) {
                 style={{
                   ...buttonBase,
                   padding: '8px 12px',
-                  background: loadingHistory ? THEME.textLight : accent,
-                  opacity: loadingHistory ? 0.7 : 1,
+                  background: loadingHistory ? '#CBD5E1' : accent,
+                  opacity: loadingHistory ? 0.9 : 1,
                   cursor: loadingHistory ? 'not-allowed' : 'pointer',
                 }}
               >
@@ -1560,10 +1591,7 @@ export default function StockCountView({ location = 'store', color }) {
                       setBcSearch(e.target.value);
                       setBcDropOpen(true);
                     }}
-                    onFocus={() => {
-                      setBcDropOpen(true);
-                      if (bcIngredient) setBcSearch('');
-                    }}
+                    onFocus={() => setBcDropOpen(true)}
                     onBlur={() =>
                       setTimeout(() => setBcDropOpen(false), 150)
                     }
@@ -1732,8 +1760,8 @@ export default function StockCountView({ location = 'store', color }) {
                 style={{
                   ...buttonBase,
                   background:
-                    !bcIngredient || bcLoading ? THEME.textLight : accent,
-                  opacity: !bcIngredient || bcLoading ? 0.7 : 1,
+                    !bcIngredient || bcLoading ? '#CBD5E1' : accent,
+                  opacity: !bcIngredient || bcLoading ? 0.9 : 1,
                   cursor:
                     !bcIngredient || bcLoading ? 'not-allowed' : 'pointer',
                 }}
@@ -1843,12 +1871,7 @@ export default function StockCountView({ location = 'store', color }) {
                     borderCollapse: 'collapse',
                   }}
                 >
-                  <caption
-                    className="sr-only"
-                    style={{ position: 'absolute', left: -9999 }}
-                  >
-                    Bin card movements
-                  </caption>
+                  <caption style={srOnly}>Bin card movements</caption>
                   <thead>
                     <tr>
                       {[

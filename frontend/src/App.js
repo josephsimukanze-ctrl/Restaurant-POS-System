@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -54,7 +55,7 @@ import Users from './pages/setup/Users';
 import Suppliers from './pages/setup/Suppliers';
 import Categories from './pages/setup/Categories';
 import CloudSync from './pages/setup/CloudSync';
-import Settings  from './pages/setup/Settings';
+import Settings from './pages/setup/Settings';
 
 // Accounting
 import AccountPayables from './pages/accounting/AccountPayables';
@@ -73,16 +74,19 @@ const isElectronMode = (process.env.REACT_APP_API_URL || '').includes('localhost
 
 function AppRoutes() {
   const { user, defaultLanding } = useAuth();
-  const [setupChecked, setSetupChecked]   = React.useState(!isElectronMode);
-  const [isConfigured, setIsConfigured]   = React.useState(true);
-  const [hasUsers, setHasUsers]           = React.useState(true);
+
+  const [setupChecked, setSetupChecked] = React.useState(!isElectronMode);
+  const [isConfigured, setIsConfigured] = React.useState(true);
+  const [hasUsers, setHasUsers] = React.useState(true);
 
   React.useEffect(() => {
     if (!isElectronMode) return;
+
     fetch('/api/sync/status')
       .then(r => r.json())
       .then(async data => {
         setIsConfigured(!!data.isConfigured);
+
         if (!localStorage.getItem('token')) {
           try {
             const acct = await fetch('/api/auth/account-status').then(r => r.json());
@@ -94,23 +98,36 @@ function AppRoutes() {
       .finally(() => setSetupChecked(true));
   }, []);
 
-  if (!setupChecked) return <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Starting...</div>;
+  if (!setupChecked) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
+        Starting...
+      </div>
+    );
+  }
 
-  // Show Setup if: not configured OR (configured but no users — Step 1 done, Step 2 not done)
+  // Show Setup if not configured or if no users exist.
   if (!isConfigured || (!hasUsers && !localStorage.getItem('token'))) {
     return (
       <Routes>
-        <Route path="/setup" element={
-          <Setup
-            startAtCreateAdmin={!hasUsers}
-            onComplete={() => { setIsConfigured(true); setHasUsers(true); }}
-          />
-        } />
+        <Route
+          path="/setup"
+          element={
+            <Setup
+              startAtCreateAdmin={!hasUsers}
+              onComplete={() => {
+                setIsConfigured(true);
+                setHasUsers(true);
+              }}
+            />
+          }
+        />
         <Route path="*" element={<Navigate to="/setup" />} />
       </Routes>
     );
   }
 
+  // Authentication
   if (!user) {
     return (
       <Routes>
@@ -168,7 +185,7 @@ function AppRoutes() {
         <Route path="/setup/cloud-sync" element={<CloudSync />} />
         <Route path="/setup/suppliers" element={<Suppliers />} />
         <Route path="/setup/categories" element={<Categories />} />
-        <Route path="/setup/settings"   element={<Settings />} />
+        <Route path="/setup/settings" element={<Settings />} />
 
         {/* Accounting */}
         <Route path="/accounting/payables" element={<AccountPayables />} />
@@ -193,7 +210,12 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <Router>
+        <Router
+          future={{
+            v7_startTransition: true,
+            v7_relativeSplatPath: true,
+          }}
+        >
           <AppRoutes />
           <NumPad />
         </Router>

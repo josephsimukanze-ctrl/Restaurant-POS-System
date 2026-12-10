@@ -51,7 +51,7 @@ const C = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const num = (v) => parseFloat(v) || 0;
-const money = (v, d = 2) => `$${num(v).toFixed(d)}`;
+const money = (v, d = 2) => `K${num(v).toFixed(d)}`;
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');

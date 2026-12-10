@@ -337,7 +337,7 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
 
   const selectRef = useRef(null);
   const qtyRef = useRef(null);
-  const firstFieldRef = useRef(form.product_id ? qtyRef : selectRef);
+  const firstFieldRef = form.product_id ? qtyRef : selectRef;
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === String(form.product_id)),

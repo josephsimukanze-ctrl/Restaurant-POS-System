@@ -162,13 +162,13 @@ export default function PaymentVouchers() {
         <td>${r.pv_number}</td><td>${r.payment_date}</td>
         <td style="font-weight:600">${r.payee}</td>
         <td>${r.reason || '—'}</td>
-        <td style="text-align:right;font-weight:700;color:${C.danger}">$${fmt(r.amount)}</td>
+        <td style="text-align:right;font-weight:700;color:${C.danger}">K${fmt(r.amount)}</td>
       </tr>`).join('');
-    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${a4}</style></head><body>
+    openPrint(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>k{a4}</style></head><body>
       ${header('Payment Vouchers', 'Accounting', rangeLabel)}
       <div class="stats" style="grid-template-columns:repeat(2,1fr)">
         <div class="stat"><div class="stat-lbl">Total Vouchers</div><div class="stat-val">${filtered.length}</div></div>
-        <div class="stat"><div class="stat-lbl">Total Amount</div><div class="stat-val" style="color:${C.danger}">$${fmt(totalAmount)}</div></div>
+        <div class="stat"><div class="stat-lbl">Total Amount</div><div class="stat-val" style="color:${C.danger}">K${fmt(totalAmount)}</div></div>
       </div>
       <table><thead><tr><th>PV Number</th><th>Date</th><th>Payee</th><th>Reason</th><th style="text-align:right">Amount</th></tr></thead>
       <tbody>${tRows}</tbody>
@@ -205,7 +205,7 @@ export default function PaymentVouchers() {
         <StatCard
           icon={<MdAttachMoney />}
           label={`Total · ${rangeLabel}`}
-          value={`$${totalAmount.toFixed(2)}`}
+          value={`K${totalAmount.toFixed(2)}`}
           tone="danger"
           sub={`${filtered.length} voucher${filtered.length !== 1 ? 's' : ''}`}
         />
@@ -337,7 +337,7 @@ export default function PaymentVouchers() {
                     {row.reason || '—'}
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 14.5, fontWeight: 700, color: C.danger, textAlign: 'right', fontVariantNumeric: 'tabular-nums', verticalAlign: 'middle' }}>
-                    ${parseFloat(row.amount).toFixed(2)}
+                    K{parseFloat(row.amount).toFixed(2)}
                   </td>
                 </tr>
               ))}
@@ -349,7 +349,7 @@ export default function PaymentVouchers() {
                     {t('Total')} · {filtered.length} voucher{filtered.length !== 1 ? 's' : ''}
                   </td>
                   <td style={{ padding: '14px 16px', fontSize: 15, fontWeight: 800, color: '#F87171', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                    ${totalAmount.toFixed(2)}
+                    K{totalAmount.toFixed(2)}
                   </td>
                 </tr>
               </tfoot>

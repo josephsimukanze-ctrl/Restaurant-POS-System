@@ -76,7 +76,7 @@ const STATUS_DONUT = {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const num = (v) => parseFloat(v) || 0;
 const fmt = (v) => num(v).toFixed(2);
-const money = (v) => `$${fmt(v)}`;
+const money = (v) => `K${fmt(v)}`;
 const axisMoney = (v) => {
   const a = Math.abs(v);
   return `${v < 0 ? '-' : ''}$${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;

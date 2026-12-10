@@ -1,0 +1,1069 @@
+────────────────────────────────────────────────────────────────────────
+Translation Coverage Audit
+────────────────────────────────────────────────────────────────────────
+Total t() keys used in source:  615
+Keys in am:                     153
+Keys in ti:                     135
+
+────────────────────────────────────────────────────────────────────────
+Missing from am (513)
+────────────────────────────────────────────────────────────────────────
+  ✗ "\"From\" date must be on or before the \"To\" date."  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "+ Add Items"  — src/pages/pos/OrderTaking.js
+  ✗ "+ Food & bar charges will be added during stay"  — src/pages/lodge/CheckIn.js
+  ✗ "+ New"  — src/pages/stock/GRN.js
+  ✗ "+XXX XXX XXXX"  — src/pages/lodge/CheckIn.js
+  ✗ "/night"  — src/pages/lodge/FrontDesk.js
+  ✗ "60%+ excellent · 40–60% good · under 40% low"  — src/pages/reports/ProfitReport.js
+  ✗ "AP Payments"  — src/pages/accounting/AccountPayables.js
+  ✗ "Active"  — src/pages/setup/Suppliers.js, src/pages/setup/Users.js
+  ✗ "Active Bar Orders"  — src/pages/bar/BarScreen.js
+  ✗ "Add Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Add Row"  — src/pages/stock/SIV.js
+  ✗ "Add Supplier"  — src/pages/setup/Suppliers.js
+  ✗ "Add User"  — src/pages/setup/Users.js
+  ✗ "Add at least 1 night"  — src/pages/lodge/FrontDesk.js
+  ✗ "Add rooms under Lodge Setup to see them here."  — src/pages/pos/FloorPlan.js
+  ✗ "Add to Order"  — src/pages/pos/OrderTaking.js
+  ✗ "Adding to"  — src/pages/pos/OrderTaking.js
+  ✗ "Additional charge:"  — src/pages/lodge/FrontDesk.js
+  ✗ "After PV expenses"  — src/pages/reports/ProfitReport.js
+  ✗ "All Cashiers"  — src/pages/reports/SalesReport.js
+  ✗ "All Locations"  — src/pages/reports/SalesReport.js
+  ✗ "All drinks ready — waiting for service"  — src/pages/bar/BarScreen.js
+  ✗ "All floors"  — src/pages/lodge/FrontDesk.js
+  ✗ "All items ready — waiting for service"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "All rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "All time"  — src/pages/accounting/CashReceipts.js
+  ✗ "All types"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Already Ordered"  — src/pages/pos/OrderTaking.js
+  ✗ "Already Paid"  — src/pages/lodge/CheckOut.js
+  ✗ "Amount ($) *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Amount Paid"  — src/pages/lodge/FrontDesk.js
+  ✗ "Any payment notes..."  — src/pages/pos/Payment.js
+  ✗ "Auto-generated from Cash Receipts, Payment Vouchers & AP Payments"  — src/pages/accounting/CashBook.js
+  ✗ "Auto-refresh"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Available"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "Avg / night"  — src/pages/Dashboard.js
+  ✗ "Avg order"  — src/pages/Dashboard.js
+  ✗ "Back to Front Desk"  — src/pages/lodge/CheckIn.js
+  ✗ "Back to POS"  — src/pages/pos/Payment.js
+  ✗ "Back to bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Back to billing"  — src/pages/pos/Payment.js
+  ✗ "Back to cart"  — src/pages/pos/OrderTaking.js
+  ✗ "Balance Due"  — src/pages/lodge/CheckOut.js
+  ✗ "Balance after check-in"  — src/pages/lodge/CheckIn.js
+  ✗ "Balance after:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Bar only"  — src/pages/pos/OrderTaking.js
+  ✗ "Bar — collect when ready"  — src/pages/pos/OrderTaking.js
+  ✗ "Best"  — src/pages/reports/SalesReport.js
+  ✗ "Best day"  — src/pages/Dashboard.js
+  ✗ "Best month"  — src/pages/Dashboard.js
+  ✗ "Best week"  — src/pages/Dashboard.js
+  ✗ "Bill"  — src/pages/lodge/FrontDesk.js
+  ✗ "Bill Summary"  — src/pages/lodge/CheckOut.js
+  ✗ "Bill fully paid — ready to check out"  — src/pages/lodge/CheckOut.js
+  ✗ "Bill not found"  — src/pages/lodge/CheckOut.js
+  ✗ "Booking Summary"  — src/pages/lodge/CheckIn.js
+  ✗ "Bookings"  — src/pages/Dashboard.js
+  ✗ "By Item"  — src/pages/reports/SalesReport.js
+  ✗ "COGS"  — src/pages/reports/ProfitReport.js
+  ✗ "Cancel Order"  — src/pages/pos/FloorPlan.js
+  ✗ "Cancelling..."  — src/pages/pos/FloorPlan.js
+  ✗ "Cash Diff"  — src/pages/reports/ProfitReport.js
+  ✗ "Cash In"  — src/pages/accounting/CashBook.js
+  ✗ "Cash Out"  — src/pages/accounting/CashBook.js
+  ✗ "Cash paid out to suppliers and vendors"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Cashier"  — src/pages/pos/ZReport.js, src/pages/reports/SalesReport.js
+  ✗ "Change"  — src/pages/pos/Payment.js
+  ✗ "Change due"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Check out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Check your connection and try again, or go back to the Front Desk."  — src/pages/lodge/CheckOut.js
+  ✗ "Check-In Date *"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-Out Date *"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-in date is required"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-in is locked to today"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-out date is required"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-out failed"  — src/pages/lodge/CheckOut.js
+  ✗ "Check-out must be after check-in"  — src/pages/lodge/CheckIn.js
+  ✗ "Checked-in guest"  — src/pages/pos/FloorPlan.js
+  ✗ "Checking In..."  — src/pages/lodge/CheckIn.js
+  ✗ "Checking existing order..."  — src/pages/pos/OrderTaking.js
+  ✗ "Checking for new orders every 30 seconds"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Clear filters"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Click a column to sort, a row to see its breakdown"  — src/pages/reports/SalesReport.js
+  ✗ "Click to check in"  — src/pages/lodge/FrontDesk.js
+  ✗ "Closed"  — src/pages/reports/SalesReport.js
+  ✗ "Collect"  — src/pages/lodge/CheckOut.js
+  ✗ "Collect the remaining"  — src/pages/lodge/CheckOut.js
+  ✗ "Combined"  — src/pages/Dashboard.js
+  ✗ "Confirm Cancel"  — src/pages/pos/FloorPlan.js
+  ✗ "Confirm Check Out"  — src/pages/lodge/CheckOut.js
+  ✗ "Confirm Extension"  — src/pages/lodge/FrontDesk.js
+  ✗ "Confirm Payment"  — src/pages/pos/Payment.js
+  ✗ "Cooking"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Couldn't load account payables."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load department data. Check your connection and try another range."  — src/pages/Dashboard.js
+  ✗ "Couldn't load item sales."  — src/pages/reports/SalesReport.js
+  ✗ "Couldn't load payments."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load rooms."  — src/pages/lodge/CheckIn.js
+  ✗ "Couldn't load the profit report."  — src/pages/reports/ProfitReport.js
+  ✗ "Couldn't load this bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Couldn't load this supplier."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load transactions."  — src/pages/reports/SalesReport.js
+  ✗ "Couldn't mark the item ready. Please try again."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Current Balance"  — src/pages/accounting/CashBook.js
+  ✗ "Current checkout:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Custom Range"  — src/pages/Dashboard.js
+  ✗ "Custom range"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Customize your order"  — src/pages/pos/OrderTaking.js
+  ✗ "DUE TODAY"  — src/pages/lodge/FrontDesk.js
+  ✗ "Daily average"  — src/pages/Dashboard.js
+  ✗ "Date range"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Dates"  — src/pages/lodge/CheckOut.js
+  ✗ "Day"  — src/pages/lodge/FrontDesk.js
+  ✗ "Decrease quantity"  — src/pages/pos/OrderTaking.js
+  ✗ "Departures"  — src/pages/lodge/FrontDesk.js
+  ✗ "Description"  — src/pages/accounting/CashBook.js
+  ✗ "Dismiss"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Done"  — src/pages/pos/OrderTaking.js
+  ✗ "Due out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Due out today"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "Edit Cash Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Edit Supplier"  — src/pages/setup/Suppliers.js
+  ✗ "Edit User"  — src/pages/setup/Users.js
+  ✗ "End-of-shift sales summary"  — src/pages/pos/ZReport.js
+  ✗ "Enter manager password"  — src/pages/pos/FloorPlan.js
+  ✗ "Error checking in"  — src/pages/lodge/CheckIn.js
+  ✗ "Error placing order"  — src/pages/pos/OrderTaking.js
+  ✗ "Existing"  — src/pages/pos/OrderTaking.js
+  ✗ "Existing total"  — src/pages/pos/OrderTaking.js
+  ✗ "Export CSV"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Extend"  — src/pages/lodge/FrontDesk.js
+  ✗ "Extend Stay"  — src/pages/lodge/FrontDesk.js
+  ✗ "Extra Nights to Add *"  — src/pages/lodge/FrontDesk.js
+  ✗ "FULLY TENDERED"  — src/pages/pos/Payment.js
+  ✗ "Failed to extend stay"  — src/pages/lodge/FrontDesk.js
+  ✗ "Failed to load orders"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Finish Check Out"  — src/pages/lodge/CheckOut.js
+  ✗ "Finish without payment"  — src/pages/lodge/CheckIn.js
+  ✗ "First Name *"  — src/pages/setup/Users.js
+  ✗ "Floor"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Food"  — src/pages/lodge/CheckOut.js
+  ✗ "From"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Full Access (All Pages)"  — src/pages/setup/Users.js
+  ✗ "Full name"  — src/pages/lodge/CheckIn.js
+  ✗ "Full screen"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "GRN #"  — src/pages/accounting/AccountPayables.js
+  ✗ "Get started by adding your first room type."  — src/pages/lodge/FrontDesk.js
+  ✗ "Good day"  — src/pages/Dashboard.js
+  ✗ "Goods Received Notes"  — src/pages/stock/GRN.js
+  ✗ "Gross Profit"  — src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Group by floor"  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Guest Name *"  — src/pages/lodge/CheckIn.js
+  ✗ "Guest checked in"  — src/pages/lodge/CheckIn.js
+  ✗ "Guest checked out"  — src/pages/lodge/CheckOut.js
+  ✗ "Guest details couldn't be loaded, so occupied rooms may not show who is staying."  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest details unavailable"  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest name is required"  — src/pages/lodge/CheckIn.js
+  ✗ "ID / Passport Number"  — src/pages/lodge/CheckIn.js
+  ✗ "In house now"  — src/pages/Dashboard.js
+  ✗ "Inactive"  — src/pages/setup/Suppliers.js, src/pages/setup/Users.js
+  ✗ "Increase quantity"  — src/pages/pos/OrderTaking.js
+  ✗ "Ingredient *"  — src/pages/stock/SIV.js
+  ✗ "Ingredient Cost"  — src/pages/reports/ProfitReport.js
+  ✗ "Insufficient bar product stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Insufficient stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Insufficient stock for"  — src/pages/pos/OrderTaking.js
+  ✗ "Invalid order"  — src/pages/pos/Payment.js
+  ✗ "Invalid order reference"  — src/pages/pos/Payment.js
+  ✗ "Invalid payment amount"  — src/pages/pos/Payment.js
+  ✗ "Invalid tendered amount"  — src/pages/pos/Payment.js
+  ✗ "Issue To"  — src/pages/stock/SIV.js
+  ✗ "Item removed"  — src/pages/pos/OrderTaking.js
+  ✗ "Items ready"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Items to cook"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Kitchen only"  — src/pages/pos/OrderTaking.js
+  ✗ "Kitchen — collect when ready"  — src/pages/pos/OrderTaking.js
+  ✗ "Kitchen, Bar & Lodge"  — src/pages/Dashboard.js
+  ✗ "Last Name"  — src/pages/setup/Users.js
+  ✗ "Late after"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Leaving"  — src/pages/lodge/CheckOut.js
+  ✗ "Live floor view — click a table to start or view an order"  — src/pages/pos/FloorPlan.js
+  ✗ "Loading bill…"  — src/pages/lodge/CheckOut.js
+  ✗ "Loading floor plan..."  — src/pages/pos/FloorPlan.js
+  ✗ "Loading menu..."  — src/pages/pos/OrderTaking.js
+  ✗ "Loading orders..."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Loading orders…"  — src/pages/bar/BarScreen.js
+  ✗ "Loading payment details..."  — src/pages/pos/Payment.js
+  ✗ "Loading rooms..."  — src/pages/pos/FloorPlan.js
+  ✗ "Loading rooms…"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Location"  — src/pages/reports/SalesReport.js
+  ✗ "Lodge Rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "Lodge room overview — check availability and room service"  — src/pages/pos/FloorPlan.js
+  ✗ "Lodge — Revenue by Room Type"  — src/pages/Dashboard.js
+  ✗ "Long stay"  — src/pages/lodge/CheckIn.js
+  ✗ "Longest wait"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Maintenance"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Manager Password *"  — src/pages/pos/FloorPlan.js
+  ✗ "Margin"  — src/pages/reports/ProfitReport.js
+  ✗ "Mark All Ready"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js
+  ✗ "Menu"  — src/pages/pos/OrderTaking.js
+  ✗ "Method"  — src/pages/lodge/FrontDesk.js
+  ✗ "NEW"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Name *"  — src/pages/setup/Suppliers.js
+  ✗ "Net Margin"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Margin Trend"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Profit"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Revenue"  — src/pages/pos/ZReport.js
+  ✗ "New Cash Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "New Items"  — src/pages/pos/OrderTaking.js
+  ✗ "New Password"  — src/pages/setup/Users.js
+  ✗ "New Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "New Room Service"  — src/pages/pos/FloorPlan.js
+  ✗ "New SIV"  — src/pages/stock/SIV.js
+  ✗ "New Total"  — src/pages/pos/OrderTaking.js
+  ✗ "New Voucher"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "New checkout:"  — src/pages/lodge/FrontDesk.js
+  ✗ "New drink orders will appear here automatically"  — src/pages/bar/BarScreen.js
+  ✗ "New items"  — src/pages/pos/OrderTaking.js
+  ✗ "New order sound"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "New orders will appear here automatically"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "New total:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Next"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Nights"  — src/pages/Dashboard.js, src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "No GRNs for selected date range"  — src/pages/stock/GRN.js
+  ✗ "No GRNs yet"  — src/pages/accounting/AccountPayables.js
+  ✗ "No Image"  — src/pages/pos/OrderTaking.js
+  ✗ "No Purchases"  — src/pages/accounting/AccountPayables.js
+  ✗ "No SIVs for selected date range"  — src/pages/stock/SIV.js
+  ✗ "No active bar orders"  — src/pages/bar/BarScreen.js
+  ✗ "No active orders"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "No available rooms. Check the lodge setup."  — src/pages/lodge/CheckIn.js
+  ✗ "No bar sales in this period"  — src/pages/Dashboard.js
+  ✗ "No data in this period"  — src/pages/reports/ProfitReport.js
+  ✗ "No finished orders waiting for service"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "No items added yet. Tap a menu item to add."  — src/pages/pos/OrderTaking.js
+  ✗ "No items found"  — src/pages/pos/OrderTaking.js
+  ✗ "No items match your search."  — src/pages/reports/SalesReport.js
+  ✗ "No items sold in this period."  — src/pages/reports/SalesReport.js
+  ✗ "No kitchen sales in this period"  — src/pages/Dashboard.js
+  ✗ "No outstanding balances"  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments for selected period"  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments match your search."  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments yet"  — src/pages/accounting/AccountPayables.js
+  ✗ "No receipts in this date range"  — src/pages/accounting/CashReceipts.js
+  ✗ "No receipts match your search"  — src/pages/accounting/CashReceipts.js
+  ✗ "No room bookings in this period"  — src/pages/Dashboard.js
+  ✗ "No rooms found"  — src/pages/pos/FloorPlan.js
+  ✗ "No rooms match this filter"  — src/pages/lodge/FrontDesk.js
+  ✗ "No rooms match your search or filter."  — src/pages/pos/FloorPlan.js
+  ✗ "No rooms of this type are available."  — src/pages/lodge/CheckIn.js
+  ✗ "No rooms set up yet"  — src/pages/lodge/FrontDesk.js
+  ✗ "No sales data for this range"  — src/pages/Dashboard.js
+  ✗ "No sales in this period"  — src/pages/Dashboard.js
+  ✗ "No suppliers found"  — src/pages/accounting/AccountPayables.js, src/pages/setup/Suppliers.js
+  ✗ "No suppliers match your search."  — src/pages/accounting/AccountPayables.js
+  ✗ "No tables set up yet"  — src/pages/pos/FloorPlan.js
+  ✗ "No transactions found."  — src/pages/reports/SalesReport.js
+  ✗ "No transactions match your search."  — src/pages/reports/SalesReport.js
+  ✗ "No type"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "No users found"  — src/pages/setup/Users.js
+  ✗ "No vouchers in this date range"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "No vouchers match your search"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Not available"  — src/pages/lodge/FrontDesk.js
+  ✗ "Notes (optional)"  — src/pages/pos/Payment.js
+  ✗ "Nothing left to cook — nice work!"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "OB + In − Out"  — src/pages/accounting/CashBook.js
+  ✗ "Occupancy"  — src/pages/lodge/FrontDesk.js
+  ✗ "Occupied"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Offline"  — src/pages/bar/BarScreen.js
+  ✗ "Open bill"  — src/pages/lodge/CheckIn.js
+  ✗ "Opening Balance"  — src/pages/accounting/CashBook.js
+  ✗ "Optional"  — src/pages/accounting/CashReceipts.js, src/pages/lodge/CheckOut.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Order"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Order #"  — src/pages/reports/SalesReport.js
+  ✗ "Order Sent!"  — src/pages/pos/OrderTaking.js
+  ✗ "Order item"  — src/pages/pos/OrderTaking.js
+  ✗ "Order not found"  — src/pages/pos/Payment.js
+  ✗ "Order sent"  — src/pages/pos/OrderTaking.js
+  ✗ "Orders"  — src/pages/Dashboard.js
+  ✗ "Orders arrive instantly"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Orders may be out of date"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Other items"  — src/pages/pos/OrderTaking.js
+  ✗ "Out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Out of stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Out:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Outstanding Balance:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Overdue"  — src/pages/lodge/FrontDesk.js
+  ✗ "Overdue by"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "PAYMENT INCOMPLETE"  — src/pages/pos/Payment.js
+  ✗ "PV Expenses"  — src/pages/reports/ProfitReport.js
+  ✗ "Paid at check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "Paid by Supplier"  — src/pages/accounting/AccountPayables.js
+  ✗ "Partial"  — src/pages/accounting/AccountPayables.js
+  ✗ "Pay Now"  — src/pages/pos/OrderTaking.js
+  ✗ "Paying now"  — src/pages/lodge/CheckIn.js
+  ✗ "Paying now:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Payment"  — src/pages/pos/Payment.js
+  ✗ "Payment (optional)"  — src/pages/lodge/FrontDesk.js
+  ✗ "Payment Methods"  — src/pages/lodge/CheckOut.js, src/pages/pos/Payment.js
+  ✗ "Payment Status"  — src/pages/pos/Payment.js
+  ✗ "Payment at Check-In"  — src/pages/lodge/CheckIn.js
+  ✗ "Payment completed successfully"  — src/pages/pos/Payment.js
+  ✗ "Payment deleted"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payment failed. Please try again."  — src/pages/pos/Payment.js
+  ✗ "Payment recorded. Finish the check-out below — the guest will not be charged again."  — src/pages/lodge/CheckOut.js
+  ✗ "Payment will be applied to oldest unpaid GRNs first (FIFO)"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments Made"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments Trend"  — src/pages/accounting/AccountPayables.js
+  ✗ "Peak"  — src/pages/reports/SalesReport.js
+  ✗ "Permissions"  — src/pages/setup/Users.js
+  ✗ "Pick a longer range to see the trend"  — src/pages/accounting/AccountPayables.js
+  ✗ "Please add items to the order"  — src/pages/pos/OrderTaking.js
+  ✗ "Please check item quantities"  — src/pages/pos/OrderTaking.js
+  ✗ "Please check your payment methods and amounts"  — src/pages/pos/Payment.js
+  ✗ "Please double-check the check-out date."  — src/pages/lodge/CheckIn.js
+  ✗ "Please select a payment method"  — src/pages/pos/Payment.js
+  ✗ "Please select a room"  — src/pages/lodge/CheckIn.js
+  ✗ "Please select a room booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Please select an option for"  — src/pages/pos/OrderTaking.js
+  ✗ "Please verify the payment details before confirming."  — src/pages/pos/Payment.js
+  ✗ "Point of Sale"  — src/pages/pos/FloorPlan.js
+  ✗ "Previous"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Print Z-Report"  — src/pages/pos/ZReport.js
+  ✗ "Processing..."  — src/pages/lodge/CheckOut.js, src/pages/pos/Payment.js
+  ✗ "Purchases (GRN) — oldest first"  — src/pages/accounting/AccountPayables.js
+  ✗ "Qty to Issue *"  — src/pages/stock/SIV.js
+  ✗ "Quick stay"  — src/pages/lodge/CheckIn.js
+  ✗ "ROOM BOOKING"  — src/pages/pos/OrderTaking.js
+  ✗ "Rate"  — src/pages/pos/FloorPlan.js
+  ✗ "Rate Per Night"  — src/pages/lodge/CheckIn.js
+  ✗ "Rate/night"  — src/pages/lodge/CheckIn.js
+  ✗ "Reason for cancellation *"  — src/pages/pos/FloorPlan.js
+  ✗ "Receipt Date *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Receipts"  — src/pages/accounting/CashReceipts.js
+  ✗ "Record Payment"  — src/pages/accounting/AccountPayables.js
+  ✗ "Record incoming cash — table sales, room revenue, other sources"  — src/pages/accounting/CashReceipts.js
+  ✗ "Reference"  — src/pages/accounting/CashBook.js
+  ✗ "Refreshing..."  — src/pages/pos/FloorPlan.js
+  ✗ "Refreshing…"  — src/pages/lodge/FrontDesk.js
+  ✗ "Register a guest and assign an available room"  — src/pages/lodge/CheckIn.js
+  ✗ "Remove"  — src/pages/pos/OrderTaking.js
+  ✗ "Report Date"  — src/pages/pos/ZReport.js
+  ✗ "Required"  — src/pages/pos/OrderTaking.js
+  ✗ "Reserved"  — src/pages/pos/FloorPlan.js
+  ✗ "Reset Today"  — src/pages/reports/SalesReport.js
+  ✗ "Retry"  — src/pages/accounting/AccountPayables.js, src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js (+7)
+  ✗ "Retry payment"  — src/pages/lodge/CheckIn.js
+  ✗ "Revenue Split"  — src/pages/Dashboard.js
+  ✗ "Revenue Trend"  — src/pages/reports/SalesReport.js
+  ✗ "Revenue by Category"  — src/pages/reports/SalesReport.js
+  ✗ "Revenue by Department"  — src/pages/Dashboard.js
+  ✗ "Revenue vs Cost vs Profit"  — src/pages/reports/ProfitReport.js
+  ✗ "Revenue, cost, and net profit by day"  — src/pages/reports/ProfitReport.js
+  ✗ "Reversed"  — src/pages/reports/SalesReport.js
+  ✗ "Right-click occupied table to cancel order"  — src/pages/pos/FloorPlan.js
+  ✗ "Role"  — src/pages/pos/ZReport.js, src/pages/setup/Users.js
+  ✗ "Room"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/lodge/CheckIn.js (+5)
+  ✗ "Room Charge"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Room Service"  — src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "Room charges aren't time-stamped, so Lodge is shown in the cards only."  — src/pages/Dashboard.js
+  ✗ "Room service"  — src/pages/Dashboard.js
+  ✗ "Room service order"  — src/pages/pos/FloorPlan.js
+  ✗ "Room type"  — src/pages/lodge/FrontDesk.js
+  ✗ "Room type not assigned"  — src/pages/pos/FloorPlan.js
+  ✗ "Rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "SIV deleted"  — src/pages/stock/SIV.js
+  ✗ "SIV updated"  — src/pages/stock/SIV.js
+  ✗ "Sales Transactions"  — src/pages/reports/SalesReport.js
+  ✗ "Sales Trend"  — src/pages/Dashboard.js
+  ✗ "Sales by Cashier"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Hour"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Hour — Kitchen & Bar"  — src/pages/Dashboard.js
+  ✗ "Sales by Item"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Weekday"  — src/pages/reports/SalesReport.js
+  ✗ "Sales for this range aren't available yet."  — src/pages/Dashboard.js
+  ✗ "Save Changes"  — src/pages/accounting/AccountPayables.js
+  ✗ "Saving…"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Search item or category…"  — src/pages/reports/SalesReport.js
+  ✗ "Search menu"  — src/pages/pos/OrderTaking.js
+  ✗ "Search menu..."  — src/pages/pos/OrderTaking.js
+  ✗ "Search order, table, guest, cashier…"  — src/pages/reports/SalesReport.js
+  ✗ "Search payee, reason or PV #…"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Search room, guest or type…"  — src/pages/lodge/FrontDesk.js
+  ✗ "Search rooms..."  — src/pages/pos/FloorPlan.js
+  ✗ "Search source or CR number..."  — src/pages/accounting/CashReceipts.js
+  ✗ "Search supplier, ref or description…"  — src/pages/accounting/AccountPayables.js
+  ✗ "Search supplier..."  — src/pages/accounting/AccountPayables.js
+  ✗ "Search suppliers..."  — src/pages/setup/Suppliers.js
+  ✗ "Search users..."  — src/pages/setup/Users.js
+  ✗ "Select a checked-in booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Select a room booking to send this order"  — src/pages/pos/OrderTaking.js
+  ✗ "Select room booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Send"  — src/pages/pos/OrderTaking.js
+  ✗ "Send Order"  — src/pages/pos/OrderTaking.js
+  ✗ "Send all"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Kitchen"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Kitchen & Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Sending..."  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Kitchen"  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Kitchen & Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Set Up Rooms"  — src/pages/lodge/FrontDesk.js
+  ✗ "Set Up Tables"  — src/pages/pos/FloorPlan.js
+  ✗ "Show all"  — src/pages/lodge/FrontDesk.js
+  ✗ "Show fewer"  — src/pages/lodge/FrontDesk.js
+  ✗ "Showing"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Some figures couldn't be loaded"  — src/pages/Dashboard.js
+  ✗ "Sound off"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Sound on"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Source *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Special Instructions"  — src/pages/pos/OrderTaking.js
+  ✗ "Special requests..."  — src/pages/lodge/CheckIn.js
+  ✗ "Stay"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Stay extended by"  — src/pages/lodge/FrontDesk.js
+  ✗ "Stay extended, but the payment was not recorded. Add it from the bill."  — src/pages/lodge/FrontDesk.js
+  ✗ "Still to collect"  — src/pages/lodge/CheckOut.js
+  ✗ "Stock Variance"  — src/pages/reports/ProfitReport.js
+  ✗ "Store Available"  — src/pages/stock/SIV.js
+  ✗ "Store Issue Vouchers (SIV)"  — src/pages/stock/SIV.js
+  ✗ "Supplier"  — src/pages/stock/GRN.js
+  ✗ "Supplier Status"  — src/pages/accounting/AccountPayables.js
+  ✗ "Supplier account breakdown"  — src/pages/accounting/AccountPayables.js
+  ✗ "Supplier name"  — src/pages/setup/Suppliers.js
+  ✗ "Table"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Table vs Room Revenue"  — src/pages/reports/SalesReport.js
+  ✗ "Take Away"  — src/pages/pos/Payment.js
+  ✗ "Tap items to add more."  — src/pages/pos/OrderTaking.js
+  ✗ "Tendered"  — src/pages/lodge/CheckOut.js
+  ✗ "That room could not be found. Please choose a room."  — src/pages/lodge/CheckIn.js
+  ✗ "The payment could not be recorded."  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "The payment wasn't recorded yet. You can retry it below, or finish and add it from the bill."  — src/pages/lodge/CheckIn.js
+  ✗ "The server did not return an order ID"  — src/pages/pos/OrderTaking.js
+  ✗ "This bar product is out of stock"  — src/pages/pos/OrderTaking.js
+  ✗ "This is more than the additional charge"  — src/pages/lodge/FrontDesk.js
+  ✗ "This will reverse all stock movements"  — src/pages/stock/SIV.js
+  ✗ "Time"  — src/pages/reports/SalesReport.js
+  ✗ "To"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Top 10 Items — Revenue vs Profit"  — src/pages/reports/SalesReport.js
+  ✗ "Top Bar Items"  — src/pages/Dashboard.js
+  ✗ "Top Kitchen Items"  — src/pages/Dashboard.js
+  ✗ "Total Due"  — src/pages/pos/Payment.js
+  ✗ "Total In (CR)"  — src/pages/accounting/CashBook.js
+  ✗ "Total Orders"  — src/pages/pos/ZReport.js
+  ✗ "Total Out (PV+AP)"  — src/pages/accounting/CashBook.js
+  ✗ "Total Paid:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Total Purchases:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Total Revenue"  — src/pages/reports/ProfitReport.js
+  ✗ "Total Rooms"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Total Tables"  — src/pages/pos/FloorPlan.js
+  ✗ "Total Tendered"  — src/pages/pos/Payment.js
+  ✗ "Total charges"  — src/pages/lodge/CheckOut.js
+  ✗ "Total tendered is less than balance due"  — src/pages/lodge/CheckOut.js
+  ✗ "Total tendered is less than the bill"  — src/pages/pos/Payment.js
+  ✗ "Transactions"  — src/pages/accounting/CashBook.js, src/pages/reports/SalesReport.js
+  ✗ "Try a different filter to see rooms."  — src/pages/lodge/FrontDesk.js
+  ✗ "Type"  — src/pages/accounting/CashBook.js, src/pages/reports/SalesReport.js
+  ✗ "Unable to load order"  — src/pages/pos/Payment.js
+  ✗ "Unpaid"  — src/pages/accounting/AccountPayables.js
+  ✗ "Update Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Update SIV"  — src/pages/stock/SIV.js
+  ✗ "Update User"  — src/pages/setup/Users.js
+  ✗ "User created"  — src/pages/setup/Users.js
+  ✗ "User updated"  — src/pages/setup/Users.js
+  ✗ "Username *"  — src/pages/setup/Users.js
+  ✗ "View Bill"  — src/pages/pos/OrderTaking.js
+  ✗ "View and filter completed sales transactions"  — src/pages/reports/SalesReport.js
+  ✗ "View full bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Voided"  — src/pages/pos/OrderTaking.js
+  ✗ "Voids"  — src/pages/pos/ZReport.js
+  ✗ "Vouchers"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "What you owe suppliers, and what you have paid"  — src/pages/accounting/AccountPayables.js
+  ✗ "Where the money goes"  — src/pages/reports/ProfitReport.js
+  ✗ "Who You Owe Most"  — src/pages/accounting/AccountPayables.js
+  ✗ "You'll be signed out after check-in."  — src/pages/lodge/CheckIn.js
+  ✗ "adding items"  — src/pages/pos/OrderTaking.js
+  ✗ "available"  — src/pages/lodge/FrontDesk.js
+  ✗ "before the booked check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "cooking"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "day"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "days"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js, src/pages/reports/ProfitReport.js
+  ✗ "e.g. Customer left, wrong order..."  — src/pages/pos/FloorPlan.js
+  ✗ "e.g. Table Sales, Room Revenue, Other"  — src/pages/accounting/CashReceipts.js
+  ✗ "each"  — src/pages/pos/OrderTaking.js
+  ✗ "entries"  — src/pages/accounting/CashBook.js
+  ✗ "filtered"  — src/pages/accounting/AccountPayables.js, src/pages/reports/SalesReport.js
+  ✗ "is no longer available. Please choose another room."  — src/pages/lodge/CheckIn.js
+  ✗ "item(s) are still in the cart and have not been sent."  — src/pages/pos/OrderTaking.js
+  ✗ "item(s) could not be marked ready. Please try again."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "items"  — src/pages/pos/OrderTaking.js
+  ✗ "maintenance"  — src/pages/lodge/FrontDesk.js
+  ✗ "modifier(s)"  — src/pages/pos/OrderTaking.js
+  ✗ "modifiers"  — src/pages/pos/OrderTaking.js
+  ✗ "night"  — src/pages/lodge/CheckIn.js
+  ✗ "night(s)"  — src/pages/lodge/FrontDesk.js
+  ✗ "nights"  — src/pages/Dashboard.js, src/pages/lodge/CheckIn.js
+  ✗ "occupied"  — src/pages/lodge/FrontDesk.js
+  ✗ "of"  — src/pages/accounting/AccountPayables.js, src/pages/bar/BarScreen.js, src/pages/lodge/FrontDesk.js (+2)
+  ✗ "or send one department now"  — src/pages/pos/OrderTaking.js
+  ✗ "overdue"  — src/pages/lodge/FrontDesk.js
+  ✗ "ready"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js
+  ✗ "room"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms in service"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms registered"  — src/pages/pos/FloorPlan.js
+  ✗ "seats"  — src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "to enable check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "today"  — src/pages/lodge/FrontDesk.js
+  ✗ "— Select supplier —"  — src/pages/stock/GRN.js
+  ✗ "— Select —"  — src/pages/stock/SIV.js
+
+────────────────────────────────────────────────────────────────────────
+Missing from ti (530)
+────────────────────────────────────────────────────────────────────────
+  ✗ "\"From\" date must be on or before the \"To\" date."  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "+ Add Items"  — src/pages/pos/OrderTaking.js
+  ✗ "+ Food & bar charges will be added during stay"  — src/pages/lodge/CheckIn.js
+  ✗ "+ New"  — src/pages/stock/GRN.js
+  ✗ "+XXX XXX XXXX"  — src/pages/lodge/CheckIn.js
+  ✗ "/night"  — src/pages/lodge/FrontDesk.js
+  ✗ "60%+ excellent · 40–60% good · under 40% low"  — src/pages/reports/ProfitReport.js
+  ✗ "AP Payments"  — src/pages/accounting/AccountPayables.js
+  ✗ "Active"  — src/pages/setup/Suppliers.js, src/pages/setup/Users.js
+  ✗ "Active Bar Orders"  — src/pages/bar/BarScreen.js
+  ✗ "Add Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Add Row"  — src/pages/stock/SIV.js
+  ✗ "Add Supplier"  — src/pages/setup/Suppliers.js
+  ✗ "Add User"  — src/pages/setup/Users.js
+  ✗ "Add at least 1 night"  — src/pages/lodge/FrontDesk.js
+  ✗ "Add rooms under Lodge Setup to see them here."  — src/pages/pos/FloorPlan.js
+  ✗ "Add to Order"  — src/pages/pos/OrderTaking.js
+  ✗ "Adding to"  — src/pages/pos/OrderTaking.js
+  ✗ "Additional charge:"  — src/pages/lodge/FrontDesk.js
+  ✗ "After PV expenses"  — src/pages/reports/ProfitReport.js
+  ✗ "All Cashiers"  — src/pages/reports/SalesReport.js
+  ✗ "All Locations"  — src/pages/reports/SalesReport.js
+  ✗ "All drinks ready — waiting for service"  — src/pages/bar/BarScreen.js
+  ✗ "All floors"  — src/pages/lodge/FrontDesk.js
+  ✗ "All items ready — waiting for service"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "All rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "All stock levels are healthy"  — src/pages/Dashboard.js
+  ✗ "All time"  — src/pages/accounting/CashReceipts.js
+  ✗ "All types"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Already Ordered"  — src/pages/pos/OrderTaking.js
+  ✗ "Already Paid"  — src/pages/lodge/CheckOut.js
+  ✗ "Amount ($) *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Amount Paid"  — src/pages/lodge/FrontDesk.js
+  ✗ "Any payment notes..."  — src/pages/pos/Payment.js
+  ✗ "Auto-generated from Cash Receipts, Payment Vouchers & AP Payments"  — src/pages/accounting/CashBook.js
+  ✗ "Auto-refresh"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Available"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "Avg / night"  — src/pages/Dashboard.js
+  ✗ "Avg order"  — src/pages/Dashboard.js
+  ✗ "Back to Front Desk"  — src/pages/lodge/CheckIn.js
+  ✗ "Back to POS"  — src/pages/pos/Payment.js
+  ✗ "Back to bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Back to billing"  — src/pages/pos/Payment.js
+  ✗ "Back to cart"  — src/pages/pos/OrderTaking.js
+  ✗ "Balance Due"  — src/pages/lodge/CheckOut.js
+  ✗ "Balance after check-in"  — src/pages/lodge/CheckIn.js
+  ✗ "Balance after:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Bar only"  — src/pages/pos/OrderTaking.js
+  ✗ "Bar — collect when ready"  — src/pages/pos/OrderTaking.js
+  ✗ "Best"  — src/pages/reports/SalesReport.js
+  ✗ "Best day"  — src/pages/Dashboard.js
+  ✗ "Best month"  — src/pages/Dashboard.js
+  ✗ "Best week"  — src/pages/Dashboard.js
+  ✗ "Bill"  — src/pages/lodge/FrontDesk.js
+  ✗ "Bill Summary"  — src/pages/lodge/CheckOut.js
+  ✗ "Bill fully paid — ready to check out"  — src/pages/lodge/CheckOut.js
+  ✗ "Bill not found"  — src/pages/lodge/CheckOut.js
+  ✗ "Booking Summary"  — src/pages/lodge/CheckIn.js
+  ✗ "Bookings"  — src/pages/Dashboard.js
+  ✗ "By Item"  — src/pages/reports/SalesReport.js
+  ✗ "COGS"  — src/pages/reports/ProfitReport.js
+  ✗ "Cancel Order"  — src/pages/pos/FloorPlan.js
+  ✗ "Cancelling..."  — src/pages/pos/FloorPlan.js
+  ✗ "Cash Diff"  — src/pages/reports/ProfitReport.js
+  ✗ "Cash In"  — src/pages/accounting/CashBook.js
+  ✗ "Cash Out"  — src/pages/accounting/CashBook.js
+  ✗ "Cash paid out to suppliers and vendors"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Cashier"  — src/pages/pos/ZReport.js, src/pages/reports/SalesReport.js
+  ✗ "Change"  — src/pages/pos/Payment.js
+  ✗ "Change due"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Check out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Check your connection and try again, or go back to the Front Desk."  — src/pages/lodge/CheckOut.js
+  ✗ "Check-In Date *"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-Out Date *"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-in date is required"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-in is locked to today"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-out date is required"  — src/pages/lodge/CheckIn.js
+  ✗ "Check-out failed"  — src/pages/lodge/CheckOut.js
+  ✗ "Check-out must be after check-in"  — src/pages/lodge/CheckIn.js
+  ✗ "Checked-in guest"  — src/pages/pos/FloorPlan.js
+  ✗ "Checking In..."  — src/pages/lodge/CheckIn.js
+  ✗ "Checking existing order..."  — src/pages/pos/OrderTaking.js
+  ✗ "Checking for new orders every 30 seconds"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Clear filters"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Click a column to sort, a row to see its breakdown"  — src/pages/reports/SalesReport.js
+  ✗ "Click to check in"  — src/pages/lodge/FrontDesk.js
+  ✗ "Closed"  — src/pages/reports/SalesReport.js
+  ✗ "Collect"  — src/pages/lodge/CheckOut.js
+  ✗ "Collect the remaining"  — src/pages/lodge/CheckOut.js
+  ✗ "Combined"  — src/pages/Dashboard.js
+  ✗ "Confirm Cancel"  — src/pages/pos/FloorPlan.js
+  ✗ "Confirm Check Out"  — src/pages/lodge/CheckOut.js
+  ✗ "Confirm Extension"  — src/pages/lodge/FrontDesk.js
+  ✗ "Confirm Payment"  — src/pages/pos/Payment.js
+  ✗ "Cooking"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Couldn't load account payables."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load department data. Check your connection and try another range."  — src/pages/Dashboard.js
+  ✗ "Couldn't load item sales."  — src/pages/reports/SalesReport.js
+  ✗ "Couldn't load payments."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load rooms."  — src/pages/lodge/CheckIn.js
+  ✗ "Couldn't load the profit report."  — src/pages/reports/ProfitReport.js
+  ✗ "Couldn't load this bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Couldn't load this supplier."  — src/pages/accounting/AccountPayables.js
+  ✗ "Couldn't load transactions."  — src/pages/reports/SalesReport.js
+  ✗ "Couldn't mark the item ready. Please try again."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Current Balance"  — src/pages/accounting/CashBook.js
+  ✗ "Current checkout:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Custom Range"  — src/pages/Dashboard.js
+  ✗ "Custom range"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Customize your order"  — src/pages/pos/OrderTaking.js
+  ✗ "DUE TODAY"  — src/pages/lodge/FrontDesk.js
+  ✗ "Daily average"  — src/pages/Dashboard.js
+  ✗ "Date range"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Dates"  — src/pages/lodge/CheckOut.js
+  ✗ "Day"  — src/pages/lodge/FrontDesk.js
+  ✗ "Decrease quantity"  — src/pages/pos/OrderTaking.js
+  ✗ "Departures"  — src/pages/lodge/FrontDesk.js
+  ✗ "Description"  — src/pages/accounting/CashBook.js
+  ✗ "Dismiss"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Done"  — src/pages/pos/OrderTaking.js
+  ✗ "Due out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Due out today"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "Edit Cash Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Edit Supplier"  — src/pages/setup/Suppliers.js
+  ✗ "Edit User"  — src/pages/setup/Users.js
+  ✗ "End-of-shift sales summary"  — src/pages/pos/ZReport.js
+  ✗ "Enter manager password"  — src/pages/pos/FloorPlan.js
+  ✗ "Error checking in"  — src/pages/lodge/CheckIn.js
+  ✗ "Error placing order"  — src/pages/pos/OrderTaking.js
+  ✗ "Existing"  — src/pages/pos/OrderTaking.js
+  ✗ "Existing total"  — src/pages/pos/OrderTaking.js
+  ✗ "Export CSV"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Extend"  — src/pages/lodge/FrontDesk.js
+  ✗ "Extend Stay"  — src/pages/lodge/FrontDesk.js
+  ✗ "Extra Nights to Add *"  — src/pages/lodge/FrontDesk.js
+  ✗ "FULLY TENDERED"  — src/pages/pos/Payment.js
+  ✗ "Failed to extend stay"  — src/pages/lodge/FrontDesk.js
+  ✗ "Failed to load orders"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Finish Check Out"  — src/pages/lodge/CheckOut.js
+  ✗ "Finish without payment"  — src/pages/lodge/CheckIn.js
+  ✗ "First Name *"  — src/pages/setup/Users.js
+  ✗ "Floor"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Food"  — src/pages/lodge/CheckOut.js
+  ✗ "From"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Full Access (All Pages)"  — src/pages/setup/Users.js
+  ✗ "Full name"  — src/pages/lodge/CheckIn.js
+  ✗ "Full screen"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "GRN #"  — src/pages/accounting/AccountPayables.js
+  ✗ "Get started by adding your first room type."  — src/pages/lodge/FrontDesk.js
+  ✗ "Good day"  — src/pages/Dashboard.js
+  ✗ "Goods Received Notes"  — src/pages/stock/GRN.js
+  ✗ "Gross Profit"  — src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Group by floor"  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Guest Name *"  — src/pages/lodge/CheckIn.js
+  ✗ "Guest checked in"  — src/pages/lodge/CheckIn.js
+  ✗ "Guest checked out"  — src/pages/lodge/CheckOut.js
+  ✗ "Guest details couldn't be loaded, so occupied rooms may not show who is staying."  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest details unavailable"  — src/pages/lodge/FrontDesk.js
+  ✗ "Guest name is required"  — src/pages/lodge/CheckIn.js
+  ✗ "ID / Passport Number"  — src/pages/lodge/CheckIn.js
+  ✗ "In house now"  — src/pages/Dashboard.js
+  ✗ "Inactive"  — src/pages/setup/Suppliers.js, src/pages/setup/Users.js
+  ✗ "Increase quantity"  — src/pages/pos/OrderTaking.js
+  ✗ "Ingredient *"  — src/pages/stock/SIV.js
+  ✗ "Ingredient Cost"  — src/pages/reports/ProfitReport.js
+  ✗ "Insufficient bar product stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Insufficient stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Insufficient stock for"  — src/pages/pos/OrderTaking.js
+  ✗ "Invalid order"  — src/pages/pos/Payment.js
+  ✗ "Invalid order reference"  — src/pages/pos/Payment.js
+  ✗ "Invalid payment amount"  — src/pages/pos/Payment.js
+  ✗ "Invalid tendered amount"  — src/pages/pos/Payment.js
+  ✗ "Issue To"  — src/pages/stock/SIV.js
+  ✗ "Item removed"  — src/pages/pos/OrderTaking.js
+  ✗ "Items ready"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Items to cook"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Kitchen only"  — src/pages/pos/OrderTaking.js
+  ✗ "Kitchen — collect when ready"  — src/pages/pos/OrderTaking.js
+  ✗ "Kitchen, Bar & Lodge"  — src/pages/Dashboard.js
+  ✗ "Last Name"  — src/pages/setup/Users.js
+  ✗ "Late after"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Leaving"  — src/pages/lodge/CheckOut.js
+  ✗ "Live floor view — click a table to start or view an order"  — src/pages/pos/FloorPlan.js
+  ✗ "Loading bill…"  — src/pages/lodge/CheckOut.js
+  ✗ "Loading floor plan..."  — src/pages/pos/FloorPlan.js
+  ✗ "Loading menu..."  — src/pages/pos/OrderTaking.js
+  ✗ "Loading orders..."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Loading orders…"  — src/pages/bar/BarScreen.js
+  ✗ "Loading payment details..."  — src/pages/pos/Payment.js
+  ✗ "Loading rooms..."  — src/pages/pos/FloorPlan.js
+  ✗ "Loading rooms…"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Location"  — src/pages/reports/SalesReport.js
+  ✗ "Lodge Rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "Lodge room overview — check availability and room service"  — src/pages/pos/FloorPlan.js
+  ✗ "Lodge — Revenue by Room Type"  — src/pages/Dashboard.js
+  ✗ "Long stay"  — src/pages/lodge/CheckIn.js
+  ✗ "Longest wait"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Low Stock Alerts"  — src/pages/Dashboard.js
+  ✗ "Maintenance"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Manager Password *"  — src/pages/pos/FloorPlan.js
+  ✗ "Margin"  — src/pages/reports/ProfitReport.js
+  ✗ "Mark All Ready"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js
+  ✗ "Menu"  — src/pages/pos/OrderTaking.js
+  ✗ "Method"  — src/pages/lodge/FrontDesk.js
+  ✗ "NEW"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Name *"  — src/pages/setup/Suppliers.js
+  ✗ "Net Margin"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Margin Trend"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Profit"  — src/pages/reports/ProfitReport.js
+  ✗ "Net Revenue"  — src/pages/pos/ZReport.js
+  ✗ "New Cash Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "New GRN"  — src/pages/stock/GRN.js
+  ✗ "New Items"  — src/pages/pos/OrderTaking.js
+  ✗ "New Order"  — src/pages/pos/OrderTaking.js
+  ✗ "New Password"  — src/pages/setup/Users.js
+  ✗ "New Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "New Room Service"  — src/pages/pos/FloorPlan.js
+  ✗ "New SIV"  — src/pages/stock/SIV.js
+  ✗ "New Total"  — src/pages/pos/OrderTaking.js
+  ✗ "New Voucher"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "New checkout:"  — src/pages/lodge/FrontDesk.js
+  ✗ "New drink orders will appear here automatically"  — src/pages/bar/BarScreen.js
+  ✗ "New items"  — src/pages/pos/OrderTaking.js
+  ✗ "New order sound"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "New orders will appear here automatically"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "New total:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Next"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Nights"  — src/pages/Dashboard.js, src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "No GRNs for selected date range"  — src/pages/stock/GRN.js
+  ✗ "No GRNs yet"  — src/pages/accounting/AccountPayables.js
+  ✗ "No Image"  — src/pages/pos/OrderTaking.js
+  ✗ "No Purchases"  — src/pages/accounting/AccountPayables.js
+  ✗ "No SIVs for selected date range"  — src/pages/stock/SIV.js
+  ✗ "No active bar orders"  — src/pages/bar/BarScreen.js
+  ✗ "No active orders"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "No available rooms. Check the lodge setup."  — src/pages/lodge/CheckIn.js
+  ✗ "No bar sales in this period"  — src/pages/Dashboard.js
+  ✗ "No data in this period"  — src/pages/reports/ProfitReport.js
+  ✗ "No finished orders waiting for service"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "No items added yet. Tap a menu item to add."  — src/pages/pos/OrderTaking.js
+  ✗ "No items found"  — src/pages/pos/OrderTaking.js
+  ✗ "No items match your search."  — src/pages/reports/SalesReport.js
+  ✗ "No items sold in this period."  — src/pages/reports/SalesReport.js
+  ✗ "No kitchen sales in this period"  — src/pages/Dashboard.js
+  ✗ "No outstanding balances"  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments for selected period"  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments match your search."  — src/pages/accounting/AccountPayables.js
+  ✗ "No payments yet"  — src/pages/accounting/AccountPayables.js
+  ✗ "No receipts in this date range"  — src/pages/accounting/CashReceipts.js
+  ✗ "No receipts match your search"  — src/pages/accounting/CashReceipts.js
+  ✗ "No room bookings in this period"  — src/pages/Dashboard.js
+  ✗ "No rooms found"  — src/pages/pos/FloorPlan.js
+  ✗ "No rooms match this filter"  — src/pages/lodge/FrontDesk.js
+  ✗ "No rooms match your search or filter."  — src/pages/pos/FloorPlan.js
+  ✗ "No rooms of this type are available."  — src/pages/lodge/CheckIn.js
+  ✗ "No rooms set up yet"  — src/pages/lodge/FrontDesk.js
+  ✗ "No sales data for this range"  — src/pages/Dashboard.js
+  ✗ "No sales in this period"  — src/pages/Dashboard.js
+  ✗ "No suppliers found"  — src/pages/accounting/AccountPayables.js, src/pages/setup/Suppliers.js
+  ✗ "No suppliers match your search."  — src/pages/accounting/AccountPayables.js
+  ✗ "No tables set up yet"  — src/pages/pos/FloorPlan.js
+  ✗ "No transactions found."  — src/pages/reports/SalesReport.js
+  ✗ "No transactions match your search."  — src/pages/reports/SalesReport.js
+  ✗ "No type"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "No users found"  — src/pages/setup/Users.js
+  ✗ "No vouchers in this date range"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "No vouchers match your search"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Not available"  — src/pages/lodge/FrontDesk.js
+  ✗ "Notes (optional)"  — src/pages/pos/Payment.js
+  ✗ "Nothing left to cook — nice work!"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "OB + In − Out"  — src/pages/accounting/CashBook.js
+  ✗ "Occupancy"  — src/pages/lodge/FrontDesk.js
+  ✗ "Occupied"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Occupied Rooms"  — src/pages/Dashboard.js
+  ✗ "Occupied Tables"  — src/pages/Dashboard.js
+  ✗ "Offline"  — src/pages/bar/BarScreen.js
+  ✗ "Open Orders"  — src/pages/Dashboard.js, src/pages/pos/FloorPlan.js
+  ✗ "Open bill"  — src/pages/lodge/CheckIn.js
+  ✗ "Opening Balance"  — src/pages/accounting/CashBook.js
+  ✗ "Optional"  — src/pages/accounting/CashReceipts.js, src/pages/lodge/CheckOut.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Order"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Order #"  — src/pages/reports/SalesReport.js
+  ✗ "Order Sent!"  — src/pages/pos/OrderTaking.js
+  ✗ "Order item"  — src/pages/pos/OrderTaking.js
+  ✗ "Order not found"  — src/pages/pos/Payment.js
+  ✗ "Order sent"  — src/pages/pos/OrderTaking.js
+  ✗ "Orders"  — src/pages/Dashboard.js
+  ✗ "Orders arrive instantly"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Orders may be out of date"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Other items"  — src/pages/pos/OrderTaking.js
+  ✗ "Out"  — src/pages/lodge/FrontDesk.js
+  ✗ "Out of stock"  — src/pages/pos/OrderTaking.js
+  ✗ "Out:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Outstanding Balance:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Overdue"  — src/pages/lodge/FrontDesk.js
+  ✗ "Overdue by"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "PAYMENT INCOMPLETE"  — src/pages/pos/Payment.js
+  ✗ "PV Expenses"  — src/pages/reports/ProfitReport.js
+  ✗ "Paid at check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "Paid by Supplier"  — src/pages/accounting/AccountPayables.js
+  ✗ "Partial"  — src/pages/accounting/AccountPayables.js
+  ✗ "Pay Now"  — src/pages/pos/OrderTaking.js
+  ✗ "Paying now"  — src/pages/lodge/CheckIn.js
+  ✗ "Paying now:"  — src/pages/lodge/FrontDesk.js
+  ✗ "Payment"  — src/pages/pos/Payment.js
+  ✗ "Payment (optional)"  — src/pages/lodge/FrontDesk.js
+  ✗ "Payment Methods"  — src/pages/lodge/CheckOut.js, src/pages/pos/Payment.js
+  ✗ "Payment Status"  — src/pages/pos/Payment.js
+  ✗ "Payment at Check-In"  — src/pages/lodge/CheckIn.js
+  ✗ "Payment completed successfully"  — src/pages/pos/Payment.js
+  ✗ "Payment deleted"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payment failed. Please try again."  — src/pages/pos/Payment.js
+  ✗ "Payment recorded. Finish the check-out below — the guest will not be charged again."  — src/pages/lodge/CheckOut.js
+  ✗ "Payment will be applied to oldest unpaid GRNs first (FIFO)"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments Made"  — src/pages/accounting/AccountPayables.js
+  ✗ "Payments Trend"  — src/pages/accounting/AccountPayables.js
+  ✗ "Peak"  — src/pages/reports/SalesReport.js
+  ✗ "Permissions"  — src/pages/setup/Users.js
+  ✗ "Pick a longer range to see the trend"  — src/pages/accounting/AccountPayables.js
+  ✗ "Please add items to the order"  — src/pages/pos/OrderTaking.js
+  ✗ "Please check item quantities"  — src/pages/pos/OrderTaking.js
+  ✗ "Please check your payment methods and amounts"  — src/pages/pos/Payment.js
+  ✗ "Please double-check the check-out date."  — src/pages/lodge/CheckIn.js
+  ✗ "Please select a payment method"  — src/pages/pos/Payment.js
+  ✗ "Please select a room"  — src/pages/lodge/CheckIn.js
+  ✗ "Please select a room booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Please select an option for"  — src/pages/pos/OrderTaking.js
+  ✗ "Please verify the payment details before confirming."  — src/pages/pos/Payment.js
+  ✗ "Point of Sale"  — src/pages/pos/FloorPlan.js
+  ✗ "Previous"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Print Z-Report"  — src/pages/pos/ZReport.js
+  ✗ "Processing..."  — src/pages/lodge/CheckOut.js, src/pages/pos/Payment.js
+  ✗ "Purchases (GRN) — oldest first"  — src/pages/accounting/AccountPayables.js
+  ✗ "Qty to Issue *"  — src/pages/stock/SIV.js
+  ✗ "Quick Actions"  — src/pages/Dashboard.js
+  ✗ "Quick stay"  — src/pages/lodge/CheckIn.js
+  ✗ "ROOM BOOKING"  — src/pages/pos/OrderTaking.js
+  ✗ "Rate"  — src/pages/pos/FloorPlan.js
+  ✗ "Rate Per Night"  — src/pages/lodge/CheckIn.js
+  ✗ "Rate/night"  — src/pages/lodge/CheckIn.js
+  ✗ "Reason for cancellation *"  — src/pages/pos/FloorPlan.js
+  ✗ "Receipt Date *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Receipts"  — src/pages/accounting/CashReceipts.js
+  ✗ "Record Payment"  — src/pages/accounting/AccountPayables.js
+  ✗ "Record incoming cash — table sales, room revenue, other sources"  — src/pages/accounting/CashReceipts.js
+  ✗ "Reference"  — src/pages/accounting/CashBook.js
+  ✗ "Refreshing..."  — src/pages/pos/FloorPlan.js
+  ✗ "Refreshing…"  — src/pages/lodge/FrontDesk.js
+  ✗ "Register a guest and assign an available room"  — src/pages/lodge/CheckIn.js
+  ✗ "Remove"  — src/pages/pos/OrderTaking.js
+  ✗ "Reorder at"  — src/pages/Dashboard.js
+  ✗ "Report Date"  — src/pages/pos/ZReport.js
+  ✗ "Required"  — src/pages/pos/OrderTaking.js
+  ✗ "Reserved"  — src/pages/pos/FloorPlan.js
+  ✗ "Reset Today"  — src/pages/reports/SalesReport.js
+  ✗ "Retry"  — src/pages/accounting/AccountPayables.js, src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js (+7)
+  ✗ "Retry payment"  — src/pages/lodge/CheckIn.js
+  ✗ "Revenue Split"  — src/pages/Dashboard.js
+  ✗ "Revenue Trend"  — src/pages/reports/SalesReport.js
+  ✗ "Revenue by Category"  — src/pages/reports/SalesReport.js
+  ✗ "Revenue by Department"  — src/pages/Dashboard.js
+  ✗ "Revenue vs Cost vs Profit"  — src/pages/reports/ProfitReport.js
+  ✗ "Revenue, cost, and net profit by day"  — src/pages/reports/ProfitReport.js
+  ✗ "Reversed"  — src/pages/reports/SalesReport.js
+  ✗ "Right-click occupied table to cancel order"  — src/pages/pos/FloorPlan.js
+  ✗ "Role"  — src/pages/pos/ZReport.js, src/pages/setup/Users.js
+  ✗ "Room"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/lodge/CheckIn.js (+5)
+  ✗ "Room Charge"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Room Service"  — src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "Room charges aren't time-stamped, so Lodge is shown in the cards only."  — src/pages/Dashboard.js
+  ✗ "Room service"  — src/pages/Dashboard.js
+  ✗ "Room service order"  — src/pages/pos/FloorPlan.js
+  ✗ "Room type"  — src/pages/lodge/FrontDesk.js
+  ✗ "Room type not assigned"  — src/pages/pos/FloorPlan.js
+  ✗ "Rooms"  — src/pages/pos/FloorPlan.js
+  ✗ "SIV deleted"  — src/pages/stock/SIV.js
+  ✗ "SIV updated"  — src/pages/stock/SIV.js
+  ✗ "Sales Transactions"  — src/pages/reports/SalesReport.js
+  ✗ "Sales Trend"  — src/pages/Dashboard.js
+  ✗ "Sales Trend — Last 7 Days"  — src/pages/Dashboard.js
+  ✗ "Sales by Cashier"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Category"  — src/pages/Dashboard.js
+  ✗ "Sales by Hour"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Hour — Kitchen & Bar"  — src/pages/Dashboard.js
+  ✗ "Sales by Item"  — src/pages/reports/SalesReport.js
+  ✗ "Sales by Weekday"  — src/pages/reports/SalesReport.js
+  ✗ "Sales for this range aren't available yet."  — src/pages/Dashboard.js
+  ✗ "Save Changes"  — src/pages/accounting/AccountPayables.js
+  ✗ "Saving…"  — src/pages/lodge/CheckIn.js, src/pages/lodge/FrontDesk.js
+  ✗ "Search item or category…"  — src/pages/reports/SalesReport.js
+  ✗ "Search menu"  — src/pages/pos/OrderTaking.js
+  ✗ "Search menu..."  — src/pages/pos/OrderTaking.js
+  ✗ "Search order, table, guest, cashier…"  — src/pages/reports/SalesReport.js
+  ✗ "Search payee, reason or PV #…"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Search room, guest or type…"  — src/pages/lodge/FrontDesk.js
+  ✗ "Search rooms..."  — src/pages/pos/FloorPlan.js
+  ✗ "Search source or CR number..."  — src/pages/accounting/CashReceipts.js
+  ✗ "Search supplier, ref or description…"  — src/pages/accounting/AccountPayables.js
+  ✗ "Search supplier..."  — src/pages/accounting/AccountPayables.js
+  ✗ "Search suppliers..."  — src/pages/setup/Suppliers.js
+  ✗ "Search users..."  — src/pages/setup/Users.js
+  ✗ "Select a checked-in booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Select a room booking to send this order"  — src/pages/pos/OrderTaking.js
+  ✗ "Select room booking"  — src/pages/pos/OrderTaking.js
+  ✗ "Send"  — src/pages/pos/OrderTaking.js
+  ✗ "Send Order"  — src/pages/pos/OrderTaking.js
+  ✗ "Send all"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Kitchen"  — src/pages/pos/OrderTaking.js
+  ✗ "Send to Kitchen & Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Sending..."  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Kitchen"  — src/pages/pos/OrderTaking.js
+  ✗ "Sent to Kitchen & Bar"  — src/pages/pos/OrderTaking.js
+  ✗ "Set Up Rooms"  — src/pages/lodge/FrontDesk.js
+  ✗ "Set Up Tables"  — src/pages/pos/FloorPlan.js
+  ✗ "Show all"  — src/pages/lodge/FrontDesk.js
+  ✗ "Show fewer"  — src/pages/lodge/FrontDesk.js
+  ✗ "Showing"  — src/pages/accounting/AccountPayables.js, src/pages/reports/ProfitReport.js, src/pages/reports/SalesReport.js
+  ✗ "Some figures couldn't be loaded"  — src/pages/Dashboard.js
+  ✗ "Sound off"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Sound on"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "Source *"  — src/pages/accounting/CashReceipts.js
+  ✗ "Special Instructions"  — src/pages/pos/OrderTaking.js
+  ✗ "Special requests..."  — src/pages/lodge/CheckIn.js
+  ✗ "Stay"  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "Stay extended by"  — src/pages/lodge/FrontDesk.js
+  ✗ "Stay extended, but the payment was not recorded. Add it from the bill."  — src/pages/lodge/FrontDesk.js
+  ✗ "Still to collect"  — src/pages/lodge/CheckOut.js
+  ✗ "Stock Variance"  — src/pages/reports/ProfitReport.js
+  ✗ "Store Available"  — src/pages/stock/SIV.js
+  ✗ "Store Issue Vouchers (SIV)"  — src/pages/stock/SIV.js
+  ✗ "Supplier"  — src/pages/stock/GRN.js
+  ✗ "Supplier Status"  — src/pages/accounting/AccountPayables.js
+  ✗ "Supplier account breakdown"  — src/pages/accounting/AccountPayables.js
+  ✗ "Supplier name"  — src/pages/setup/Suppliers.js
+  ✗ "Table"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js, src/pages/pos/OrderTaking.js (+1)
+  ✗ "Table vs Room Revenue"  — src/pages/reports/SalesReport.js
+  ✗ "Take Away"  — src/pages/pos/Payment.js
+  ✗ "Tap items to add more."  — src/pages/pos/OrderTaking.js
+  ✗ "Tap to view"  — src/pages/Dashboard.js
+  ✗ "Tendered"  — src/pages/lodge/CheckOut.js
+  ✗ "That room could not be found. Please choose a room."  — src/pages/lodge/CheckIn.js
+  ✗ "The payment could not be recorded."  — src/pages/lodge/CheckIn.js, src/pages/lodge/CheckOut.js
+  ✗ "The payment wasn't recorded yet. You can retry it below, or finish and add it from the bill."  — src/pages/lodge/CheckIn.js
+  ✗ "The server did not return an order ID"  — src/pages/pos/OrderTaking.js
+  ✗ "This bar product is out of stock"  — src/pages/pos/OrderTaking.js
+  ✗ "This is more than the additional charge"  — src/pages/lodge/FrontDesk.js
+  ✗ "This will reverse all stock movements"  — src/pages/stock/SIV.js
+  ✗ "Time"  — src/pages/reports/SalesReport.js
+  ✗ "To"  — src/pages/Dashboard.js, src/pages/accounting/AccountPayables.js, src/pages/accounting/PaymentVouchers.js (+2)
+  ✗ "Today's Sales"  — src/pages/Dashboard.js
+  ✗ "Top 10 Items — Revenue vs Profit"  — src/pages/reports/SalesReport.js
+  ✗ "Top Bar Items"  — src/pages/Dashboard.js
+  ✗ "Top Kitchen Items"  — src/pages/Dashboard.js
+  ✗ "Top Selling Items — This Week"  — src/pages/Dashboard.js
+  ✗ "Total Due"  — src/pages/pos/Payment.js
+  ✗ "Total In (CR)"  — src/pages/accounting/CashBook.js
+  ✗ "Total Orders"  — src/pages/pos/ZReport.js
+  ✗ "Total Out (PV+AP)"  — src/pages/accounting/CashBook.js
+  ✗ "Total Paid:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Total Purchases:"  — src/pages/accounting/AccountPayables.js
+  ✗ "Total Revenue"  — src/pages/reports/ProfitReport.js
+  ✗ "Total Rooms"  — src/pages/lodge/FrontDesk.js, src/pages/pos/FloorPlan.js
+  ✗ "Total Tables"  — src/pages/pos/FloorPlan.js
+  ✗ "Total Tendered"  — src/pages/pos/Payment.js
+  ✗ "Total charges"  — src/pages/lodge/CheckOut.js
+  ✗ "Total tendered is less than balance due"  — src/pages/lodge/CheckOut.js
+  ✗ "Total tendered is less than the bill"  — src/pages/pos/Payment.js
+  ✗ "Transactions"  — src/pages/accounting/CashBook.js, src/pages/reports/SalesReport.js
+  ✗ "Try a different filter to see rooms."  — src/pages/lodge/FrontDesk.js
+  ✗ "Type"  — src/pages/accounting/CashBook.js, src/pages/reports/SalesReport.js
+  ✗ "Unable to load order"  — src/pages/pos/Payment.js
+  ✗ "Unpaid"  — src/pages/accounting/AccountPayables.js
+  ✗ "Update Receipt"  — src/pages/accounting/CashReceipts.js
+  ✗ "Update SIV"  — src/pages/stock/SIV.js
+  ✗ "Update User"  — src/pages/setup/Users.js
+  ✗ "User created"  — src/pages/setup/Users.js
+  ✗ "User updated"  — src/pages/setup/Users.js
+  ✗ "Username *"  — src/pages/setup/Users.js
+  ✗ "View All Inventory"  — src/pages/Dashboard.js
+  ✗ "View Bill"  — src/pages/pos/OrderTaking.js
+  ✗ "View and filter completed sales transactions"  — src/pages/reports/SalesReport.js
+  ✗ "View full bill"  — src/pages/lodge/CheckOut.js
+  ✗ "Voided"  — src/pages/pos/OrderTaking.js
+  ✗ "Voids"  — src/pages/pos/ZReport.js
+  ✗ "Vouchers"  — src/pages/accounting/PaymentVouchers.js
+  ✗ "Weekly Revenue"  — src/pages/Dashboard.js
+  ✗ "What you owe suppliers, and what you have paid"  — src/pages/accounting/AccountPayables.js
+  ✗ "Where the money goes"  — src/pages/reports/ProfitReport.js
+  ✗ "Who You Owe Most"  — src/pages/accounting/AccountPayables.js
+  ✗ "You'll be signed out after check-in."  — src/pages/lodge/CheckIn.js
+  ✗ "adding items"  — src/pages/pos/OrderTaking.js
+  ✗ "available"  — src/pages/lodge/FrontDesk.js
+  ✗ "before the booked check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "cooking"  — src/pages/kitchen/KitchenScreen.js
+  ✗ "day"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js
+  ✗ "days"  — src/pages/lodge/CheckOut.js, src/pages/lodge/FrontDesk.js, src/pages/reports/ProfitReport.js
+  ✗ "e.g. Customer left, wrong order..."  — src/pages/pos/FloorPlan.js
+  ✗ "e.g. Table Sales, Room Revenue, Other"  — src/pages/accounting/CashReceipts.js
+  ✗ "each"  — src/pages/pos/OrderTaking.js
+  ✗ "entries"  — src/pages/accounting/CashBook.js
+  ✗ "filtered"  — src/pages/accounting/AccountPayables.js, src/pages/reports/SalesReport.js
+  ✗ "is no longer available. Please choose another room."  — src/pages/lodge/CheckIn.js
+  ✗ "item(s) are still in the cart and have not been sent."  — src/pages/pos/OrderTaking.js
+  ✗ "item(s) could not be marked ready. Please try again."  — src/pages/kitchen/KitchenScreen.js
+  ✗ "items"  — src/pages/pos/OrderTaking.js
+  ✗ "maintenance"  — src/pages/lodge/FrontDesk.js
+  ✗ "modifier(s)"  — src/pages/pos/OrderTaking.js
+  ✗ "modifiers"  — src/pages/pos/OrderTaking.js
+  ✗ "night"  — src/pages/lodge/CheckIn.js
+  ✗ "night(s)"  — src/pages/lodge/FrontDesk.js
+  ✗ "nights"  — src/pages/Dashboard.js, src/pages/lodge/CheckIn.js
+  ✗ "occupied"  — src/pages/lodge/FrontDesk.js
+  ✗ "of"  — src/pages/accounting/AccountPayables.js, src/pages/bar/BarScreen.js, src/pages/lodge/FrontDesk.js (+2)
+  ✗ "or send one department now"  — src/pages/pos/OrderTaking.js
+  ✗ "overdue"  — src/pages/lodge/FrontDesk.js
+  ✗ "ready"  — src/pages/bar/BarScreen.js, src/pages/kitchen/KitchenScreen.js
+  ✗ "room"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms in service"  — src/pages/lodge/FrontDesk.js
+  ✗ "rooms registered"  — src/pages/pos/FloorPlan.js
+  ✗ "seats"  — src/pages/pos/FloorPlan.js, src/pages/pos/OrderTaking.js
+  ✗ "sold"  — src/pages/Dashboard.js
+  ✗ "to enable check-out"  — src/pages/lodge/CheckOut.js
+  ✗ "today"  — src/pages/lodge/FrontDesk.js
+  ✗ "— Select supplier —"  — src/pages/stock/GRN.js
+  ✗ "— Select —"  — src/pages/stock/SIV.js
+
+────────────────────────────────────────────────────────────────────────
+Orphan keys (defined but never used)
+────────────────────────────────────────────────────────────────────────
+  am (51): "Accounting", "Add", "Bar Inventory", "Cash Reports", "Categories", "Check In", "Cloud Sync", "Confirm", "Consumption", "Cost", "Dashboard", "Delete", "Edit", "Floor Plan", "GRN", "Good day 👋", "IN STOCK", "Ingredients", "Kitchen Inventory", "LOW STOCK", "Menu Items", "Name", "No category data yet", "No sales data yet", "No sales recorded yet", "OUT OF STOCK", "POS", "Post", "Reports", "Room Revenue", "Room Types", "SIV", "Save", "Save Settings", "Search", "Settings", "Setup", "Stock", "Stock Count", "Stock Report", "Store Inventory", "bottle", "can", "carton", "crate", "kg", "litre", "ml", "other", "pack", "piece"
+  ti (50): "Accounting", "Add", "Bar Inventory", "Cash Reports", "Categories", "Check In", "Cloud Sync", "Confirm", "Consumption", "Cost", "Dashboard", "Delete", "Edit", "Floor Plan", "GRN", "IN STOCK", "Ingredients", "Kitchen Inventory", "LOW STOCK", "Menu Items", "Name", "OUT OF STOCK", "POS", "Post", "Rate Per Night ($) *", "Reports", "Room Revenue", "Room Types", "SIV", "Save", "Save Settings", "Search", "Settings", "Setup", "Stock", "Stock Count", "Stock Report", "Store Inventory", "Total Cost ($)", "Unit Cost ($) *", "bottle", "can", "carton", "crate", "kg", "litre", "ml", "other", "pack", "piece"
+
+────────────────────────────────────────────────────────────────────────
+Coverage
+────────────────────────────────────────────────────────────────────────
+  am: █████░░░░░░░░░░░░░░░░░░░░░░░░░ 16.6%
+  ti: ████░░░░░░░░░░░░░░░░░░░░░░░░░░ 13.8%

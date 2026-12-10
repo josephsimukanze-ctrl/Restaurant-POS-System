@@ -13,6 +13,7 @@ import {
   MdNightsStay,
   MdTrendingUp,
 } from 'react-icons/md';
+
 import {
   ComposedChart,
   BarChart,
@@ -29,6 +30,7 @@ import {
   LabelList,
   ResponsiveContainer,
 } from 'recharts';
+
 import { openPrint, a4, header, footer } from '../../utils/print';
 import toast from '../../utils/toast';
 
@@ -65,10 +67,10 @@ const STATUS_STYLE = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const num = (v) => parseFloat(v) || 0;
-const money = (v) => `$${num(v).toFixed(2)}`;
+const money = (v) => `K${num(v).toFixed(2)}`;
 const axisMoney = (v) => {
   const a = Math.abs(v);
-  return `${v < 0 ? '-' : ''}$${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
+  return `${v < 0 ? '-' : ''}K${a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a}`;
 };
 const truncate = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 const deltaOf = (cur, prev) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
@@ -240,105 +242,213 @@ function CardTitle({ children, right }) {
   );
 }
 
-/** Donut with live centre label + legend. `format` controls money vs counts. */
+
+/** Donut with live centre label + legend. Shows zero-value statuses in legend. */
 function DonutCard({ title, data, centerLabel = 'Total', format = money }) {
   const [hover, setHover] = useState(null);
-  const items = data.filter((d) => d.value > 0);
-  const total = items.reduce((s, d) => s + d.value, 0);
-  const hv = hover !== null ? items[hover] : null;
+
+  // Keep all statuses for the legend.
+  const allItems = data || [];
+
+  // Only positive values should create donut slices.
+  const chartItems = allItems.filter((d) => Number(d.value) > 0);
+
+  const total = allItems.reduce((s, d) => s + Number(d.value || 0), 0);
+  const hv = hover !== null
+    ? allItems.find((d) => d.name === hover)
+    : null;
 
   return (
     <div style={CHART_CARD}>
       <CardTitle>{title}</CardTitle>
-      {items.length === 0 ? (
-        <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', color: THEME.textMuted, fontSize: 14 }}>No data</div>
+
+      {chartItems.length === 0 ? (
+        <div style={{
+          height: 180,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: THEME.textMuted,
+          fontSize: 14
+        }}>
+          No data
+        </div>
       ) : (
-        <>
-          <div style={{ position: 'relative', height: 180 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={items}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={58}
-                  outerRadius={82}
-                  paddingAngle={items.length > 1 ? 3 : 0}
-                  stroke="none"
-                  onMouseEnter={(_, i) => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                >
-                  {items.map((d, i) => (
-                    <Cell key={d.name} fill={d.color} opacity={hover === null || hover === i ? 1 : 0.35} style={{ transition: 'opacity 0.15s', outline: 'none' }} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', textAlign: 'center' }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: THEME.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em', maxWidth: 100, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {hv ? hv.name : centerLabel}
-              </div>
-              <div style={{ fontSize: 19, fontWeight: 800, color: THEME.textMain, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                {format(hv ? hv.value : total)}
-              </div>
-              {hv && <div style={{ fontSize: 12, fontWeight: 700, color: THEME.primary, marginTop: 1 }}>{((hv.value / total) * 100).toFixed(0)}%</div>}
+        <div style={{ position: 'relative', height: 180 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={chartItems}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={58}
+                outerRadius={82}
+                paddingAngle={chartItems.length > 1 ? 3 : 0}
+                stroke="none"
+                onMouseEnter={(_, i) =>
+                  setHover(chartItems[i]?.name || null)
+                }
+                onMouseLeave={() => setHover(null)}
+              >
+                {chartItems.map((d) => (
+                  <Cell
+                    key={d.name}
+                    fill={d.color}
+                    opacity={hover === null || hover === d.name ? 1 : 0.35}
+                    style={{ transition: 'opacity 0.15s', outline: 'none' }}
+                  />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            textAlign: 'center'
+          }}>
+            <div style={{
+              fontSize: 11,
+              fontWeight: 600,
+              color: THEME.textMuted,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              maxWidth: 100,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}>
+              {hv ? hv.name : centerLabel}
             </div>
-          </div>
 
-          <div style={{ marginTop: 10 }}>
-            {items.map((d, i) => {
-              const pct = total > 0 ? (d.value / total) * 100 : 0;
-              return (
-                <div
-                  key={d.name}
-                  onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                  style={{ padding: '7px 10px', margin: '0 -10px', borderRadius: 10, background: hover === i ? THEME.bgApp : 'transparent', transition: 'background 0.15s' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span style={{ width: 9, height: 9, borderRadius: '50%', background: d.color, flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600, color: THEME.textMain, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexShrink: 0 }}>
-                      <span style={{ fontSize: 12, color: THEME.textMuted, fontVariantNumeric: 'tabular-nums' }}>{format(d.value)}</span>
-                      <span style={{ fontWeight: 800, color: THEME.textMain, minWidth: 34, textAlign: 'right' }}>{pct >= 1 ? Math.round(pct) : '<1'}%</span>
-                    </div>
-                  </div>
-                  <div style={{ height: 5, borderRadius: 3, background: THEME.bgApp, marginTop: 6, overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%`, height: '100%', background: d.color, borderRadius: 3 }} />
-                  </div>
-                </div>
-              );
-            })}
+            <div style={{
+              fontSize: 19,
+              fontWeight: 800,
+              color: THEME.textMain,
+              marginTop: 2,
+              fontVariantNumeric: 'tabular-nums'
+            }}>
+              {format(hv ? hv.value : total)}
+            </div>
+
+            {hv && total > 0 && (
+              <div style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: THEME.primary,
+                marginTop: 1
+              }}>
+                {((hv.value / total) * 100).toFixed(0)}%
+              </div>
+            )}
           </div>
-        </>
+        </div>
       )}
+
+      {/* Legend: always show every status, including zero values. */}
+      <div style={{ marginTop: 10 }}>
+        {allItems.map((d) => {
+          const value = Number(d.value || 0);
+          const pct = total > 0 ? (value / total) * 100 : 0;
+
+          return (
+            <div
+              key={d.name}
+              onMouseEnter={() => setHover(d.name)}
+              onMouseLeave={() => setHover(null)}
+              style={{
+                padding: '7px 10px',
+                margin: '0 -10px',
+                borderRadius: 10,
+                background: hover === d.name ? THEME.bgApp : 'transparent',
+                transition: 'background 0.15s'
+              }}
+            >
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                fontSize: 13
+              }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  minWidth: 0
+                }}>
+                  <span style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: '50%',
+                    background: d.color,
+                    flexShrink: 0
+                  }} />
+                  <span style={{
+                    fontWeight: 600,
+                    color: THEME.textMain,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    {d.name}
+                  </span>
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'baseline',
+                  flexShrink: 0
+                }}>
+                  <span style={{
+                    fontSize: 12,
+                    color: THEME.textMuted,
+                    fontVariantNumeric: 'tabular-nums'
+                  }}>
+                    {format(value)}
+                  </span>
+
+                  <span style={{
+                    fontWeight: 800,
+                    color: THEME.textMain,
+                    minWidth: 34,
+                    textAlign: 'right'
+                  }}>
+                    {Math.round(pct)}%
+                  </span>
+                </div>
+              </div>
+
+              <div style={{
+                height: 5,
+                borderRadius: 3,
+                background: THEME.bgApp,
+                marginTop: 6,
+                overflow: 'hidden'
+              }}>
+                <div style={{
+                  width: `${pct}%`,
+                  height: '100%',
+                  background: d.color,
+                  borderRadius: 3
+                }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-function BarTooltip({ active, payload }) {
-  if (!active || !payload || !payload.length) return null;
-  const p = payload[0].payload;
-  const row = (l, v, strong) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20, marginTop: 4 }}>
-      <span style={{ color: THEME.textMuted }}>{l}</span>
-      <span style={{ fontWeight: strong ? 800 : 700, color: strong ? THEME.primary : THEME.textMain, fontVariantNumeric: 'tabular-nums' }}>{v}</span>
-    </div>
-  );
-  return (
-    <div style={{ background: '#fff', borderRadius: 12, border: `1px solid ${THEME.border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.08)', padding: '10px 14px', fontSize: 13, minWidth: 170 }}>
-      <div style={{ fontWeight: 700, color: THEME.textMain }}>{p.name}</div>
-      {row('Revenue', money(p.total), true)}
-      {p.bookings !== undefined && row('Bookings', p.bookings)}
-      {p.nights !== undefined && row('Nights', p.nights)}
-      {p.nights > 0 && row('Per night', money(p.total / p.nights))}
-    </div>
-  );
-}
 
 // ── Reverse modal ────────────────────────────────────────────────────────────
 function ReverseModal({ booking, onReversed, onClose }) {
@@ -840,7 +950,7 @@ export default function RoomRevenue() {
               <CardTitle right={<span style={{ fontSize: 12, color: THEME.textLight, fontWeight: 500 }}>by check-out date</span>}>
                 Revenue Trend
               </CardTitle>
-              {trendData.length > 1 ? (
+              {trendData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={280}>
                   <ComposedChart data={trendData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <defs>
@@ -865,7 +975,7 @@ export default function RoomRevenue() {
                       dataKey="total"
                       stroke={THEME.primary}
                       strokeWidth={3}
-                      dot={trendData.length > 31 ? false : { fill: THEME.primary, r: 4, strokeWidth: 0 }}
+                     dot={{ fill: THEME.primary, r: 5, strokeWidth: 0 }}
                       activeDot={{ r: 6, fill: '#fff', stroke: THEME.primary, strokeWidth: 2 }}
                     />
                   </ComposedChart>
@@ -888,7 +998,16 @@ export default function RoomRevenue() {
                   <CartesianGrid strokeDasharray="4 4" horizontal={false} stroke={THEME.border} />
                   <XAxis type="number" hide domain={[0, 'auto']} />
                   <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12, fill: THEME.textMain, fontWeight: 500 }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<BarTooltip />} cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }} />
+                  <Tooltip
+  formatter={(value) => [money(value), 'Revenue']}
+  contentStyle={{
+    borderRadius: 12,
+    border: `1px solid ${THEME.border}`,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+    padding: '10px 14px',
+  }}
+  cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }}
+/>
                   <Bar dataKey="total" fill={THEME.primary} radius={[0, 6, 6, 0]} maxBarSize={22}>
                     <LabelList dataKey="total" position="right" formatter={(v) => money(v)} style={{ fontSize: 11, fontWeight: 700, fill: THEME.textMuted }} />
                   </Bar>
@@ -906,7 +1025,16 @@ export default function RoomRevenue() {
                     <CartesianGrid strokeDasharray="4 4" horizontal={false} stroke={THEME.border} />
                     <XAxis type="number" hide domain={[0, 'auto']} />
                     <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12, fill: THEME.textMain, fontWeight: 500 }} tickFormatter={(v) => truncate(v, 16)} axisLine={false} tickLine={false} />
-                    <Tooltip content={<BarTooltip />} cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }} />
+                   <Tooltip
+  formatter={(value) => [money(value), 'Revenue']}
+  contentStyle={{
+    borderRadius: 12,
+    border: `1px solid ${THEME.border}`,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+    padding: '10px 14px',
+  }}
+  cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }}
+/>
                     <Bar dataKey="total" fill={THEME.primaryMid} radius={[0, 6, 6, 0]} maxBarSize={22}>
                       <LabelList dataKey="total" position="right" formatter={(v) => money(v)} style={{ fontSize: 11, fontWeight: 700, fill: THEME.textMuted }} />
                     </Bar>

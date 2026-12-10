@@ -35,7 +35,10 @@
     "electron": "electron .",
     "electron:dev": "concurrently \"npm run build:electron\" \"wait-on http://localhost:5000/api/health && electron .\"",
     "dist": "npm run build:electron && electron-builder --win",
-    "dist:publish": "npm run build:electron && electron-builder --win --publish always"
+    "dist:publish": "npm run build:electron && electron-builder --win --publish always",
+    "audit:lang": "node scripts/audit-translations.js",
+    "audit:lang:fix": "node scripts/audit-translations.js --fix",
+    "audit:lang:report": "node scripts/audit-translations.js --write-report"
   },
   "build": {
     "extends": null,
