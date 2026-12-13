@@ -724,6 +724,15 @@ const controlLabel = {
 };
 
 export default function Dashboard() {
+    const getGreeting = () => {
+    const hour = new Date().getHours();
+
+    if (hour >= 5 && hour < 12) return 'Good morning';
+    if (hour >= 12 && hour < 17) return 'Good afternoon';
+    if (hour >= 17 && hour < 21) return 'Good evening';
+
+    return 'Good night';
+  };
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -754,6 +763,7 @@ export default function Dashboard() {
   const [deptTo, setDeptTo] = useState(initialDept.to);
   const [dept, setDept] = useState(null);
   const [deptFailed, setDeptFailed] = useState([]);
+  const [lodgePayments, setLodgePayments] = useState([]);
   const [deptLoading, setDeptLoading] = useState(true);
 
   const rangeValid = Boolean(from && to && from <= to);
@@ -826,15 +836,29 @@ export default function Dashboard() {
 
   // Kitchen, Bar and Lodge data for the department section.
   // Uses the same report endpoints as the Sales / Room Revenue pages.
+
+  // Kitchen, Bar and Lodge data for the department section.
+  // Uses the same report endpoints as the Sales / Room Revenue pages.
   useEffect(() => {
     if (!deptRangeValid) return undefined;
+
     let cancelled = false;
     setDeptLoading(true);
 
     const headers = authHeaders();
-    const get = (path, params) => axios.get(`${API}${path}`, { params, headers });
+    const get = (path, params) =>
+      axios.get(`${API}${path}`, { params, headers });
+
     const base = { from: deptFrom, to: deptTo };
-    const names = ['Kitchen sales', 'Bar sales', 'Room service', 'Room bookings', 'Kitchen items', 'Bar items'];
+
+    const names = [
+      'Kitchen sales',
+      'Bar sales',
+      'Room service',
+      'Room bookings',
+      'Kitchen items',
+      'Bar items',
+    ];
 
     Promise.allSettled([
       get('/reports/transactions', { ...base, location: 'kitchen' }),
@@ -843,13 +867,34 @@ export default function Dashboard() {
       get('/reports/room-revenue', base),
       get('/reports/item-summary', { ...base, location: 'kitchen' }),
       get('/reports/item-summary', { ...base, location: 'bar' }),
+      get('/payments', base),
     ])
       .then((results) => {
         if (cancelled) return;
+
         const val = (i) =>
-          results[i].status === 'fulfilled' && Array.isArray(results[i].value.data)
+          results[i].status === 'fulfilled' &&
+          Array.isArray(results[i].value.data)
             ? results[i].value.data
             : null;
+
+        const payments = val(6) || [];
+
+        // Only direct accommodation booking payments.
+        // Exclude room-service, bar and restaurant order payments.
+        const directBookingPayments = payments.filter((p) =>
+          p.booking_id !== null &&
+          p.booking_id !== undefined &&
+          p.booking_id !== '' &&
+          (
+            p.order_id === null ||
+            p.order_id === undefined ||
+            p.order_id === ''
+          )
+        );
+
+        setLodgePayments(directBookingPayments);
+
         setDept({
           kitchenTx: val(0) || [],
           barTx: val(1) || [],
@@ -858,7 +903,15 @@ export default function Dashboard() {
           kitchenItems: val(4) || [],
           barItems: val(5) || [],
         });
+
         setDeptFailed(names.filter((_, i) => val(i) === null));
+
+        if (val(6) === null) {
+          console.error(
+            '[Dashboard] Failed to load Lodge payments:',
+            results[6].reason
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setDeptLoading(false);
@@ -1010,7 +1063,41 @@ export default function Dashboard() {
     (b) => b.status !== 'cancelled' && b.status !== 'reversed'
   );
   const lodgeRev = countedBookings.reduce((s, b) => s + num(b.room_charge), 0);
+  // Lodge payments received
+const validLodgePayments = (lodgePayments || []).filter((p) => {
+  const amount = num(p.amount);
+  const status = String(p.status || p.payment_status || '').toLowerCase();
+  const type = String(p.type || p.payment_type || '').toLowerCase();
+
+  const reversed =
+    amount < 0 ||
+    /refund|reversal/.test(type) ||
+    ['reversed', 'refunded', 'voided', 'cancelled'].includes(status) ||
+    Boolean(p.voided_at || p.reversed_at || p.refunded_at || p.cancelled_at);
+
+  return !reversed;
+});
+
+const lodgePaymentsReceived = validLodgePayments.reduce(
+  (sum, p) => sum + Math.abs(num(p.amount)),
+  0
+);
+
+const lodgeCashReceived = validLodgePayments
+  .filter((p) =>
+    String(p.method || p.payment_method || '').toLowerCase().includes('cash')
+  )
+  .reduce((sum, p) => sum + Math.abs(num(p.amount)), 0);
+
+const lodgeMobileReceived = validLodgePayments
+  .filter((p) => {
+    const method = String(p.method || p.payment_method || '').toLowerCase();
+    return method.includes('mobile') || method.includes('momo');
+  })
+  .reduce((sum, p) => sum + Math.abs(num(p.amount)), 0);
   const lodgeNights = countedBookings.reduce((s, b) => s + (parseInt(b.num_nights || 0, 10) || 0), 0);
+
+// PASTE THE PAYMENT CALCULATIONS HERE
 
   const deptTotal = kRev + bRev + lodgeRev;
   const shareOf = (v) => (deptTotal > 0 ? (v / deptTotal) * 100 : null);
@@ -1100,7 +1187,7 @@ export default function Dashboard() {
               wordBreak: 'break-word',
             }}
           >
-            {t('Good day')}
+            {t(getGreeting())}
             {greetingName} 👋
           </h2>
           <p
@@ -1825,6 +1912,9 @@ export default function Dashboard() {
                   rows={[
                     [t('Bookings'), countedBookings.length],
                     [t('Nights'), lodgeNights],
+                    [t('Payments received'), K(lodgePaymentsReceived)],
+[t('Cash received'), K(lodgeCashReceived)],
+[t('Mobile Money received'), K(lodgeMobileReceived)],
                     [t('Avg / night'), K(lodgeNights > 0 ? lodgeRev / lodgeNights : 0)],
                     [t('In house now'), stats?.occupied_rooms || 0],
                     [t('Room service'), `${K(serviceRev)} · ${sClosed.length}`],
