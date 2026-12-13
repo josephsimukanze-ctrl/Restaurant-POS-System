@@ -599,6 +599,26 @@ function initTenantDb(db) {
       const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
       if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
     };
+
+    // Customer identification for individual restaurant orders.
+ensureColumn('orders', 'customer_name', 'TEXT');
+
+// Preserve existing room guest names on their room-service orders.
+db.exec(`
+  UPDATE orders
+  SET customer_name = (
+    SELECT guest_name
+    FROM bookings
+    WHERE bookings.id = orders.booking_id
+  )
+  WHERE (customer_name IS NULL OR TRIM(customer_name) = '')
+    AND booking_id IS NOT NULL
+`);
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_orders_table_status
+  ON orders(table_id, status)
+`);
     // Individual order item voiding
     ensureColumn('order_items', 'voided_at', 'TEXT');
     ensureColumn('order_items', 'voided_by', 'INTEGER REFERENCES users(id)');

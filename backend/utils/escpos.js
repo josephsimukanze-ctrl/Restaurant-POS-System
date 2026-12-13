@@ -204,6 +204,36 @@ function printItemNotes(item) {
 
 
 // --------------------------------------------------
+// VAT HELPERS
+// --------------------------------------------------
+
+function isVatEnabled(value) {
+  return ['true', '1', 'yes', 'on'].includes(
+    String(value ?? '').trim().toLowerCase()
+  );
+}
+
+function calculateVat(subtotal, vatRate, vatEnabled) {
+  const amount = Math.max(0, Number(subtotal) || 0);
+  const rate = Math.min(100, Math.max(0, Number(vatRate) || 0));
+
+  const enabled = vatEnabled === true && rate > 0;
+
+  const vatAmount = enabled
+    ? Math.round((amount * rate / 100) * 100) / 100
+    : 0;
+
+  return {
+    subtotal: amount,
+    vatEnabled: enabled,
+    vatRate: rate,
+    vatAmount,
+    grandTotal: Math.round((amount + vatAmount) * 100) / 100
+  };
+}
+
+
+// --------------------------------------------------
 // KITCHEN TICKET
 // --------------------------------------------------
 
@@ -244,6 +274,12 @@ function buildKitchenTicket({
 
   output += CMD.ALIGN_LEFT;
   output += pad('Table:', tableName || 'Take Away');
+  output += CMD.BOLD_ON;
+  output += 'CUSTOMER:\n';
+  output += CMD.DBL_HEIGHT;
+  output += textLines(order.customer_name || 'Walk-in Customer');
+  output += CMD.NORMAL + CMD.BOLD_OFF;
+
   output += pad('Waiter:', waiterName || 'N/A');
   output += pad('Date:', fmtDT(new Date()));
   output += LINE;
@@ -253,11 +289,8 @@ function buildKitchenTicket({
     const name = itemName(item);
 
     output += CMD.BOLD_ON + CMD.DBL_HEIGHT;
-
-    // Keep the item name readable without losing long names.
     output += quantity + '\n';
     output += wrapText(name, WIDTH).join('\n') + '\n';
-
     output += CMD.NORMAL + CMD.BOLD_OFF;
 
     output += printItemNotes(item);
@@ -284,7 +317,7 @@ function buildBarTicket(args) {
 
 
 // --------------------------------------------------
-// CUSTOMER BILL
+// CUSTOMER BILL WITH VAT
 // --------------------------------------------------
 
 function buildCustomerBill({
@@ -297,13 +330,22 @@ function buildCustomerBill({
   tagline,
   tendered,
   change,
-  paymentLines
+  paymentLines,
+  vatEnabled = false,
+  vatRate = 0
 }) {
   let output = companyHeader(
     companyName,
     tagline,
     address,
     phone
+  );
+
+  // Use the existing order amount as the subtotal.
+  const totals = calculateVat(
+    order.total_amount,
+    vatRate,
+    vatEnabled
   );
 
   output += CMD.ALIGN_CENTER + CMD.BOLD_ON;
@@ -313,6 +355,12 @@ function buildCustomerBill({
   output += CMD.ALIGN_LEFT;
   output += pad('Order:', order.order_number || 'N/A');
   output += pad('Table:', tableName || 'Take Away');
+
+  output += 'CUSTOMER:\n';
+  output += CMD.BOLD_ON + CMD.DBL_HEIGHT;
+  output += textLines(order.customer_name || 'Walk-in Customer');
+  output += CMD.NORMAL + CMD.BOLD_OFF;
+
   output += pad('Date:', fmtDT(parseDatabaseDate(order.created_at)));
   output += LINE;
 
@@ -341,8 +389,22 @@ function buildCustomerBill({
 
   output += LINE;
 
+  // Subtotal.
+  output += pad('Subtotal', money(totals.subtotal));
+
+  // VAT breakdown when enabled.
+  if (totals.vatEnabled) {
+    output += pad(
+      `VAT (${Number(totals.vatRate.toFixed(2))}%)`,
+      money(totals.vatAmount)
+    );
+  }
+
+  output += LINE;
+
+  // Final total including VAT.
   output += CMD.BOLD_ON + CMD.DBL_HEIGHT;
-  output += pad('TOTAL', money(order.total_amount || 0));
+  output += pad('TOTAL', money(totals.grandTotal));
   output += CMD.NORMAL + CMD.BOLD_OFF;
 
   if (Array.isArray(paymentLines) && paymentLines.length) {
@@ -591,7 +653,8 @@ function buildZReport({
           ? `R-${cleanName(order.guest_name).slice(0, 8)}`
           : '-';
 
-      const left = `${time} ${number} ${location}`;
+      const customer = cleanName(order.customer_name || order.guest_name || '');
+      const left = `${time} ${number} ${location} ${customer}`.slice(0, WIDTH);
       const right = order.status === 'reversed'
         ? 'VOID'
         : money(order.total_amount);

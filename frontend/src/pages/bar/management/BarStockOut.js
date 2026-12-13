@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -172,18 +173,27 @@ const spinnerStyle = {
   border: `3px solid ${THEME.border}`,
   borderTopColor: THEME.primary,
   borderRadius: '50%',
-  animation: 'spin 0.7s linear infinite',
+  animation: 'barOutSpin 0.7s linear infinite',
 };
 
-const SpinnerStyleTag = () => (
-  <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-);
+// Inline .sr-only equivalent
+const srOnly = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 /* -------------------------------------------------------------------------- */
 /*                                Stock badge                                 */
 /* -------------------------------------------------------------------------- */
 
-function StockBadge({ stock }) {
+const StockBadge = memo(function StockBadge({ stock }) {
   const value = safeNumber(stock);
   const isOut = value <= 0;
   const isLow = !isOut && value <= 5;
@@ -210,17 +220,29 @@ function StockBadge({ stock }) {
         whiteSpace: 'nowrap',
       }}
     >
-      <span style={{ width: 6, height: 6, borderRadius: '50%', background: dot }} />
+      <span
+        aria-hidden="true"
+        style={{ width: 6, height: 6, borderRadius: '50%', background: dot }}
+      />
       {label}
     </span>
   );
-}
+});
 
 /* -------------------------------------------------------------------------- */
 /*                              Summary card                                  */
 /* -------------------------------------------------------------------------- */
 
-function SummaryCard({ title, value, description, icon, color, background, onClick, active }) {
+function SummaryCard({
+  title,
+  value,
+  description,
+  icon,
+  color,
+  background,
+  onClick,
+  active,
+}) {
   const [hov, setHov] = useState(false);
   const interactive = Boolean(onClick);
 
@@ -328,16 +350,16 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
     return {
       product_id: preset ? String(preset.id) : '',
       quantity: '',
-      reason: 'Damaged',
+      reason: REASONS[0],
       reference: '',
       note: '',
     };
   });
   const [saving, setSaving] = useState(false);
 
+  const dialogRef = useRef(null);
   const selectRef = useRef(null);
   const qtyRef = useRef(null);
-  const firstFieldRef = form.product_id ? qtyRef : selectRef;
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === String(form.product_id)),
@@ -361,10 +383,34 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
 
   const unit = selectedProduct?.base_unit || 'units';
 
+  // Focus the correct first field once on mount.
   useEffect(() => {
-    firstFieldRef.current?.focus();
+    const target = form.product_id ? qtyRef.current : selectRef.current;
+    target?.focus?.();
+
     const onKey = (e) => {
       if (e.key === 'Escape' && !saving) onClose();
+      if (e.key === 'Tab') {
+        // Basic focus trap inside the dialog
+        const root = dialogRef.current;
+        if (!root) return;
+        const nodes = root.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        const focusables = Array.from(nodes).filter(
+          (el) => !el.hasAttribute('disabled') && el.offsetParent !== null
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     const original = document.body.style.overflow;
@@ -373,7 +419,8 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = original;
     };
-  }, [onClose, saving]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // intentionally mount-only
 
   const updateForm = (field, value) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -384,9 +431,12 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
       if (saving) return;
 
       if (!form.product_id) return toast.error('Select a product');
-      if (quantityInvalid) return toast.error('Enter a quantity greater than zero');
+      if (quantityInvalid)
+        return toast.error('Enter a quantity greater than zero');
       if (insufficientStock)
-        return toast.error(`Insufficient stock. Available: ${formatQty(currentStock)} ${unit}`);
+        return toast.error(
+          `Insufficient stock. Available: ${formatQty(currentStock)} ${unit}`
+        );
 
       setSaving(true);
       try {
@@ -398,18 +448,28 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
           note: form.note.trim(),
         });
         toast.success(
-          `Issued ${formatQty(quantity)} ${unit} of ${selectedProduct?.name || 'product'} (${form.reason})`
+          `Issued ${formatQty(quantity)} ${unit} of ${
+            selectedProduct?.name || 'product'
+          } (${form.reason})`
         );
         onSuccess();
       } catch (err) {
-        toast.error(
-          err.response?.data?.error || 'Failed to record stock out'
-        );
+        toast.error(err.response?.data?.error || 'Failed to record stock out');
       } finally {
         setSaving(false);
       }
     },
-    [form, saving, quantity, quantityInvalid, insufficientStock, currentStock, unit, selectedProduct, onSuccess]
+    [
+      form,
+      saving,
+      quantity,
+      quantityInvalid,
+      insufficientStock,
+      currentStock,
+      unit,
+      selectedProduct,
+      onSuccess,
+    ]
   );
 
   const onBackdropClick = (e) => {
@@ -432,6 +492,7 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="issue-stock-title"
@@ -475,10 +536,19 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
               <MdArrowUpward size={22} />
             </div>
             <div>
-              <div id="issue-stock-title" style={{ fontSize: 17, fontWeight: 800 }}>
+              <div
+                id="issue-stock-title"
+                style={{ fontSize: 17, fontWeight: 800 }}
+              >
                 Issue Bar Stock
               </div>
-              <div style={{ fontSize: 11.5, color: THEME.textMuted, marginTop: 3 }}>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: THEME.textMuted,
+                  marginTop: 3,
+                }}
+              >
                 Record products leaving your inventory
               </div>
             </div>
@@ -529,6 +599,7 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
                     key={product.id}
                     value={product.id}
                     disabled={out}
+                    title={out ? 'Out of stock' : undefined}
                   >
                     {product.name} — Available: {formatQty(product.stock_quantity)}{' '}
                     {product.base_unit || 'units'}
@@ -583,7 +654,7 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
+                  gridTemplateColumns: form.quantity !== '' ? '1fr 1fr' : '1fr',
                   gap: 12,
                   marginTop: 13,
                   paddingTop: 12,
@@ -600,24 +671,24 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
                     {formatQty(currentStock)} {unit}
                   </strong>
                 </div>
-                <div>
-                  <div style={{ fontSize: 11, color: THEME.textMuted }}>
-                    After Issue
+                {form.quantity !== '' && (
+                  <div>
+                    <div style={{ fontSize: 11, color: THEME.textMuted }}>
+                      After Issue
+                    </div>
+                    <strong
+                      style={{
+                        fontSize: 15,
+                        color: insufficientStock
+                          ? THEME.danger
+                          : THEME.primary,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatQty(Math.max(0, remainingStock))} {unit}
+                    </strong>
                   </div>
-                  <strong
-                    style={{
-                      fontSize: 15,
-                      color: insufficientStock
-                        ? THEME.danger
-                        : THEME.primary,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {form.quantity === ''
-                      ? `${formatQty(currentStock)} ${unit}`
-                      : `${formatQty(Math.max(0, remainingStock))} ${unit}`}
-                  </strong>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -671,7 +742,9 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
                   {quantityInvalid
                     ? 'Enter a valid quantity greater than zero.'
                     : insufficientStock
-                    ? `Insufficient stock. Available: ${formatQty(currentStock)} ${unit}.`
+                    ? `Insufficient stock. Available: ${formatQty(
+                        currentStock
+                      )} ${unit}.`
                     : `Quantity in ${unit}.`}
                 </div>
               )}
@@ -721,7 +794,9 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
                 background: insufficientStock
                   ? THEME.dangerLight
                   : THEME.successLight,
-                border: `1px solid ${insufficientStock ? THEME.dangerBdr : THEME.successBdr}`,
+                border: `1px solid ${
+                  insufficientStock ? THEME.dangerBdr : THEME.successBdr
+                }`,
                 borderRadius: 11,
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -753,7 +828,9 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
                 >
                   {insufficientStock
                     ? `Short by ${formatQty(quantity - currentStock)} ${unit}`
-                    : `${formatQty(currentStock)} − ${formatQty(quantity)} = ${formatQty(remainingStock)} ${unit}`}
+                    : `${formatQty(currentStock)} − ${formatQty(
+                        quantity
+                      )} = ${formatQty(remainingStock)} ${unit}`}
                 </div>
               </div>
               <strong
@@ -817,6 +894,7 @@ function IssueStockModal({ products, initialProductId, onClose, onSuccess }) {
             <button
               type="submit"
               disabled={!canSubmit || saving}
+              aria-busy={saving}
               style={{
                 ...buttonBase,
                 background: THEME.danger,
@@ -881,9 +959,7 @@ export default function BarStockOut() {
 
       const data = Array.isArray(response.data) ? response.data : [];
       setProducts(
-        data.filter(
-          (p) => String(p.status || '').toLowerCase() !== 'inactive'
-        )
+        data.filter((p) => String(p.status || '').toLowerCase() !== 'inactive')
       );
     } catch (err) {
       if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
@@ -961,6 +1037,11 @@ export default function BarStockOut() {
     };
   }, [products]);
 
+  const anyStockAvailable = useMemo(
+    () => products.some((p) => safeNumber(p.stock_quantity) > 0),
+    [products]
+  );
+
   /* ------------------------------ Actions -------------------------------- */
 
   const openForm = useCallback((productId = null) => {
@@ -1010,6 +1091,7 @@ export default function BarStockOut() {
         color: THEME.textMain,
       }}
     >
+      <style>{`@keyframes barOutSpin { to { transform: rotate(360deg); } }`}</style>
       <div style={{ maxWidth: 1350, margin: '0 auto' }}>
         {/* Header */}
         <div
@@ -1086,7 +1168,7 @@ export default function BarStockOut() {
               <MdRefresh
                 size={18}
                 style={{
-                  animation: refreshing ? 'spin 0.7s linear infinite' : 'none',
+                  animation: refreshing ? 'barOutSpin 0.7s linear infinite' : 'none',
                 }}
               />
               {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -1095,22 +1177,26 @@ export default function BarStockOut() {
             <button
               type="button"
               onClick={() => openForm()}
-              disabled={products.length === 0}
+              disabled={!anyStockAvailable}
+              title={
+                !anyStockAvailable
+                  ? 'All products are out of stock'
+                  : undefined
+              }
               style={{
                 ...buttonBase,
                 background: THEME.danger,
                 color: '#fff',
                 padding: '11px 17px',
                 fontWeight: 700,
-                opacity: products.length === 0 ? 0.6 : 1,
-                cursor: products.length === 0 ? 'not-allowed' : 'pointer',
-                boxShadow:
-                  products.length === 0
-                    ? 'none'
-                    : '0 4px 12px rgba(239,68,68,0.25)',
+                opacity: !anyStockAvailable ? 0.6 : 1,
+                cursor: !anyStockAvailable ? 'not-allowed' : 'pointer',
+                boxShadow: !anyStockAvailable
+                  ? 'none'
+                  : '0 4px 12px rgba(239,68,68,0.25)',
               }}
               onMouseEnter={(e) => {
-                if (products.length > 0) {
+                if (anyStockAvailable) {
                   e.currentTarget.style.transform = 'translateY(-1px)';
                   e.currentTarget.style.boxShadow =
                     '0 6px 16px rgba(239,68,68,0.3)';
@@ -1118,7 +1204,7 @@ export default function BarStockOut() {
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none';
-                if (products.length > 0) {
+                if (anyStockAvailable) {
                   e.currentTarget.style.boxShadow =
                     '0 4px 12px rgba(239,68,68,0.25)';
                 }
@@ -1145,8 +1231,8 @@ export default function BarStockOut() {
             icon={MdLocalBar}
             color={THEME.primary}
             background={THEME.primaryLight}
-            active={stockFilter === 'all'}
-            onClick={() => setStockFilter('all')}
+            active={stockFilter === 'all' && !filtersActive}
+            onClick={clearFilters}
           />
           <SummaryCard
             title="Total Stock"
@@ -1155,10 +1241,7 @@ export default function BarStockOut() {
             icon={MdInventory2}
             color={THEME.blue}
             background={THEME.blueLight}
-            active={stockFilter === 'in'}
-            onClick={() =>
-              setStockFilter((f) => (f === 'in' ? 'all' : 'in'))
-            }
+            // non-interactive — it's an aggregate, not a filter
           />
           <SummaryCard
             title="Low Stock"
@@ -1260,7 +1343,12 @@ export default function BarStockOut() {
               value={stockFilter}
               onChange={(e) => setStockFilter(e.target.value)}
               aria-label="Filter by stock level"
-              style={{ ...inputStyle, width: 'auto', minWidth: 160, cursor: 'pointer' }}
+              style={{
+                ...inputStyle,
+                width: 'auto',
+                minWidth: 160,
+                cursor: 'pointer',
+              }}
             >
               <option value="all">All stock levels</option>
               <option value="in">In stock</option>
@@ -1303,7 +1391,6 @@ export default function BarStockOut() {
               <span style={{ fontWeight: 500, fontSize: 14 }}>
                 Loading inventory…
               </span>
-              <SpinnerStyleTag />
             </div>
           ) : filteredProducts.length === 0 ? (
             <div
@@ -1330,7 +1417,13 @@ export default function BarStockOut() {
                   ? 'No bar products available'
                   : 'No matching products'}
               </div>
-              <div style={{ fontSize: 12.5, color: THEME.textMuted, marginTop: 5 }}>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  color: THEME.textMuted,
+                  marginTop: 5,
+                }}
+              >
                 {products.length === 0
                   ? 'Add products through Bar Management first.'
                   : 'Try changing your search or stock filter.'}
@@ -1360,10 +1453,7 @@ export default function BarStockOut() {
                   minWidth: 760,
                 }}
               >
-                <caption
-                  className="sr-only"
-                  style={{ position: 'absolute', left: -9999 }}
-                >
+                <caption style={srOnly}>
                   Bar inventory with stock-out actions
                 </caption>
                 <thead>
@@ -1371,14 +1461,48 @@ export default function BarStockOut() {
                     <th
                       style={{ ...thStyle, cursor: 'pointer' }}
                       onClick={() => toggleSort('name')}
+                      role="button"
+                      tabIndex={0}
+                      aria-sort={
+                        sortBy === 'name'
+                          ? sortDir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleSort('name');
+                        }
+                      }}
                     >
                       Product
                       {sortBy === 'name' && (sortDir === 'asc' ? ' ▲' : ' ▼')}
                     </th>
                     <th style={thStyle}>Category</th>
                     <th
-                      style={{ ...thStyle, textAlign: 'right', cursor: 'pointer' }}
+                      style={{
+                        ...thStyle,
+                        textAlign: 'right',
+                        cursor: 'pointer',
+                      }}
                       onClick={() => toggleSort('stock')}
+                      role="button"
+                      tabIndex={0}
+                      aria-sort={
+                        sortBy === 'stock'
+                          ? sortDir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleSort('stock');
+                        }
+                      }}
                     >
                       Available Stock
                       {sortBy === 'stock' && (sortDir === 'asc' ? ' ▲' : ' ▼')}
@@ -1457,12 +1581,16 @@ export default function BarStockOut() {
                                 ? `${product.name} is out of stock`
                                 : `Issue stock for ${product.name}`
                             }
-                            title={out ? 'Out of stock — cannot issue' : undefined}
+                            title={
+                              out ? 'Out of stock — cannot issue' : undefined
+                            }
                             style={{
                               ...buttonBase,
                               background: out ? THEME.bgApp : THEME.dangerLight,
                               color: out ? THEME.textMuted : THEME.danger,
-                              border: `1px solid ${out ? THEME.border : THEME.dangerBdr}`,
+                              border: `1px solid ${
+                                out ? THEME.border : THEME.dangerBdr
+                              }`,
                               padding: '7px 12px',
                               fontSize: 12,
                               cursor: out ? 'not-allowed' : 'pointer',
@@ -1487,6 +1615,7 @@ export default function BarStockOut() {
               color: THEME.textMuted,
               fontSize: 12,
             }}
+            aria-live="polite"
           >
             Showing {filteredProducts.length} of {products.length} products
           </div>

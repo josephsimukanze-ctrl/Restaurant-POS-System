@@ -12,12 +12,13 @@ import {
   MdEventSeat,
   MdSearch,
   MdMeetingRoom,
-  MdBed,
   MdOutlinePayments,
   MdArrowForward,
   MdOutlineCheckCircle,
   MdOutlineAccessTime,
   MdErrorOutline,
+  MdKeyboardArrowUp,
+  MdKeyboardArrowDown,
 } from 'react-icons/md';
 import toast from '../../utils/toast';
 import { useLanguage } from '../../context/LanguageContext';
@@ -36,7 +37,7 @@ const C = {
   danger: '#DC2626',
   dangerBg: '#FEF2F2',
   dangerBdr: '#FECACA',
-  purple: '#0F766E',
+  purple: '#7C3AED', // was #0F766E — now a real purple
   rowAlt: '#F8FAFC',
 };
 
@@ -73,9 +74,9 @@ const STATUS_STYLE = {
     pulse: true,
   },
   reserved: {
-    bg: 'linear-gradient(135deg, #c084fc 0%, #0F766E 100%)',
-    glow: 'rgba(168,85,247,0.45)',
-    border: '#115E59',
+    bg: 'linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%)',
+    glow: 'rgba(124,58,237,0.45)',
+    border: '#5b21b6',
     label: 'Reserved',
   },
   occupied: {
@@ -106,34 +107,50 @@ const FLOOR_KEYFRAMES = `
 }
 `;
 
-function effectiveStatus(table, order) {
+/* -------------------------------------------------------------------------- */
+/*                                  Helpers                                   */
+/* -------------------------------------------------------------------------- */
+
+const toNum = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const ageMinutes = (createdAt) => {
+  if (!createdAt) return 0;
+  const t = new Date(createdAt).getTime();
+  return Number.isNaN(t) ? 0 : Math.max(0, (Date.now() - t) / 60000);
+};
+
+/**
+ * Table status computed from ALL of its open orders.
+ * - Uses the OLDEST order for age (a table stuck with an old order is the problem).
+ * - Sums amount across all orders.
+ * - "Just seated" only if the newest order is <5 min AND total is 0.
+ */
+function effectiveStatus(table, orders) {
   if (table.status === 'reserved') return 'reserved';
 
-  if (!order) {
+  if (!orders || orders.length === 0) {
     return table.status === 'occupied' ? 'occupied' : 'available';
   }
 
-  const created = order.created_at
-    ? new Date(order.created_at).getTime()
-    : Date.now();
+  const ages = orders.map((o) => ageMinutes(o.created_at));
+  const oldestAgeMin = Math.max(...ages, 0);
+  const newestAgeMin = Math.min(...ages, Infinity);
+  const total = orders.reduce((s, o) => s + toNum(o.total_amount), 0);
 
-  const ageMin = (Date.now() - created) / 60000;
-  const total = parseFloat(order.total_amount || 0);
-
-  if (ageMin > 90) return 'long_stay';
-  if (ageMin < 5 && total === 0) return 'just_seated';
-  if (ageMin >= 30) return 'eating';
-
+  if (oldestAgeMin > 90) return 'long_stay';
+  if (newestAgeMin < 5 && total === 0) return 'just_seated';
+  if (oldestAgeMin >= 30) return 'eating';
   return 'ordering';
 }
 
 function getRoomStatus(room, booking) {
   const status = String(room.status || '').toLowerCase();
-
   if (booking || status === 'occupied') return 'occupied';
   if (status === 'reserved') return 'reserved';
   if (status === 'maintenance' || status === 'out_of_service') return 'maintenance';
-
   return 'available';
 }
 
@@ -144,9 +161,7 @@ function StatusBadge({ status }) {
     reserved: { bg: '#EDE9FE', color: '#6D28D9', label: 'Reserved' },
     maintenance: { bg: '#FEF3C7', color: '#92400E', label: 'Maintenance' },
   };
-
   const s = styles[status] || styles.available;
-
   return (
     <span style={{
       background: s.bg,
@@ -162,6 +177,10 @@ function StatusBadge({ status }) {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*                              Cancel modal                                  */
+/* -------------------------------------------------------------------------- */
+
 function CancelModal({ order, onCancelled, onClose }) {
   const { t } = useLanguage();
   const [password, setPassword] = useState('');
@@ -171,29 +190,19 @@ function CancelModal({ order, onCancelled, onClose }) {
 
   const submit = async (e) => {
     e.preventDefault();
-
-    if (!reason.trim()) {
-      toast.warning('Reason is required');
-      return;
-    }
-
-    if (!password) {
-      toast.warning('Manager password is required');
-      return;
-    }
+    if (!reason.trim()) return toast.warning(t('Reason is required'));
+    if (!password) return toast.warning(t('Manager password is required'));
 
     setSaving(true);
-
     try {
       await axios.post(`${API}/orders/${order.id}/cancel`, {
         manager_password: password,
         reason: reason.trim(),
       });
-
-      toast.success(`Order ${order.order_number} cancelled`);
+      toast.success(`${t('Order')} ${order.order_number} ${t('cancelled')}`);
       onCancelled();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to cancel order');
+      toast.error(err.response?.data?.error || t('Failed to cancel order'));
     } finally {
       setSaving(false);
     }
@@ -209,7 +218,6 @@ function CancelModal({ order, onCancelled, onClose }) {
     boxSizing: 'border-box',
     background: '#fff',
   };
-
   const labelSt = {
     fontSize: 12,
     fontWeight: 600,
@@ -220,6 +228,7 @@ function CancelModal({ order, onCancelled, onClose }) {
 
   return (
     <div
+      onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
@@ -231,9 +240,12 @@ function CancelModal({ order, onCancelled, onClose }) {
         zIndex: 1100,
         padding: 16,
       }}
-      onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cancel-order-title"
+        onClick={(e) => e.stopPropagation()}
         style={{
           background: '#fff',
           borderRadius: 18,
@@ -242,35 +254,22 @@ function CancelModal({ order, onCancelled, onClose }) {
           maxWidth: 440,
           boxShadow: '0 24px 64px rgba(0,0,0,0.35)',
         }}
-        onClick={e => e.stopPropagation()}
       >
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          marginBottom: 18,
-        }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 18 }}>
           <div>
-            <h3 style={{
-              margin: 0,
-              color: C.danger,
-              fontSize: 18,
-              fontWeight: 800,
-            }}>
+            <h3
+              id="cancel-order-title"
+              style={{ margin: 0, color: C.danger, fontSize: 18, fontWeight: 800 }}
+            >
               {t('Cancel Order')}
             </h3>
-
-            <div style={{
-              fontSize: 13,
-              color: C.textMuted,
-              marginTop: 3,
-            }}>
-              {order.order_number} · Table {order.table_number || '—'}
+            <div style={{ fontSize: 13, color: C.textMuted, marginTop: 3 }}>
+              {order.order_number} · {t('Table')} {order.table_number || '—'}
             </div>
           </div>
-
           <button
             onClick={onClose}
+            aria-label={t('Close')}
             style={{
               background: C.rowAlt,
               border: 'none',
@@ -280,6 +279,9 @@ function CancelModal({ order, onCancelled, onClose }) {
               fontSize: 18,
               cursor: 'pointer',
               color: C.textMuted,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <MdClose />
@@ -295,46 +297,40 @@ function CancelModal({ order, onCancelled, onClose }) {
           fontSize: 13,
           color: '#B91C1C',
         }}>
-          ⚠ This action requires manager authorisation and cannot be undone.
-          Stock will be restored.
+          ⚠ {t('This action requires manager authorisation and cannot be undone. Stock will be restored.')}
         </div>
 
         <form onSubmit={submit}>
           <div style={{ marginBottom: 16 }}>
-            <label style={labelSt}>
+            <label style={labelSt} htmlFor="cancel-reason">
               {t('Reason for cancellation *')}
             </label>
-
             <textarea
+              id="cancel-reason"
               value={reason}
-              onChange={e => setReason(e.target.value)}
+              onChange={(e) => setReason(e.target.value)}
               rows={3}
               placeholder={t('e.g. Customer left, wrong order...')}
-              style={{
-                ...inputSt,
-                resize: 'vertical',
-                fontFamily: 'inherit',
-              }}
+              style={{ ...inputSt, resize: 'vertical', fontFamily: 'inherit' }}
             />
           </div>
 
           <div style={{ marginBottom: 22 }}>
-            <label style={labelSt}>
+            <label style={labelSt} htmlFor="cancel-pw">
               {t('Manager Password *')}
             </label>
-
             <div style={{ position: 'relative' }}>
               <input
+                id="cancel-pw"
                 type={showPw ? 'text' : 'password'}
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.target.value)}
                 placeholder={t('Enter manager password')}
                 style={{ ...inputSt, paddingRight: 60 }}
               />
-
               <button
                 type="button"
-                onClick={() => setShowPw(p => !p)}
+                onClick={() => setShowPw((p) => !p)}
                 style={{
                   position: 'absolute',
                   right: 8,
@@ -369,11 +365,15 @@ function CancelModal({ order, onCancelled, onClose }) {
                 fontSize: 14,
                 fontWeight: 700,
                 cursor: saving ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                fontFamily: 'inherit',
               }}
             >
               <MdCancel /> {saving ? t('Cancelling...') : t('Confirm Cancel')}
             </button>
-
             <button
               type="button"
               onClick={onClose}
@@ -386,6 +386,7 @@ function CancelModal({ order, onCancelled, onClose }) {
                 fontWeight: 600,
                 cursor: 'pointer',
                 color: '#374151',
+                fontFamily: 'inherit',
               }}
             >
               {t('Back')}
@@ -396,6 +397,10 @@ function CancelModal({ order, onCancelled, onClose }) {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*                                Stat card                                   */
+/* -------------------------------------------------------------------------- */
 
 function StatCard({ icon, label, value, color }) {
   return (
@@ -413,15 +418,7 @@ function StatCard({ icon, label, value, color }) {
       position: 'relative',
       overflow: 'hidden',
     }}>
-      <div style={{
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: 4,
-        background: color,
-      }} />
-
+      <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: color }} />
       <div style={{
         width: 38,
         height: 38,
@@ -436,7 +433,6 @@ function StatCard({ icon, label, value, color }) {
       }}>
         {icon}
       </div>
-
       <div style={{ minWidth: 0 }}>
         <div style={{
           fontSize: 20,
@@ -447,7 +443,6 @@ function StatCard({ icon, label, value, color }) {
         }}>
           {value}
         </div>
-
         <div style={{
           fontSize: 12,
           color: C.textMuted,
@@ -463,8 +458,13 @@ function StatCard({ icon, label, value, color }) {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*                                Room card                                   */
+/* -------------------------------------------------------------------------- */
+
 function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
   const status = getRoomStatus(room, booking);
+  const canOrder = status === 'occupied';
 
   return (
     <div style={{
@@ -476,13 +476,7 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
       transition: 'transform 150ms ease, box-shadow 150ms ease',
       minWidth: 0,
     }}>
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 18,
-        gap: 10,
-      }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, gap: 10 }}>
         <div style={{
           width: 46,
           height: 46,
@@ -495,24 +489,13 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
         }}>
           <MdHotel size={25} />
         </div>
-
         <StatusBadge status={status} />
       </div>
 
-      <div style={{
-        fontSize: 19,
-        fontWeight: 800,
-        color: C.textMain,
-        marginBottom: 5,
-      }}>
+      <div style={{ fontSize: 19, fontWeight: 800, color: C.textMain, marginBottom: 5 }}>
         {t('Room')} {room.number}
       </div>
-
-      <div style={{
-        fontSize: 13,
-        color: C.textMuted,
-        marginBottom: 16,
-      }}>
+      <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 16 }}>
         {room.type_name || t('Room type not assigned')}
       </div>
 
@@ -525,31 +508,20 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
         borderBottom: `1px solid ${C.border}`,
         marginBottom: 15,
       }}>
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 13,
-        }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
           <span style={{ color: C.textMuted }}>
             <MdMeetingRoom style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {t('Floor')}
           </span>
-
           <strong>{room.floor || 1}</strong>
         </div>
-
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 13,
-        }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
           <span style={{ color: C.textMuted }}>
             <MdOutlinePayments style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {t('Rate')}
           </span>
-
           <strong style={{ color: C.primary }}>
-            K{Number(room.rate_per_night || 0).toFixed(2)}/night
+            K{toNum(room.rate_per_night).toFixed(2)}/{t('night')}
           </strong>
         </div>
       </div>
@@ -563,16 +535,16 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
           fontSize: 12,
           color: C.textMuted,
         }}>
-          <div style={{
-            fontWeight: 800,
-            color: C.textMain,
-            marginBottom: 4,
-          }}>
+          <div style={{ fontWeight: 800, color: C.textMain, marginBottom: 4 }}>
             <MdOutlineCheckCircle style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {t('Checked-in guest')}
           </div>
-
           {booking.booking_number || `Booking #${booking.id}`}
+          {booking.guest_name && (
+            <div style={{ marginTop: 4, color: C.textMain, fontWeight: 600 }}>
+              {booking.guest_name}
+            </div>
+          )}
         </div>
       )}
 
@@ -586,12 +558,14 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
           fontSize: 12,
           fontWeight: 700,
         }}>
-          {t('Room service order')}: K{Number(roomOrder.total_amount || 0).toFixed(2)}
+          {t('Room service order')}: K{toNum(roomOrder.total_amount).toFixed(2)}
         </div>
       )}
 
       <button
         onClick={() => onRoomService(room)}
+        disabled={!canOrder}
+        title={!canOrder ? t('Room must be occupied to order') : undefined}
         style={{
           width: '100%',
           display: 'flex',
@@ -601,11 +575,12 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
           padding: 11,
           border: 'none',
           borderRadius: 10,
-          background: C.primary,
-          color: '#fff',
+          background: canOrder ? C.primary : C.border,
+          color: canOrder ? '#fff' : C.textMuted,
           fontSize: 13,
           fontWeight: 800,
-          cursor: 'pointer',
+          cursor: canOrder ? 'pointer' : 'not-allowed',
+          fontFamily: 'inherit',
         }}
       >
         {t('Room Service')}
@@ -614,6 +589,10 @@ function RoomCard({ room, booking, roomOrder, onRoomService, t }) {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*                                   Main                                     */
+/* -------------------------------------------------------------------------- */
 
 export default function FloorPlan() {
   const { t } = useLanguage();
@@ -639,15 +618,18 @@ export default function FloorPlan() {
 
   const [roomSearch, setRoomSearch] = useState('');
   const [roomFilter, setRoomFilter] = useState('all');
+  const [tableSearch, setTableSearch] = useState('');
 
   const [contextMenu, setContextMenu] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
-  const [tick, setTick] = useState(0);
+
+  const [, setTick] = useState(0);
 
   const menuRef = useRef(null);
+  const gridScrollRef = useRef(null);
 
   useEffect(() => {
-    const timer = setInterval(() => setTick(x => x + 1), 30000);
+    const timer = setInterval(() => setTick((x) => x + 1), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -666,10 +648,10 @@ export default function FloorPlan() {
       ]);
 
       const [tRes, oRes, rRes, bRes] = results;
-
-      const failed = results.filter(r => r.status === 'rejected');
+      const failed = results.filter((r) => r.status === 'rejected');
 
       if (failed.length) {
+        // eslint-disable-next-line no-console
         console.error('Floor plan loading errors:', failed);
       }
 
@@ -679,64 +661,126 @@ export default function FloorPlan() {
         return Array.isArray(data) ? data : [];
       };
 
+      const loadedOrders = getData(oRes);
       setTables(getData(tRes));
-      setOrders(getData(oRes));
+      setOrders(loadedOrders);
       setRooms(getData(rRes));
       setBookings(getData(bRes));
-
-      const loadedOrders = getData(oRes);
-      setRoomOrders(loadedOrders.filter(o => o.type === 'room_service'));
+      setRoomOrders(loadedOrders.filter((o) => o.type === 'room_service'));
 
       if (failed.length === results.length) {
-        setLoadError('Unable to load floor plan data. Check your server connection.');
+        setLoadError(t('Unable to load floor plan data. Check your server connection.'));
       } else if (rRes.status === 'rejected') {
-        setLoadError('Unable to load rooms. Please check the rooms API.');
+        setLoadError(t('Unable to load rooms. Please check the rooms API.'));
       }
 
       if (showRefresh && !failed.length) {
-        toast.success('Floor plan refreshed');
+        toast.success(t('Floor plan refreshed'));
       }
     } catch (err) {
+      // eslint-disable-next-line no-console
       console.error('Floor plan error:', err);
-      setLoadError(err.response?.data?.error || 'Unable to load floor plan.');
+      setLoadError(err.response?.data?.error || t('Unable to load floor plan.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
   }, [load, location.key]);
 
+  // Close context menu on outside click, scroll, or resize
   useEffect(() => {
-    const handler = (e) => {
+    const handleDown = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setContextMenu(null);
       }
     };
+    const handleScroll = () => setContextMenu(null);
+    const handleResize = () => setContextMenu(null);
 
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('mousedown', handleDown);
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      document.removeEventListener('mousedown', handleDown);
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
+    };
   }, []);
 
-  const tableOrderMap = useMemo(() => {
+  /* ------------------------------ Derived data ---------------------------- */
+
+  /** For each table: all open orders, pre-sorted newest-first. */
+  const tableOrdersMap = useMemo(() => {
     const map = {};
-    orders.forEach(o => {
-      if (o.table_id) map[o.table_id] = o;
+    orders.forEach((order) => {
+      if (!order.table_id) return;
+      const id = Number(order.table_id);
+      if (!map[id]) map[id] = [];
+      map[id].push(order);
+    });
+    Object.values(map).forEach((list) => {
+      list.sort(
+        (a, b) =>
+          new Date(b.created_at || 0).getTime() -
+          new Date(a.created_at || 0).getTime()
+      );
     });
     return map;
   }, [orders]);
 
-  const visibleTables = useMemo(() => (
-    isPrivileged
-      ? tables
-      : tables.filter(t => t.status !== 'occupied' || tableOrderMap[t.id])
-  ), [tables, isPrivileged, tableOrderMap]);
+  const visibleTables = useMemo(
+    () =>
+      isPrivileged
+        ? tables
+        : tables.filter(
+            (table) =>
+              table.status !== 'occupied' ||
+              (tableOrdersMap[Number(table.id)] || []).length > 0
+          ),
+    [tables, isPrivileged, tableOrdersMap]
+  );
+
+  const sortedTables = useMemo(() => {
+    const q = tableSearch.trim().toLowerCase();
+    return [...visibleTables]
+      .filter((tb) => !q || String(tb.number).toLowerCase().includes(q))
+      .sort((a, b) =>
+        String(a.number).localeCompare(String(b.number), undefined, {
+          numeric: true,
+        })
+      );
+  }, [visibleTables, tableSearch]);
+
+  // Reset scroll when the filtered list changes
+  useEffect(() => {
+    if (gridScrollRef.current) gridScrollRef.current.scrollTop = 0;
+  }, [tableSearch]);
+
+  const tile = useMemo(() => {
+    const n = visibleTables.length;
+    if (n <= 24) return { min: 120, num: 22, sub: 11, amt: 12, gap: 16 };
+    if (n <= 60) return { min: 92, num: 18, sub: 10, amt: 11, gap: 14 };
+    if (n <= 120) return { min: 74, num: 15, sub: 9, amt: 10, gap: 10 };
+    return { min: 62, num: 13, sub: 8, amt: 9, gap: 8 };
+  }, [visibleTables.length]);
+
+  const scrollGrid = (dir) => {
+    const el = gridScrollRef.current;
+    if (!el) return;
+    el.scrollBy({
+      top: dir * Math.max(240, el.clientHeight * 0.8),
+      behavior: 'smooth',
+    });
+  };
 
   const roomBookingMap = useMemo(() => {
     const map = {};
-    bookings.forEach(b => {
+    bookings.forEach((b) => {
       map[b.room_id] = b;
     });
     return map;
@@ -744,7 +788,7 @@ export default function FloorPlan() {
 
   const bookingOrderMap = useMemo(() => {
     const map = {};
-    roomOrders.forEach(o => {
+    roomOrders.forEach((o) => {
       if (o.booking_id) map[o.booking_id] = o;
     });
     return map;
@@ -752,8 +796,7 @@ export default function FloorPlan() {
 
   const filteredRooms = useMemo(() => {
     const search = roomSearch.trim().toLowerCase();
-
-    return rooms.filter(room => {
+    return rooms.filter((room) => {
       const booking = roomBookingMap[room.id];
       const status = getRoomStatus(room, booking);
 
@@ -763,54 +806,54 @@ export default function FloorPlan() {
         String(room.type_name || '').toLowerCase().includes(search) ||
         String(room.floor || '').toLowerCase().includes(search);
 
-      const matchesStatus =
-        roomFilter === 'all' || status === roomFilter;
-
+      const matchesStatus = roomFilter === 'all' || status === roomFilter;
       return matchesSearch && matchesStatus;
     });
   }, [rooms, roomSearch, roomFilter, roomBookingMap]);
 
   const roomStats = useMemo(() => {
-    const stats = {
-      total: rooms.length,
-      available: 0,
-      occupied: 0,
-      reserved: 0,
-      maintenance: 0,
-    };
-
-    rooms.forEach(room => {
+    const stats = { total: rooms.length, available: 0, occupied: 0, reserved: 0, maintenance: 0 };
+    rooms.forEach((room) => {
       const status = getRoomStatus(room, roomBookingMap[room.id]);
       if (stats[status] !== undefined) stats[status]++;
     });
-
     return stats;
   }, [rooms, roomBookingMap]);
+
+  /* ------------------------------ Actions -------------------------------- */
 
   const handleTableClick = (table) => {
     setContextMenu(null);
     navigate(`/pos/order/${table.id}`);
   };
 
-  const handleContextMenu = (e, table, order) => {
-    if (!order) return;
+  const handleTableKey = (e, table) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleTableClick(table);
+    }
+  };
+
+  const handleContextMenu = (e, table) => {
+    const tableOrders = tableOrdersMap[Number(table.id)] || [];
+    if (!tableOrders.length) return;
     e.preventDefault();
-    setContextMenu({ x: e.clientX, y: e.clientY, table, order });
+
+    // Clamp to viewport
+    const MENU_W = 300;
+    const MENU_H = Math.min(window.innerHeight * 0.7, 200 + tableOrders.length * 140);
+    const x = Math.min(e.clientX, window.innerWidth - MENU_W - 8);
+    const y = Math.min(e.clientY, window.innerHeight - MENU_H - 8);
+
+    setContextMenu({ x, y, table, orders: tableOrders });
   };
 
   const handleRoomService = (room) => {
-    // Preserve the existing room-service route.
-    // Room selection and booking linkage should be handled by that workflow.
-    navigate('/pos/order/room', {
-      state: { room },
-    });
+    navigate('/pos/order/room', { state: { room } });
   };
-
-  const CANVAS_H = 560;
 
   const tabBtn = (key, label, Icon, count, countColor) => {
     const active = tab === key;
-
     return (
       <button
         onClick={() => setTab(key)}
@@ -829,11 +872,11 @@ export default function FloorPlan() {
           color: active ? C.textMain : C.textMuted,
           borderRadius: 10,
           boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+          fontFamily: 'inherit',
         }}
       >
         <Icon size={18} />
         {label}
-
         <span style={{
           background: count > 0 ? countColor : C.border,
           color: count > 0 ? '#fff' : C.textMuted,
@@ -850,6 +893,8 @@ export default function FloorPlan() {
     );
   };
 
+  /* -------------------------------- Render ------------------------------- */
+
   return (
     <div
       style={{
@@ -863,7 +908,7 @@ export default function FloorPlan() {
     >
       <div style={{
         width: '100%',
-        maxWidth: 1400,
+        maxWidth: 1600,
         padding: '28px 32px',
         animation: 'softFadeIn 0.25s ease',
       }}>
@@ -879,35 +924,20 @@ export default function FloorPlan() {
           gap: 16,
         }}>
           <div>
-            <h2 style={{
-              margin: 0,
-              fontSize: 24,
-              fontWeight: 800,
-              color: C.textMain,
-              letterSpacing: '-0.02em',
-            }}>
+            <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: C.textMain, letterSpacing: '-0.02em' }}>
               {t('Point of Sale')}
             </h2>
-
-            <div style={{
-              fontSize: 13,
-              color: C.textMuted,
-              marginTop: 4,
-            }}>
+            <div style={{ fontSize: 13, color: C.textMuted, marginTop: 4 }}>
               {tab === 'tables'
                 ? t('Live floor view — click a table to start or view an order')
                 : t('Lodge room overview — check availability and room service')}
             </div>
           </div>
 
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-          }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
               onClick={() => load(true)}
-              disabled={refreshing}
+              disabled={refreshing || loading}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -919,14 +949,14 @@ export default function FloorPlan() {
                 padding: '9px 16px',
                 fontSize: 13.5,
                 fontWeight: 600,
-                cursor: refreshing ? 'wait' : 'pointer',
+                cursor: refreshing || loading ? 'wait' : 'pointer',
+                opacity: refreshing || loading ? 0.7 : 1,
+                fontFamily: 'inherit',
               }}
             >
               <MdRefresh
                 size={18}
-                style={{
-                  animation: refreshing ? 'spin 0.8s linear infinite' : 'none',
-                }}
+                style={{ animation: refreshing ? 'spin 0.8s linear infinite' : 'none' }}
               />
               {refreshing ? t('Refreshing...') : t('Refresh')}
             </button>
@@ -946,6 +976,7 @@ export default function FloorPlan() {
                   fontSize: 13.5,
                   fontWeight: 700,
                   cursor: 'pointer',
+                  fontFamily: 'inherit',
                 }}
               >
                 <MdAdd size={18} />
@@ -966,21 +997,8 @@ export default function FloorPlan() {
           marginBottom: 22,
           flexWrap: 'wrap',
         }}>
-          {tabBtn(
-            'tables',
-            t('Tables'),
-            MdTableRestaurant,
-            orders.filter(o => o.table_id).length,
-            C.danger
-          )}
-
-          {tabBtn(
-            'rooms',
-            t('Rooms'),
-            MdHotel,
-            rooms.length,
-            C.purple
-          )}
+          {tabBtn('tables', t('Tables'), MdTableRestaurant, orders.filter((o) => o.table_id).length, C.danger)}
+          {tabBtn('rooms', t('Rooms'), MdHotel, rooms.length, C.purple)}
         </div>
 
         {loadError && (
@@ -995,7 +1013,7 @@ export default function FloorPlan() {
             alignItems: 'center',
             gap: 10,
             fontSize: 13,
-          }}>
+          }} role="alert">
             <MdErrorOutline size={20} />
             {loadError}
             <button
@@ -1007,6 +1025,7 @@ export default function FloorPlan() {
                 color: '#B91C1C',
                 fontWeight: 800,
                 cursor: 'pointer',
+                fontFamily: 'inherit',
               }}
             >
               {t('Retry')}
@@ -1024,13 +1043,8 @@ export default function FloorPlan() {
               gap: 10,
               marginBottom: 18,
             }}>
-              <div style={{
-                display: 'flex',
-                gap: 10,
-                flexWrap: 'wrap',
-                justifyContent: 'center',
-              }}>
-                {['available', 'just_seated', 'ordering', 'eating', 'long_stay', 'reserved'].map(s => (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {['available', 'just_seated', 'ordering', 'eating', 'long_stay', 'reserved'].map((s) => (
                   <div
                     key={s}
                     style={{
@@ -1050,221 +1064,256 @@ export default function FloorPlan() {
                       background: STATUS_STYLE[s].bg,
                       boxShadow: `0 1px 4px ${STATUS_STYLE[s].glow}`,
                     }} />
-
-                    <span style={{
-                      fontSize: 12,
-                      color: '#374151',
-                      fontWeight: 600,
-                    }}>
+                    <span style={{ fontSize: 12, color: '#374151', fontWeight: 600 }}>
                       {t(STATUS_STYLE[s].label)}
                     </span>
                   </div>
                 ))}
               </div>
-
-              <div style={{
-                fontSize: 11.5,
-                color: C.textLight,
-                fontStyle: 'italic',
-              }}>
+              <div style={{ fontSize: 11.5, color: C.textLight, fontStyle: 'italic' }}>
                 {t('Right-click occupied table to cancel order')}
               </div>
             </div>
 
-            <div style={{
-              backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #F8FAFC 100%), radial-gradient(circle, #cbd5e1 1px, transparent 1px)',
-              backgroundSize: 'auto, 28px 28px',
-              border: `1.5px solid ${C.border}`,
-              borderRadius: 16,
-              position: 'relative',
-              width: '100%',
-              minHeight: CANVAS_H,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'auto',
-              boxShadow: 'inset 0 2px 8px rgba(15,23,42,0.04)',
-            }}>
-              {loading ? (
-                <div style={{
-                  textAlign: 'center',
-                  color: C.textMuted,
-                }}>
-                  <div style={{
-                    width: 36,
-                    height: 36,
-                    border: `3px solid ${C.border}`,
-                    borderTopColor: C.primary,
-                    borderRadius: '50%',
-                    animation: 'spin 0.8s linear infinite',
-                    margin: '0 auto 12px',
-                  }} />
-                  <div>{t('Loading floor plan...')}</div>
-                </div>
-              ) : tables.length === 0 ? (
-                <div style={{
-                  textAlign: 'center',
-                  padding: 40,
-                }}>
-                  <MdTableRestaurant style={{
-                    fontSize: 48,
-                    color: C.textLight,
-                    marginBottom: 12,
-                  }} />
+            <div style={{ position: 'relative' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                background: '#fff',
+                border: `1px solid ${C.border}`,
+                borderRadius: 10,
+                padding: '0 11px',
+                marginBottom: 12,
+                maxWidth: 260,
+              }}>
+                <MdSearch color={C.textLight} size={19} />
+                <input
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  placeholder={t('Search table...')}
+                  aria-label={t('Search table')}
+                  style={{
+                    width: '100%',
+                    padding: '10px 0',
+                    border: 'none',
+                    outline: 'none',
+                    fontSize: 13,
+                    background: 'transparent',
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
 
-                  <div style={{
-                    fontSize: 18,
-                    fontWeight: 800,
-                    color: C.textMain,
-                  }}>
-                    {t('No tables set up yet')}
-                  </div>
-
-                  <button
-                    onClick={() => navigate('/setup/tables')}
-                    style={{
-                      marginTop: 16,
-                      padding: '11px 24px',
-                      background: C.primary,
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: 10,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {t('Set Up Tables')}
-                  </button>
-                </div>
-              ) : (
-                <div style={{
-                  position: 'relative',
+              <div
+                ref={gridScrollRef}
+                style={{
+                  backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #F8FAFC 100%)',
+                  border: `1.5px solid ${C.border}`,
+                  borderRadius: 16,
                   width: '100%',
-                  height: CANVAS_H,
-                  minWidth: 700,
-                }}>
-                  {visibleTables.map(table => {
-                    const order = tableOrderMap[table.id];
-                    const status = effectiveStatus(table, order);
-                    const st = STATUS_STYLE[status] || STATUS_STYLE.available;
+                  minHeight: 420,
+                  maxHeight: 'calc(100vh - 360px)',
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  padding: 20,
+                  boxSizing: 'border-box',
+                  boxShadow: 'inset 0 2px 8px rgba(15,23,42,0.04)',
+                  scrollBehavior: 'smooth',
+                }}
+              >
+                {loading ? (
+                  <div style={{ textAlign: 'center', color: C.textMuted, padding: 60 }}>
+                    <div style={{
+                      width: 36,
+                      height: 36,
+                      border: `3px solid ${C.border}`,
+                      borderTopColor: C.primary,
+                      borderRadius: '50%',
+                      animation: 'spin 0.8s linear infinite',
+                      margin: '0 auto 12px',
+                    }} />
+                    <div>{t('Loading floor plan...')}</div>
+                  </div>
+                ) : tables.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: 40 }}>
+                    <MdTableRestaurant style={{ fontSize: 48, color: C.textLight, marginBottom: 12 }} />
+                    <div style={{ fontSize: 18, fontWeight: 800, color: C.textMain }}>
+                      {t('No tables set up yet')}
+                    </div>
+                    <button
+                      onClick={() => navigate('/setup/tables')}
+                      style={{
+                        marginTop: 16,
+                        padding: '11px 24px',
+                        background: C.primary,
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 10,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                      }}
+                    >
+                      {t('Set Up Tables')}
+                    </button>
+                  </div>
+                ) : sortedTables.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: 40, color: C.textMuted }}>
+                    {t('No tables match your search.')}
+                  </div>
+                ) : (
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(auto-fill, minmax(${tile.min}px, 1fr))`,
+                    gap: tile.gap,
+                  }}>
+                    {sortedTables.map((table) => {
+                      const tableOrders = tableOrdersMap[Number(table.id)] || [];
+                      const status = effectiveStatus(table, tableOrders);
+                      const st = STATUS_STYLE[status] || STATUS_STYLE.available;
+                      const isCircle = table.shape === 'circle';
+                      const totalAmount = tableOrders.reduce(
+                        (sum, o) => sum + toNum(o.total_amount),
+                        0
+                      );
 
-                    const w = table.width || 80;
-                    const h = table.height || 80;
-                    const isCircle = table.shape === 'circle';
-                    const left = Math.max(20, table.x_pos || 0);
-                    const top = Math.max(20, table.y_pos || 0);
-
-                    return (
-                      <div
-                        key={`${table.id}-${tick}`}
-                        onClick={() => handleTableClick(table)}
-                        onContextMenu={e => handleContextMenu(e, table, order)}
-                        title={order
-                          ? `${st.label} · right-click to cancel`
-                          : st.label}
-                        style={{
-                          position: 'absolute',
-                          left,
-                          top,
-                          width: w,
-                          height: h,
-                          background: st.bg,
-                          border: `2px solid ${st.border}`,
-                          borderRadius: isCircle ? '50%' : 12,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          color: '#fff',
-                          fontWeight: 700,
-                          userSelect: 'none',
-                          boxShadow: `0 4px 14px ${st.glow}`,
-                          transition: 'transform 120ms ease',
-                          animation: st.pulse
-                            ? 'floorPulse 1.6s ease-in-out infinite'
-                            : 'none',
-                        }}
-                        onMouseEnter={e => {
-                          if (!st.pulse) {
-                            e.currentTarget.style.transform =
-                              'translateY(-2px) scale(1.04)';
+                      return (
+                        <div
+                          key={table.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${t('Table')} ${table.number}, ${t(st.label)}${tableOrders.length > 0 ? `, ${tableOrders.length} ${t('open orders')}, K${totalAmount.toFixed(2)}` : ''}`}
+                          onClick={() => handleTableClick(table)}
+                          onKeyDown={(e) => handleTableKey(e, table)}
+                          onContextMenu={(e) => handleContextMenu(e, table)}
+                          title={
+                            tableOrders.length > 0
+                              ? `${st.label} · ${tableOrders.length} ${t('order(s)')} · ${t('right-click to cancel')}`
+                              : st.label
                           }
-                        }}
-                        onMouseLeave={e => {
-                          if (!st.pulse) e.currentTarget.style.transform = 'none';
-                        }}
-                      >
-                        <div style={{ fontSize: 19 }}>
-                          {table.number}
-                        </div>
-
-                        <div style={{
-                          fontSize: 10,
-                          opacity: 0.9,
-                        }}>
-                          {table.capacity} {t('seats')}
-                        </div>
-
-                        {order && (
-                          <div style={{
-                            fontSize: 11,
-                            background: 'rgba(0,0,0,0.3)',
-                            borderRadius: 6,
-                            padding: '2px 7px',
-                            marginTop: 4,
-                            fontWeight: 800,
-                          }}>
-                            K{parseFloat(order.total_amount || 0).toFixed(2)}
+                          style={{
+                            aspectRatio: '1 / 1',
+                            width: '100%',
+                            background: st.bg,
+                            border: `2px solid ${st.border}`,
+                            borderRadius: isCircle ? '50%' : 12,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            color: '#fff',
+                            fontWeight: 700,
+                            userSelect: 'none',
+                            overflow: 'hidden',
+                            boxSizing: 'border-box',
+                            boxShadow: `0 4px 14px ${st.glow}`,
+                            transition: 'transform 120ms ease',
+                            animation: st.pulse ? 'floorPulse 1.6s ease-in-out infinite' : 'none',
+                            outline: 'none',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!st.pulse) {
+                              e.currentTarget.style.transform = 'translateY(-2px) scale(1.04)';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!st.pulse) e.currentTarget.style.transform = 'none';
+                          }}
+                          onFocus={(e) => {
+                            e.currentTarget.style.outline = `2px solid ${C.textMain}`;
+                            e.currentTarget.style.outlineOffset = '2px';
+                          }}
+                          onBlur={(e) => {
+                            e.currentTarget.style.outline = 'none';
+                          }}
+                        >
+                          <div style={{ fontSize: tile.num, lineHeight: 1.1 }}>
+                            {table.number}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                          <div style={{ fontSize: tile.sub, opacity: 0.9 }}>
+                            {table.capacity} {t('seats')}
+                          </div>
+
+                          {tableOrders.length > 0 && (
+                            <>
+                              <div style={{
+                                fontSize: tile.amt,
+                                background: 'rgba(0,0,0,0.3)',
+                                borderRadius: 6,
+                                padding: '1px 6px',
+                                marginTop: 3,
+                                fontWeight: 800,
+                              }}>
+                                {tableOrders.length} {tableOrders.length === 1 ? t('Order') : t('Orders')}
+                              </div>
+                              <div style={{
+                                fontSize: tile.amt,
+                                fontWeight: 800,
+                                marginTop: 2,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}>
+                                K{totalAmount.toFixed(2)}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {!loading && sortedTables.length > 0 && (
+                <div style={{
+                  position: 'absolute',
+                  right: 14,
+                  bottom: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  zIndex: 5,
+                }}>
+                  {[
+                    { dir: -1, Icon: MdKeyboardArrowUp, label: t('Scroll up') },
+                    { dir: 1, Icon: MdKeyboardArrowDown, label: t('Scroll down') },
+                  ].map(({ dir, Icon, label }) => (
+                    <button
+                      key={label}
+                      aria-label={label}
+                      title={label}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scrollGrid(dir);
+                      }}
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: '50%',
+                        border: 'none',
+                        background: C.primary,
+                        color: '#fff',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0 4px 12px rgba(15,23,42,0.25)',
+                      }}
+                    >
+                      <Icon size={26} />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
 
-            <div style={{
-              display: 'flex',
-              gap: 14,
-              marginTop: 20,
-              flexWrap: 'wrap',
-            }}>
-              <StatCard
-                icon={<MdTableRestaurant />}
-                label={t('Total Tables')}
-                value={visibleTables.length}
-                color={C.textMain}
-              />
-
-              <StatCard
-                icon={<MdEventSeat />}
-                label={t('Available')}
-                value={visibleTables.filter(t => t.status === 'available').length}
-                color="#22c55e"
-              />
-
-              <StatCard
-                icon={<MdPeople />}
-                label={t('Occupied')}
-                value={visibleTables.filter(t => t.status === 'occupied').length}
-                color="#ef4444"
-              />
-
-              <StatCard
-                icon={<MdEventSeat />}
-                label={t('Reserved')}
-                value={visibleTables.filter(t => t.status === 'reserved').length}
-                color="#f59e0b"
-              />
-
-              <StatCard
-                icon={<MdTableRestaurant />}
-                label={t('Open Orders')}
-                value={orders.filter(o => o.table_id).length}
-                color="#3b82f6"
-              />
+            <div style={{ display: 'flex', gap: 14, marginTop: 20, flexWrap: 'wrap' }}>
+              <StatCard icon={<MdTableRestaurant />} label={t('Total Tables')} value={visibleTables.length} color={C.textMain} />
+              <StatCard icon={<MdEventSeat />} label={t('Available')} value={visibleTables.filter((tb) => tb.status === 'available').length} color="#22c55e" />
+              <StatCard icon={<MdPeople />} label={t('Occupied')} value={visibleTables.filter((tb) => tb.status === 'occupied').length} color="#ef4444" />
+              <StatCard icon={<MdEventSeat />} label={t('Reserved')} value={visibleTables.filter((tb) => tb.status === 'reserved').length} color="#f59e0b" />
+              <StatCard icon={<MdTableRestaurant />} label={t('Open Orders')} value={orders.filter((o) => o.table_id).length} color="#3b82f6" />
             </div>
           </>
         )}
@@ -1278,33 +1327,10 @@ export default function FloorPlan() {
               gap: 13,
               marginBottom: 22,
             }}>
-              <StatCard
-                icon={<MdHotel />}
-                label={t('Total Rooms')}
-                value={roomStats.total}
-                color={C.textMain}
-              />
-
-              <StatCard
-                icon={<MdOutlineCheckCircle />}
-                label={t('Available')}
-                value={roomStats.available}
-                color="#16a34a"
-              />
-
-              <StatCard
-                icon={<MdPeople />}
-                label={t('Occupied')}
-                value={roomStats.occupied}
-                color="#DC2626"
-              />
-
-              <StatCard
-                icon={<MdOutlineAccessTime />}
-                label={t('Reserved')}
-                value={roomStats.reserved}
-                color="#7C3AED"
-              />
+              <StatCard icon={<MdHotel />} label={t('Total Rooms')} value={roomStats.total} color={C.textMain} />
+              <StatCard icon={<MdOutlineCheckCircle />} label={t('Available')} value={roomStats.available} color="#16a34a" />
+              <StatCard icon={<MdPeople />} label={t('Occupied')} value={roomStats.occupied} color="#DC2626" />
+              <StatCard icon={<MdOutlineAccessTime />} label={t('Reserved')} value={roomStats.reserved} color="#7C3AED" />
             </div>
 
             <div style={{
@@ -1316,29 +1342,15 @@ export default function FloorPlan() {
               marginBottom: 18,
             }}>
               <div>
-                <h3 style={{
-                  fontSize: 18,
-                  fontWeight: 800,
-                  color: C.textMain,
-                  margin: 0,
-                }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: C.textMain, margin: 0 }}>
                   {t('Lodge Rooms')}
                 </h3>
-
-                <div style={{
-                  fontSize: 12,
-                  color: C.textMuted,
-                  marginTop: 4,
-                }}>
+                <div style={{ fontSize: 12, color: C.textMuted, marginTop: 4 }}>
                   {rooms.length} {t('rooms registered')}
                 </div>
               </div>
 
-              <div style={{
-                display: 'flex',
-                gap: 9,
-                flexWrap: 'wrap',
-              }}>
+              <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1349,11 +1361,11 @@ export default function FloorPlan() {
                   padding: '0 11px',
                 }}>
                   <MdSearch color={C.textLight} size={19} />
-
                   <input
                     value={roomSearch}
-                    onChange={e => setRoomSearch(e.target.value)}
+                    onChange={(e) => setRoomSearch(e.target.value)}
                     placeholder={t('Search rooms...')}
+                    aria-label={t('Search rooms')}
                     style={{
                       width: 160,
                       maxWidth: '100%',
@@ -1361,13 +1373,15 @@ export default function FloorPlan() {
                       border: 'none',
                       outline: 'none',
                       fontSize: 13,
+                      fontFamily: 'inherit',
                     }}
                   />
                 </div>
 
                 <select
                   value={roomFilter}
-                  onChange={e => setRoomFilter(e.target.value)}
+                  onChange={(e) => setRoomFilter(e.target.value)}
+                  aria-label={t('Filter rooms')}
                   style={{
                     border: `1px solid ${C.border}`,
                     borderRadius: 10,
@@ -1376,6 +1390,7 @@ export default function FloorPlan() {
                     color: C.textMain,
                     fontSize: 13,
                     outline: 'none',
+                    fontFamily: 'inherit',
                   }}
                 >
                   <option value="all">{t('All rooms')}</option>
@@ -1388,11 +1403,7 @@ export default function FloorPlan() {
             </div>
 
             {loading ? (
-              <div style={{
-                textAlign: 'center',
-                padding: 60,
-                color: C.textMuted,
-              }}>
+              <div style={{ textAlign: 'center', padding: 60, color: C.textMuted }}>
                 <div style={{
                   width: 36,
                   height: 36,
@@ -1413,18 +1424,8 @@ export default function FloorPlan() {
                 padding: 55,
               }}>
                 <MdHotel size={48} color={C.textLight} />
-
-                <h3 style={{
-                  color: C.textMain,
-                  marginBottom: 6,
-                }}>
-                  {t('No rooms found')}
-                </h3>
-
-                <p style={{
-                  fontSize: 13,
-                  color: C.textMuted,
-                }}>
+                <h3 style={{ color: C.textMain, marginBottom: 6 }}>{t('No rooms found')}</h3>
+                <p style={{ fontSize: 13, color: C.textMuted }}>
                   {t('Add rooms under Lodge Setup to see them here.')}
                 </p>
               </div>
@@ -1439,7 +1440,6 @@ export default function FloorPlan() {
               }}>
                 <MdSearch size={36} />
                 <p>{t('No rooms match your search or filter.')}</p>
-
                 <button
                   onClick={() => {
                     setRoomSearch('');
@@ -1453,6 +1453,7 @@ export default function FloorPlan() {
                     borderRadius: 8,
                     cursor: 'pointer',
                     fontWeight: 700,
+                    fontFamily: 'inherit',
                   }}
                 >
                   {t('Clear filters')}
@@ -1464,14 +1465,12 @@ export default function FloorPlan() {
                 gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))',
                 gap: 17,
               }}>
-                {filteredRooms.map(room => (
+                {filteredRooms.map((room) => (
                   <RoomCard
                     key={room.id}
                     room={room}
                     booking={roomBookingMap[room.id]}
-                    roomOrder={roomBookingMap[room.id]
-                      ? bookingOrderMap[roomBookingMap[room.id].id]
-                      : null}
+                    roomOrder={roomBookingMap[room.id] ? bookingOrderMap[roomBookingMap[room.id].id] : null}
                     onRoomService={handleRoomService}
                     t={t}
                   />
@@ -1481,82 +1480,95 @@ export default function FloorPlan() {
           </>
         )}
 
-        {/* TABLE CONTEXT MENU */}
+        {/* Context menu */}
         {contextMenu && (
           <div
             ref={menuRef}
             style={{
               position: 'fixed',
-              left: contextMenu.x,
-              top: contextMenu.y,
+              left: Math.min(contextMenu.x, window.innerWidth - 300),
+              top: Math.min(contextMenu.y, window.innerHeight - 350),
               background: '#fff',
               borderRadius: 12,
               boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
               zIndex: 1000,
-              minWidth: 220,
-              overflow: 'hidden',
+              minWidth: 260,
+              maxWidth: 300,
+              maxHeight: '70vh',
+              overflowY: 'auto',
               border: `1px solid ${C.border}`,
             }}
-            onClick={e => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
           >
             <div style={{
-              padding: '10px 14px',
+              padding: '12px 14px',
               background: C.rowAlt,
               borderBottom: `1px solid ${C.border}`,
-              fontSize: 11.5,
-              fontWeight: 700,
+              fontSize: 12,
+              fontWeight: 800,
               color: C.textMuted,
-              textTransform: 'uppercase',
             }}>
-              Table {contextMenu.table.number} — {contextMenu.order?.order_number}
+              {t('TABLE')} {contextMenu.table.number} — {t('OPEN ORDERS')}
             </div>
 
-            <button
-              onClick={() => {
-                setContextMenu(null);
-                navigate(`/pos/order/${contextMenu.table.id}`);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                width: '100%',
-                padding: '12px 16px',
-                background: 'none',
-                border: 'none',
-                textAlign: 'left',
-                fontSize: 14,
-                cursor: 'pointer',
-                color: C.textMain,
-                fontWeight: 600,
-              }}
-            >
-              📋 Open Order / Add Items
-            </button>
+            {contextMenu.orders.map((order) => (
+              <div key={order.id} style={{ padding: 12, borderBottom: `1px solid ${C.border}` }}>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  marginBottom: 8,
+                }}>
+                  <strong style={{ fontSize: 13 }}>{order.order_number}</strong>
+                  <strong style={{ color: C.primary, fontSize: 13 }}>
+                    K{toNum(order.total_amount).toFixed(2)}
+                  </strong>
+                </div>
 
-            <button
-              onClick={() => {
-                setCancelTarget(contextMenu.order);
-                setContextMenu(null);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                width: '100%',
-                padding: '12px 16px',
-                background: 'none',
-                border: 'none',
-                borderTop: '1px solid #F1F5F9',
-                textAlign: 'left',
-                fontSize: 14,
-                cursor: 'pointer',
-                color: C.danger,
-                fontWeight: 600,
-              }}
-            >
-              ❌ Cancel Order
-            </button>
+                <button
+                  onClick={() => {
+                    setContextMenu(null);
+                    navigate(`/pos/order/${contextMenu.table.id}`, {
+                      state: { existingOrderId: order.id },
+                    });
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: 9,
+                    border: 'none',
+                    borderRadius: 8,
+                    background: C.primary,
+                    color: '#fff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    marginBottom: 7,
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  {t('Open This Order')}
+                </button>
+
+                <button
+                  onClick={() => {
+                    setCancelTarget(order);
+                    setContextMenu(null);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: 8,
+                    border: `1px solid ${C.dangerBdr}`,
+                    borderRadius: 8,
+                    background: C.dangerBg,
+                    color: C.danger,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  {t('Cancel This Order')}
+                </button>
+              </div>
+            ))}
           </div>
         )}
 

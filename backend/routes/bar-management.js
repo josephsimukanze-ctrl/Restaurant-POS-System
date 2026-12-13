@@ -618,6 +618,138 @@ router.post('/stock-in', auth, (req, res) => {
   }
 });
 
+
+// ── BAR STOCK OUT ──────────────────────────────────────────────────────
+
+// ISSUE / REMOVE BAR STOCK
+router.post('/stock-out', auth, (req, res) => {
+  try {
+    const {
+      product_id,
+      quantity,
+      reason = '',
+      reference = '',
+      notes = '',
+      note = '',
+    } = req.body;
+
+    const productId = Number(product_id);
+    const issueQuantity = Number(quantity);
+    const cleanReason = String(reason || '').trim();
+    const cleanReference = String(reference || '').trim();
+    const cleanNotes = String(notes || note || '').trim();
+
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return res.status(400).json({
+        error: 'Select a valid bar product',
+      });
+    }
+
+    if (!Number.isFinite(issueQuantity) || issueQuantity <= 0) {
+      return res.status(400).json({
+        error: 'Enter a valid quantity to remove',
+      });
+    }
+
+    if (!cleanReason) {
+      return res.status(400).json({
+        error: 'Select a reason for the stock issue',
+      });
+    }
+
+    const recordStockOut = db.transaction(() => {
+      const product = db.prepare(`
+        SELECT id, name, stock_quantity, base_unit
+        FROM bar_products
+        WHERE id = ?
+          AND deleted_at IS NULL
+          AND status = 'Active'
+      `).get(productId);
+
+      if (!product) {
+        throw new Error('Active bar product not found');
+      }
+
+      const stockBefore = Number(product.stock_quantity || 0);
+
+      if (issueQuantity > stockBefore) {
+        throw new Error(
+          `Insufficient stock. Available: ${stockBefore} ${product.base_unit}`
+        );
+      }
+
+      const stockAfter = stockBefore - issueQuantity;
+
+      const movementNote = [
+        `Reason: ${cleanReason}`,
+        cleanNotes ? `Notes: ${cleanNotes}` : '',
+      ].filter(Boolean).join(' | ');
+
+      db.prepare(`
+        UPDATE bar_products
+        SET stock_quantity = ?,
+            synced = 0,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(stockAfter, productId);
+
+      const movement = db.prepare(`
+        INSERT INTO bar_stock_movements (
+          product_id,
+          movement_type,
+          quantity,
+          quantity_before,
+          quantity_after,
+          reference_type,
+          note,
+          user_id,
+          reference,
+          sync_id,
+          synced
+        ) VALUES (
+          ?, 'STOCK_OUT', ?, ?, ?,
+          'ISSUE', ?, ?, ?, ?, 0
+        )
+      `).run(
+        productId,
+        issueQuantity,
+        stockBefore,
+        stockAfter,
+        movementNote,
+        req.user?.id || null,
+        cleanReference,
+        randomUUID()
+      );
+
+      return {
+        movement_id: Number(movement.lastInsertRowid),
+        stock_before: stockBefore,
+        stock_after: stockAfter,
+        quantity_removed: issueQuantity,
+        product_name: product.name,
+        base_unit: product.base_unit,
+      };
+    });
+
+    const result = recordStockOut();
+
+    res.status(201).json({
+      message: 'Bar stock issued successfully',
+      ...result,
+    });
+  } catch (err) {
+    console.error('BAR STOCK OUT ERROR:', err);
+
+    const isValidationError =
+      err.message.startsWith('Insufficient stock') ||
+      err.message === 'Active bar product not found';
+
+    res.status(isValidationError ? 400 : 500).json({
+      error: err.message || 'Failed to record bar stock out',
+    });
+  }
+});
+
 // ── SOFT DELETE BAR PRODUCT ────────────────────────────────────────────
 
 router.delete('/products/:id', auth, (req, res) => {
@@ -653,6 +785,148 @@ router.delete('/products/:id', auth, (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+/* -------------------------------------------------------------------------- */
+/*                              BAR SALES REPORT                              */
+/* -------------------------------------------------------------------------- */
+
+router.get('/sales', auth, (req, res) => {
+  try {
+    const { from, to } = req.query;
+
+    if (!from || !to) {
+      return res.status(400).json({
+        error: 'Both from and to dates are required.',
+      });
+    }
+
+    // Validate date format to avoid invalid date ranges.
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!datePattern.test(from) || !datePattern.test(to) || from > to) {
+      return res.status(400).json({
+        error: 'Invalid sales date range.',
+      });
+    }
+
+    // Zambia uses UTC+2. Adjust stored UTC timestamps to local dates.
+    const orders = db.prepare(`
+      SELECT
+        o.id,
+        o.order_number,
+        o.status,
+        o.total_amount,
+        o.customer_name,
+        o.created_at,
+        o.updated_at,
+        rt.number AS table_number,
+
+        (
+          SELECT p.method
+          FROM payments p
+          WHERE p.order_id = o.id
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT 1
+        ) AS payment_method
+
+      FROM orders o
+
+      LEFT JOIN restaurant_tables rt
+        ON rt.id = o.table_id
+
+      WHERE
+        date(o.created_at, '+2 hours') BETWEEN date(?) AND date(?)
+        AND LOWER(COALESCE(o.status, '')) NOT IN (
+          'open',
+          'pending',
+          'unpaid',
+          'draft'
+        )
+
+      ORDER BY o.created_at DESC, o.id DESC
+    `).all(from, to);
+
+    if (orders.length === 0) {
+      return res.json([]);
+    }
+
+    const orderIds = orders.map(order => order.id);
+    const placeholders = orderIds.map(() => '?').join(',');
+
+    const items = db.prepare(`
+      SELECT
+        oi.id,
+        oi.order_id,
+        oi.bar_product_id,
+        oi.qty,
+        oi.unit_price,
+        oi.modifier_price,
+        oi.line_total,
+        oi.status,
+        oi.voided_at,
+        oi.void_reason,
+        bp.name AS item_name
+
+      FROM order_items oi
+
+      INNER JOIN bar_products bp
+        ON bp.id = oi.bar_product_id
+
+      WHERE oi.order_id IN (${placeholders})
+
+      ORDER BY oi.id ASC
+    `).all(...orderIds);
+
+    const itemsByOrder = {};
+
+    for (const item of items) {
+      if (!itemsByOrder[item.order_id]) {
+        itemsByOrder[item.order_id] = [];
+      }
+
+      itemsByOrder[item.order_id].push({
+        id: item.id,
+        bar_product_id: item.bar_product_id,
+        item_type: 'bar',
+        item_name: item.item_name,
+        name: item.item_name,
+        qty: Number(item.qty) || 0,
+        unit_price: Number(item.unit_price) || 0,
+        modifier_price: Number(item.modifier_price) || 0,
+        line_total: Number(item.line_total) || 0,
+        status: item.status,
+        voided_at: item.voided_at,
+        void_reason: item.void_reason,
+      });
+    }
+
+    const transactions = orders
+      .map(order => ({
+        id: order.id,
+        order_number: order.order_number,
+        status: order.status,
+        total_amount: Number(order.total_amount) || 0,
+        customer_name: order.customer_name || '',
+        table_number: order.table_number || null,
+        created_at: order.created_at,
+        closed_at: order.updated_at,
+        payment_method: order.payment_method || '',
+        items: itemsByOrder[order.id] || [],
+      }))
+      // Exclude orders that contain no bar products.
+      .filter(order => order.items.length > 0);
+
+    return res.json(transactions);
+
+  } catch (err) {
+    console.error('Bar sales report error:', err);
+
+    return res.status(500).json({
+      error: 'Unable to load bar sales.',
+      details: err.message,
+    });
   }
 });
 

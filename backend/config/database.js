@@ -8,6 +8,34 @@ const { initTenantDb } = require('./migrations');
 const als = new AsyncLocalStorage();
 const dbPool = new Map();
 
+function verifyDatabaseSchema(database, dbPath) {
+  const tables = database.prepare(`
+    SELECT name
+    FROM sqlite_master
+    WHERE type = 'table'
+      AND name = 'orders'
+  `).get();
+
+  if (!tables) {
+    throw new Error(
+      `[db] Orders table was not created in: ${dbPath}`
+    );
+  }
+
+  const columns = database
+    .prepare('PRAGMA table_info(orders)')
+    .all()
+    .map(column => column.name);
+
+  if (!columns.includes('customer_name')) {
+    throw new Error(
+      `[db] Migration incomplete: customer_name column is missing in ${dbPath}. Check backend/config/migrations.js`
+    );
+  }
+
+  console.log('[db] Schema verification passed: orders.customer_name exists');
+}
+
 function openDb(dbPath) {
   if (!dbPath) {
     throw new Error('A database path is required');
@@ -15,7 +43,7 @@ function openDb(dbPath) {
 
   const resolvedPath = path.resolve(dbPath);
 
-  // Reuse an existing database connection.
+  // Reuse an existing initialized database connection.
   if (dbPool.has(resolvedPath)) {
     return dbPool.get(resolvedPath);
   }
@@ -26,6 +54,8 @@ function openDb(dbPath) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
+  console.log(`[db] Opening database: ${resolvedPath}`);
+
   const database = new Database(resolvedPath);
 
   try {
@@ -33,16 +63,26 @@ function openDb(dbPath) {
     database.pragma('foreign_keys = ON');
     database.pragma('busy_timeout = 5000');
 
-    // Run all required schema migrations for this database.
+    // Initialize database tables and run migrations.
+    console.log(`[db] Running migrations: ${resolvedPath}`);
+
     initTenantDb(database);
 
+    // Confirm that the required customer identification column exists.
+    verifyDatabaseSchema(database, resolvedPath);
+
+    // Only pool the connection after successful initialization.
     dbPool.set(resolvedPath, database);
 
-    console.log(`[db] Opened and initialized: ${resolvedPath}`);
+    console.log(`[db] Opened and initialized successfully: ${resolvedPath}`);
 
     return database;
   } catch (err) {
-    // Do not leave a broken connection in the pool.
+    console.error(
+      `[db] Database initialization failed: ${resolvedPath}`,
+      err
+    );
+
     try {
       database.close();
     } catch (_) {
@@ -120,7 +160,9 @@ proxy.defaultDb = defaultDb;
 
 proxy.runWithDb = (database, callback) => {
   if (!database || typeof callback !== 'function') {
-    throw new Error('A valid database connection and callback are required');
+    throw new Error(
+      'A valid database connection and callback are required'
+    );
   }
 
   return als.run(database, callback);

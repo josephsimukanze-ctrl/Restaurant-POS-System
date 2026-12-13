@@ -48,6 +48,12 @@ const initialSplitState = {
   isEnough: false,
 };
 
+const isSettingEnabled = (value) => {
+  return ['true', '1', 'yes', 'on'].includes(
+    String(value ?? '').trim().toLowerCase()
+  );
+};
+
 export default function Payment() {
   const { t } = useLanguage();
   const { orderId } = useParams();
@@ -58,19 +64,68 @@ export default function Payment() {
   const [notes, setNotes] = useState('');
   const [splitState, setSplitState] = useState(initialSplitState);
 
+  const [vatEnabled, setVatEnabled] = useState(false);
+  const [vatRate, setVatRate] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Actual amount payable. VAT must never be added here.
   const total = useMemo(() => {
     const amount = Number(order?.total_amount);
     return Number.isFinite(amount) ? Math.max(0, amount) : 0;
   }, [order?.total_amount]);
 
+  // Subtotal is displayed separately from the payable total.
+  const subtotal = useMemo(() => {
+    const amount = Number(order?.subtotal ?? total);
+    return Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  }, [order?.subtotal, total]);
+
+  // VAT is informational only.
+  const vatAmount = useMemo(() => {
+    if (!vatEnabled || vatRate <= 0) return 0;
+
+    return Math.round((subtotal * vatRate / 100) * 100) / 100;
+  }, [vatEnabled, vatRate, subtotal]);
+
   const validOrderId = useMemo(() => {
     const id = Number(orderId);
     return Number.isSafeInteger(id) && id > 0;
   }, [orderId]);
+
+  // Load VAT settings.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadVatSettings = async () => {
+      try {
+        const response = await axios.get(`${API}/settings`);
+        const settings = response.data || {};
+
+        const enabled = isSettingEnabled(settings.vat_enabled);
+        const rate = Number(settings.vat_rate);
+
+        if (!cancelled) {
+          setVatEnabled(enabled);
+          setVatRate(
+            Number.isFinite(rate)
+              ? Math.max(0, Math.min(100, rate))
+              : 0
+          );
+        }
+      } catch (error) {
+        console.error('Failed to load VAT settings:', error);
+      }
+    };
+
+    loadVatSettings();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const fetchOrder = useCallback(async (signal) => {
     if (!validOrderId) {
@@ -284,9 +339,11 @@ export default function Payment() {
             animation: 'paymentSpin 0.8s linear infinite',
           }}
         />
+
         <span style={{ fontSize: 14, fontWeight: 600 }}>
           {t('Loading payment details...')}
         </span>
+
         <style>
           {`
             @keyframes paymentSpin {
@@ -323,10 +380,7 @@ export default function Payment() {
             textAlign: 'center',
           }}
         >
-          <MdErrorOutline
-            size={44}
-            color={THEME.danger}
-          />
+          <MdErrorOutline size={44} color={THEME.danger} />
 
           <h3 style={{ color: THEME.textMain, marginBottom: 8 }}>
             {t('Unable to load order')}
@@ -501,6 +555,7 @@ export default function Payment() {
             {t('Total Due')}
           </div>
 
+          {/* Actual payable amount - unchanged */}
           <div
             style={{
               fontSize: 'clamp(32px, 8vw, 42px)',
@@ -512,6 +567,62 @@ export default function Payment() {
           >
             {formatAmount(total)}
           </div>
+
+          {/* VAT breakdown - informational only */}
+          {vatEnabled && vatRate > 0 && (
+            <div
+              style={{
+                marginTop: 16,
+                padding: '12px 14px',
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 10,
+                display: 'grid',
+                gap: 9,
+                textAlign: 'left',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: 12,
+                  color: '#CBD5E1',
+                }}
+              >
+                <span>{t('Subtotal')}</span>
+                <strong style={{ color: THEME.white }}>
+                  {formatAmount(subtotal)}
+                </strong>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: 12,
+                  color: '#CBD5E1',
+                }}
+              >
+                <span>{`VAT (${vatRate}%)`}</span>
+                <strong style={{ color: THEME.white }}>
+                  {formatAmount(vatAmount)}
+                </strong>
+              </div>
+
+              <div
+                style={{
+                  fontSize: 10,
+                  color: '#94A3B8',
+                  textAlign: 'center',
+                }}
+              >
+                VAT displayed separately — not added to the payment total.
+              </div>
+            </div>
+          )}
 
           <div
             style={{

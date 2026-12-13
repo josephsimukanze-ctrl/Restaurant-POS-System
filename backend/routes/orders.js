@@ -3,7 +3,25 @@ const db = require('../config/database');
 const { auth } = require('../middleware/auth');
 const { randomUUID } = require('crypto');
 const { buildKitchenTicket, buildBarTicket, buildCustomerBill, printReceiptPrinter, printToPrinter, printTicket } = require('../utils/escpos');
+function refreshTableAvailability(tableId) {
+  if (!tableId) return;
 
+  const activeOrders = db.prepare(`
+    SELECT COUNT(*) AS total
+    FROM orders
+    WHERE table_id = ?
+      AND status = 'open'
+  `).get(tableId);
+
+  db.prepare(`
+    UPDATE restaurant_tables
+    SET status = ?
+    WHERE id = ?
+  `).run(
+    activeOrders.total > 0 ? 'occupied' : 'available',
+    tableId
+  );
+}
 router.get('/', auth, (req, res) => {
   try {
     const { status, date } = req.query;
@@ -20,9 +38,18 @@ router.get('/', auth, (req, res) => {
 
 router.get('/:id', auth, (req, res) => {
   try {
-    const order = db.prepare(
-      'SELECT * FROM orders WHERE id=?'
-    ).get(req.params.id);
+    const order = db.prepare(`
+  SELECT
+    o.*,
+    b.guest_name,
+    r.number AS room_number,
+    t.number AS table_number
+  FROM orders o
+  LEFT JOIN bookings b ON b.id = o.booking_id
+  LEFT JOIN rooms r ON r.id = b.room_id
+  LEFT JOIN restaurant_tables t ON t.id = o.table_id
+  WHERE o.id = ?
+`).get(req.params.id);
 
     if (!order) {
       return res.status(404).json({ error: 'Not found' });
@@ -53,7 +80,33 @@ router.get('/:id', auth, (req, res) => {
 
 router.post('/', auth, (req, res) => {
   try {
-    const { type, table_id, booking_id, items, notes } = req.body;
+    const {
+  type,
+  table_id,
+  booking_id,
+  customer_name,
+  items,
+  notes,
+} = req.body;
+
+let customerName = String(customer_name || '').trim();
+
+// For room-service orders, use the registered booking guest.
+if (!customerName && booking_id) {
+  const booking = db.prepare(`
+    SELECT guest_name
+    FROM bookings
+    WHERE id = ?
+  `).get(booking_id);
+
+  customerName = booking?.guest_name || '';
+}
+
+if (!customerName) {
+  return res.status(400).json({
+    error: 'Customer name is required before placing an order',
+  });
+}
     const io = req.app.get('io');
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -135,20 +188,28 @@ router.post('/', auth, (req, res) => {
       const orderSyncId = randomUUID();
 
       const orderInfo = db.prepare(`
-        INSERT INTO orders (
-          order_number, type, table_id, booking_id,
-          notes, created_by, sync_id, synced
-        )
-        VALUES (?,?,?,?,?,?,?,0)
-      `).run(
-        orderNumber,
-        type || 'table',
-        table_id || null,
-        booking_id || null,
-        notes || '',
-        req.user.id,
-        orderSyncId
-      );
+      INSERT INTO orders (
+        order_number,
+        type,
+        table_id,
+        booking_id,
+        customer_name,
+        notes,
+        created_by,
+        sync_id,
+        synced
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      orderNumber,
+      type || 'table',
+      table_id || null,
+      booking_id || null,
+      customerName,
+      notes || '',
+      req.user.id,
+      orderSyncId
+    );
 
       const orderId = orderInfo.lastInsertRowid;
 
@@ -508,11 +569,13 @@ router.post('/', auth, (req, res) => {
       }
     });
 
-    res.status(201).json({
-      id: orderId,
-      order_number: order.order_number,
-      message: 'Order placed',
-    });
+  res.status(201).json({
+    id: orderId,
+    order_number: order.order_number,
+    customer_name: order.customer_name,
+    total_amount: order.total_amount,
+    message: 'Order placed',
+  });
 
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1012,6 +1075,7 @@ router.post('/:id/items', auth, (req, res) => {
 });
 
 
+
 // Cancel an OPEN order — requires manager password + mandatory reason
 router.post('/:id/cancel', auth, async (req, res) => {
   try {
@@ -1137,7 +1201,7 @@ router.post('/:id/cancel', auth, async (req, res) => {
           continue;
         }
 
-        // Restore ingredient stock from the original BOM logs.
+        // Restore ingredient stock from original BOM logs.
         const logs = db.prepare(`
           SELECT *
           FROM bom_log
@@ -1191,6 +1255,7 @@ router.post('/:id/cancel', auth, async (req, res) => {
         }
       }
 
+      // Mark the order cancelled after restoring all its items.
       db.prepare(`
         UPDATE orders
         SET status = 'cancelled',
@@ -1199,9 +1264,14 @@ router.post('/:id/cancel', auth, async (req, res) => {
         WHERE id = ?
       `).run(order.id);
 
+      // Keep a permanent cancellation audit record.
       db.prepare(`
         INSERT INTO order_audit_log (
-          order_id, action, reason, requested_by, approved_by
+          order_id,
+          action,
+          reason,
+          requested_by,
+          approved_by
         )
         VALUES (?, ?, ?, ?, ?)
       `).run(
@@ -1212,16 +1282,31 @@ router.post('/:id/cancel', auth, async (req, res) => {
         approvedBy
       );
 
+      // Keep the table occupied if another open order remains.
       if (order.table_id) {
+        const remainingOrders = db.prepare(`
+          SELECT COUNT(*) AS total
+          FROM orders
+          WHERE table_id = ?
+            AND status = 'open'
+        `).get(order.table_id);
+
         db.prepare(`
           UPDATE restaurant_tables
-          SET status = 'available'
+          SET status = ?
           WHERE id = ?
-        `).run(order.table_id);
+        `).run(
+          remainingOrders.total > 0 ? 'occupied' : 'available',
+          order.table_id
+        );
       }
     })();
 
-    res.json({ message: 'Order cancelled successfully' });
+    res.json({
+      message: 'Order cancelled successfully',
+      order_id: order.id,
+      order_number: order.order_number,
+    });
 
   } catch (err) {
     console.error('Cancel order error:', err);
@@ -1231,6 +1316,7 @@ router.post('/:id/cancel', auth, async (req, res) => {
     });
   }
 });
+
 
 
 // Void one item from an OPEN order.
@@ -1734,59 +1820,120 @@ router.post('/:id/reverse', auth, (req, res) => {
   }
 });
 
-// Reverse a closed order — restores stock, marks reversed, removes CR
-router.post('/:id/reverse', auth, (req, res) => {
-  try {
-    const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
-    if (order.status === 'reversed') return res.status(400).json({ error: 'Order already reversed' });
-    if (order.status !== 'closed') return res.status(400).json({ error: 'Only closed orders can be reversed' });
+// // Reverse a closed order — restores stock, marks reversed, removes CR
+// router.post('/:id/reverse', auth, (req, res) => {
+//   try {
+//     const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+//     if (!order) return res.status(404).json({ error: 'Order not found' });
+//     if (order.status === 'reversed') return res.status(400).json({ error: 'Order already reversed' });
+//     if (order.status !== 'closed') return res.status(400).json({ error: 'Only closed orders can be reversed' });
 
-    db.transaction(() => {
-      // Restore stock for every BOM deduction on this order
-      const bomLogs = db.prepare(`
-        SELECT bl.* FROM bom_log bl
-        JOIN order_items oi ON oi.id = bl.order_item_id
-        WHERE oi.order_id = ?
-      `).all(order.id);
+//     db.transaction(() => {
+//       // Restore stock for every BOM deduction on this order
+//       const bomLogs = db.prepare(`
+//         SELECT bl.* FROM bom_log bl
+//         JOIN order_items oi ON oi.id = bl.order_item_id
+//         WHERE oi.order_id = ?
+//       `).all(order.id);
 
-      const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
-      for (const log of bomLogs) {
-        const stockField = log.location + '_stock';
-        const ingSyncId  = ingSyncStmt.get(log.ingredient_id)?.sync_id || null;
-        db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
-        db.prepare(`
-          INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, notes, sync_id, synced)
-          VALUES (?,?,?,?,?,?,?,?,?,?,0)
-        `).run(log.ingredient_id, ingSyncId, log.location, 'adjustment', log.qty_used, order.id, order.sync_id || null, 'order_reversal', `Reversal of ${order.order_number}`, randomUUID());
-      }
+//       const ingSyncStmt = db.prepare('SELECT sync_id FROM ingredients WHERE id = ?');
+//       for (const log of bomLogs) {
+//         const stockField = log.location + '_stock';
+//         const ingSyncId  = ingSyncStmt.get(log.ingredient_id)?.sync_id || null;
+//         db.prepare(`UPDATE ingredients SET ${stockField} = ${stockField} + ?, synced=0, updated_at=datetime('now') WHERE id=?`).run(log.qty_used, log.ingredient_id);
+//         db.prepare(`
+//           INSERT INTO stock_movements (ingredient_id, ingredient_sync_id, location, movement_type, qty, reference_id, reference_sync_id, reference_type, notes, sync_id, synced)
+//           VALUES (?,?,?,?,?,?,?,?,?,?,0)
+//         `).run(log.ingredient_id, ingSyncId, log.location, 'adjustment', log.qty_used, order.id, order.sync_id || null, 'order_reversal', `Reversal of ${order.order_number}`, randomUUID());
+//       }
 
-      // Mark order reversed
-      db.prepare("UPDATE orders SET status='reversed', updated_at=datetime('now') WHERE id=?").run(order.id);
+//       // Mark order reversed
+//       db.prepare("UPDATE orders SET status='reversed', updated_at=datetime('now') WHERE id=?").run(order.id);
 
-      // Remove associated payment and CR entry
-      const payment = db.prepare('SELECT * FROM payments WHERE order_id=?').get(order.id);
-      if (payment) {
-        db.prepare("DELETE FROM cash_receipts WHERE source LIKE ?").run(`%${payment.payment_number}%`);
-        db.prepare('DELETE FROM payments WHERE id=?').run(payment.id);
-      }
-    })();
+//       // Remove associated payment and CR entry
+//       const payment = db.prepare('SELECT * FROM payments WHERE order_id=?').get(order.id);
+//       if (payment) {
+//         db.prepare("DELETE FROM cash_receipts WHERE source LIKE ?").run(`%${payment.payment_number}%`);
+//         db.prepare('DELETE FROM payments WHERE id=?').run(payment.id);
+//       }
+//     })();
 
-    res.json({ message: 'Order reversed successfully' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+//     res.json({ message: 'Order reversed successfully' });
+//   } catch (err) { res.status(500).json({ error: err.message }); }
+// });
+
+// Update order status
 
 // Update order status
 router.patch('/:id/status', auth, (req, res) => {
   try {
     const { status } = req.body;
-    db.prepare("UPDATE orders SET status=?, updated_at=datetime('now') WHERE id=?").run(status, req.params.id);
-    if (status === 'closed') {
-      const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
-      if (order.table_id) db.prepare("UPDATE restaurant_tables SET status='available' WHERE id=?").run(order.table_id);
+
+    const allowedStatuses = [
+      'open',
+      'closed',
+      'cancelled',
+      'reversed',
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        error: 'Invalid order status',
+      });
     }
-    res.json({ message: 'Status updated' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+
+    const order = db.prepare(`
+      SELECT *
+      FROM orders
+      WHERE id = ?
+    `).get(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        error: 'Order not found',
+      });
+    }
+
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE orders
+        SET status = ?,
+            synced = 0,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(status, order.id);
+
+      // Update table availability based on ALL remaining open orders.
+      if (order.table_id && ['closed', 'cancelled', 'reversed', 'open'].includes(status)) {
+        const remaining = db.prepare(`
+          SELECT COUNT(*) AS total
+          FROM orders
+          WHERE table_id = ?
+            AND status = 'open'
+        `).get(order.table_id);
+
+        db.prepare(`
+          UPDATE restaurant_tables
+          SET status = ?
+          WHERE id = ?
+        `).run(
+          remaining.total > 0 ? 'occupied' : 'available',
+          order.table_id
+        );
+      }
+    })();
+
+    res.json({
+      message: 'Status updated successfully',
+    });
+
+  } catch (err) {
+    console.error('Update order status error:', err);
+
+    res.status(500).json({
+      error: err.message,
+    });
+  }
 });
 
 // Silent thermal print of customer bill
@@ -1819,15 +1966,26 @@ const items = db.prepare(`
     const booking = order.booking_id ? db.prepare('SELECT r.number as room_number FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.id=?').get(order.booking_id) : null;
     const tableName = table ? `Table ${table.number}` : booking ? `Room ${booking.room_number}` : 'Take Away';
 
-    const ticket = buildCustomerBill({
-      order,
-      items,
-      tableName,
-      companyName: settings.company_name    || 'SIDAN HUB',
-      address:     settings.company_address || '',
-      phone:       settings.company_phone   || '',
-      tagline:     settings.company_tagline || '',
-    });
+    const vatEnabled = ['true', '1', 'yes', 'on'].includes(
+  String(settings.vat_enabled || '').trim().toLowerCase()
+);
+
+const parsedVatRate = Number(settings.vat_rate);
+const vatRate = Number.isFinite(parsedVatRate)
+  ? Math.min(100, Math.max(0, parsedVatRate))
+  : 0;
+
+const ticket = buildCustomerBill({
+  order,
+  items,
+  tableName,
+  companyName: settings.company_name || 'SIDAN HUB',
+  address: settings.company_address || '',
+  phone: settings.company_phone || '',
+  tagline: settings.company_tagline || '',
+  vatEnabled,
+  vatRate,
+});
 
     await printReceiptPrinter(ticket, settings);
     res.json({ message: 'Printed' });

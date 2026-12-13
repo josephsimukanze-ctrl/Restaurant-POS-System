@@ -19,7 +19,6 @@ import {
   MdClose,
   MdLock,
 } from 'react-icons/md';
-import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { isStrictLogoutEnabled } from '../../utils/strictLogout';
 
@@ -117,12 +116,13 @@ const card = {
 };
 
 export default function Billing() {
-  const { t } = useLanguage();
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { logout } = useAuth();
 
   const [order, setOrder] = useState(null);
+  const [vatEnabled, setVatEnabled] = useState(false);
+  const [vatRate, setVatRate] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -139,9 +139,45 @@ export default function Billing() {
   const mountedRef = useRef(false);
   const requestRef = useRef(0);
   const loadingRef = useRef(false);
+// Load VAT settings from the same settings endpoint used by Settings.js.
+useEffect(() => {
+  let cancelled = false;
 
+  const loadVatSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/settings`);
+
+      // Settings API returns a flat key/value object.
+      const settings = response.data || {};
+
+      const enabled = ['true', '1', 'yes', 'on'].includes(
+        String(settings.vat_enabled ?? '').trim().toLowerCase()
+      );
+
+      const rate = Number(settings.vat_rate);
+
+      if (!cancelled) {
+        setVatEnabled(enabled);
+        setVatRate(
+          Number.isFinite(rate)
+            ? Math.max(0, Math.min(100, rate))
+            : 0
+        );
+      }
+    } catch (error) {
+      console.error('Failed to load VAT settings:', error);
+    }
+  };
+
+  loadVatSettings();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+  // Load this particular customer's order.
   const load = useCallback(async (silent = false) => {
-    if (loadingRef.current) return;
+    if (loadingRef.current || !orderId) return;
 
     loadingRef.current = true;
     const requestId = ++requestRef.current;
@@ -156,7 +192,10 @@ export default function Billing() {
         requestId !== requestRef.current
       ) return;
 
-      if (!response.data?.id) {
+      if (
+        !response.data?.id ||
+        String(response.data.id) !== String(orderId)
+      ) {
         throw new Error('Invalid order response');
       }
 
@@ -223,14 +262,30 @@ export default function Billing() {
     (sum, item) => sum + (Number(item.qty) || 0),
     0
   );
+  // VAT is informational only. It must never change the order total.
+const vatBase = Number(order?.subtotal ?? order?.total_amount) || 0;
 
-  const orderType = order?.table_number
-    ? `Table ${order.table_number}`
-    : order?.guest_name
+const vatAmount = vatEnabled && vatRate > 0
+  ? Math.round((vatBase * vatRate / 100) * 100) / 100
+  : 0;
+
+ const orderType = (() => {
+  if (order?.type === 'table') {
+    return order.table_number
+      ? `Table ${order.table_number}`
+      : 'Table Order';
+  }
+
+  if (order?.type === 'room_service') {
+    return order.guest_name
       ? `Room Service — ${order.guest_name}`
-      : order?.type === 'room_service'
-        ? 'Room Service'
-        : 'Order';
+      : 'Room Service';
+  }
+
+  return order?.type
+    ? order.type.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase())
+    : 'Order';
+})();
 
   const addMoreItems = () => {
     if (!order) return;
@@ -248,7 +303,7 @@ export default function Billing() {
   };
 
   const printBill = async () => {
-    if (printing) return;
+    if (printing || !order) return;
 
     setPrinting(true);
     setPrintMessage('');
@@ -364,13 +419,19 @@ export default function Billing() {
         <h3>{loadError ? 'Unable to load order' : 'Order not found'}</h3>
         <p style={{ color: C.muted, fontSize: 13 }}>{loadError}</p>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+        <div style={{
+          display: 'flex',
+          gap: 8,
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+        }}>
           <button
             onClick={() => navigate('/pos')}
             style={{ ...button, padding: 10, background: C.background }}
           >
             <MdArrowBack /> Back to POS
           </button>
+
           <button
             onClick={() => load()}
             style={{ ...button, padding: 10, background: C.primary, color: '#fff' }}
@@ -383,30 +444,27 @@ export default function Billing() {
   }
 
   return (
-    <div
-      style={{
-        width: '100%',
-        minWidth: 0,
-        boxSizing: 'border-box',
-        background: C.background,
-        fontFamily: 'Inter, system-ui, sans-serif',
-        color: C.text,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div style={{
+      width: '100%',
+      minWidth: 0,
+      boxSizing: 'border-box',
+      background: C.background,
+      fontFamily: 'Inter, system-ui, sans-serif',
+      color: C.text,
+      display: 'flex',
+      flexDirection: 'column',
+    }}>
+
       {/* HEADER */}
-      <header
-        style={{
-          background: '#0F172A',
-          color: '#fff',
-          padding: '11px 15px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          minWidth: 0,
-        }}
-      >
+      <header style={{
+        background: '#0F172A',
+        color: '#fff',
+        padding: '11px 15px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        minWidth: 0,
+      }}>
         <button
           onClick={() => navigate('/pos')}
           aria-label="Back to POS"
@@ -460,6 +518,7 @@ export default function Billing() {
             background: 'rgba(255,255,255,.12)',
             color: '#fff',
             flexShrink: 0,
+            opacity: refreshing ? 0.6 : 1,
           }}
         >
           <MdRefresh size={19} />
@@ -479,16 +538,15 @@ export default function Billing() {
       </header>
 
       {/* CONTENT */}
-      <main
-        style={{
-          width: '100%',
-          maxWidth: 760,
-          minWidth: 0,
-          boxSizing: 'border-box',
-          padding: '14px 14px 18px',
-          margin: '0 auto',
-        }}
-      >
+      <main style={{
+        width: '100%',
+        maxWidth: 760,
+        minWidth: 0,
+        boxSizing: 'border-box',
+        padding: '14px 14px 18px',
+        margin: '0 auto',
+      }}>
+
         {loadError && (
           <div style={{
             background: C.dangerLight,
@@ -514,7 +572,7 @@ export default function Billing() {
           </div>
         )}
 
-        {/* SUMMARY */}
+        {/* ORDER SUMMARY */}
         <section style={{
           ...card,
           padding: 14,
@@ -535,6 +593,7 @@ export default function Billing() {
               }}>
                 Order Summary
               </div>
+
               <div style={{
                 fontSize: 16,
                 fontWeight: 800,
@@ -542,12 +601,26 @@ export default function Billing() {
               }}>
                 {order.order_number}
               </div>
+
+              <div style={{
+  color: C.text,
+  fontSize: 12,
+  fontWeight: 700,
+  marginTop: 5,
+}}>
+  Customer: {
+    order.customer_name ||
+    order.guest_name ||
+    'Not provided'
+  }
+</div>
             </div>
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: C.muted, fontSize: 10 }}>
                 Active Items
               </div>
+
               <div style={{
                 fontSize: 20,
                 fontWeight: 900,
@@ -570,6 +643,7 @@ export default function Billing() {
               <div style={{ color: C.muted, fontSize: 10 }}>Quantity</div>
               <strong style={{ fontSize: 13 }}>{totalQty} units</strong>
             </div>
+
             <div>
               <div style={{ color: C.muted, fontSize: 10 }}>Voided</div>
               <strong style={{
@@ -579,9 +653,16 @@ export default function Billing() {
                 {voidedItems.length}
               </strong>
             </div>
+
             <div>
               <div style={{ color: C.muted, fontSize: 10 }}>Order Type</div>
-              <strong style={{ fontSize: 12 }}>{order.table_number ? 'Table' : 'Room / Other'}</strong>
+              <strong style={{ fontSize: 12 }}>
+  {order.type === 'table'
+    ? 'Table'
+    : order.type === 'room_service'
+      ? 'Room Service'
+      : 'Other'}
+</strong>
             </div>
           </div>
         </section>
@@ -601,19 +682,32 @@ export default function Billing() {
               alignItems: 'center',
               gap: 8,
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}>
                 {allReady
                   ? <MdCheckCircle color={C.success} size={20} />
                   : <MdHourglassEmpty color={C.warning} size={20} />}
+
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800 }}>
-                    {allReady ? 'All items ready!' : `Waiting for ${notReadyCount} item(s)`}
+                    {allReady
+                      ? 'All items ready!'
+                      : `Waiting for ${notReadyCount} item(s)`}
                   </div>
-                  <div style={{ color: C.muted, fontSize: 10, marginTop: 2 }}>
+
+                  <div style={{
+                    color: C.muted,
+                    fontSize: 10,
+                    marginTop: 2,
+                  }}>
                     {readyCount} of {activeItems.length} items ready
                   </div>
                 </div>
               </div>
+
               <strong style={{ fontSize: 15 }}>
                 {readyCount}/{activeItems.length}
               </strong>
@@ -645,12 +739,19 @@ export default function Billing() {
             textAlign: 'center',
           }}>
             <MdReceipt size={30} color={C.muted} />
-            <div style={{ fontWeight: 800, marginTop: 7, fontSize: 14 }}>
+
+            <div style={{
+              fontWeight: 800,
+              marginTop: 7,
+              fontSize: 14,
+            }}>
               No active items
             </div>
+
             <p style={{ color: C.muted, fontSize: 11 }}>
               Add items to this order before proceeding to payment.
             </p>
+
             <button
               onClick={addMoreItems}
               style={{
@@ -666,7 +767,7 @@ export default function Billing() {
           </section>
         )}
 
-        {/* ITEMS */}
+        {/* ORDER ITEMS */}
         <section style={{ ...card, marginBottom: 12 }}>
           <div style={{
             padding: '12px 14px',
@@ -676,6 +777,7 @@ export default function Billing() {
             alignItems: 'center',
           }}>
             <strong style={{ fontSize: 13 }}>Order Items</strong>
+
             <span style={{ color: C.muted, fontSize: 10 }}>
               {activeItems.length} active
             </span>
@@ -733,7 +835,11 @@ export default function Billing() {
                     : completed
                       ? '#DCFCE7'
                       : C.background,
-                  color: voided ? C.danger : completed ? C.success : C.muted,
+                  color: voided
+                    ? C.danger
+                    : completed
+                      ? C.success
+                      : C.muted,
                   fontSize: 12,
                   fontWeight: 800,
                 }}>
@@ -763,6 +869,7 @@ export default function Billing() {
                     {type === 'bar'
                       ? <MdLocalBar size={12} />
                       : <MdRestaurant size={12} />}
+
                     {type === 'bar' ? 'BAR' : 'KITCHEN / MENU'}
                   </div>
 
@@ -885,16 +992,34 @@ export default function Billing() {
             Bill Summary
           </strong>
 
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontSize: 12,
-            color: C.muted,
-            marginBottom: 9,
-          }}>
-            <span>Subtotal</span>
-            <strong style={{ color: C.text }}>{money(order.subtotal)}</strong>
-          </div>
+         <div style={{
+  display: 'flex',
+  justifyContent: 'space-between',
+  fontSize: 12,
+  color: C.muted,
+  marginBottom: 9,
+}}>
+  <span>Subtotal</span>
+  <strong style={{ color: C.text }}>
+    {money(order.subtotal)}
+  </strong>
+</div>
+
+{/* VAT — display only; does not increase the total */}
+{vatEnabled && vatRate > 0 && (
+  <div style={{
+    display: 'flex',
+    justifyContent: 'space-between',
+    fontSize: 12,
+    color: C.muted,
+    marginBottom: 9,
+  }}>
+    <span>VAT ({vatRate}%)</span>
+    <strong style={{ color: C.text }}>
+      {money(vatAmount)}
+    </strong>
+  </div>
+)}
 
           {Number(order.discount_amount) > 0 && (
             <div style={{
@@ -918,7 +1043,9 @@ export default function Billing() {
               marginBottom: 9,
             }}>
               <span>Tax</span>
-              <strong style={{ color: C.text }}>{money(order.tax_amount)}</strong>
+              <strong style={{ color: C.text }}>
+                {money(order.tax_amount)}
+              </strong>
             </div>
           )}
 
@@ -932,6 +1059,7 @@ export default function Billing() {
             gap: 8,
           }}>
             <strong style={{ fontSize: 14 }}>Total</strong>
+
             <strong style={{
               fontSize: 21,
               color: C.primary,
@@ -956,7 +1084,7 @@ export default function Billing() {
         </section>
       </main>
 
-      {/* ACTION BAR - NO FIXED POSITION, SO IT DOES NOT COVER THE SIDEBAR */}
+      {/* ACTION BAR */}
       {isOpen && (
         <footer style={{
           width: '100%',
@@ -1114,7 +1242,10 @@ export default function Billing() {
                 }}>
                   <MdDeleteOutline size={19} />
                 </div>
-                <strong style={{ fontSize: 14 }}>Remove Order Item</strong>
+
+                <strong style={{ fontSize: 14 }}>
+                  Remove Order Item
+                </strong>
               </div>
 
               <button
@@ -1140,12 +1271,17 @@ export default function Billing() {
               marginBottom: 13,
               fontSize: 12,
             }}>
-              <strong>{voidItem.item_name || voidItem.name || 'Order item'}</strong>
+              <strong>
+                {voidItem.item_name || voidItem.name || 'Order item'}
+              </strong>
+
               <div style={{ color: C.muted, marginTop: 3 }}>
                 Quantity: {voidItem.qty} · {money(
                   voidItem.line_total ??
-                  (Number(voidItem.unit_price ?? voidItem.price ?? 0) *
-                    Number(voidItem.qty || 0))
+                  (
+                    Number(voidItem.unit_price ?? voidItem.price ?? 0) *
+                    Number(voidItem.qty || 0)
+                  )
                 )}
               </div>
             </div>
@@ -1170,6 +1306,7 @@ export default function Billing() {
             }}>
               Manager Password
             </label>
+
             <div style={{ position: 'relative', marginBottom: 12 }}>
               <MdLock style={{
                 position: 'absolute',
@@ -1177,6 +1314,7 @@ export default function Billing() {
                 top: 11,
                 color: C.muted,
               }} />
+
               <input
                 type="password"
                 autoComplete="current-password"
@@ -1184,6 +1322,7 @@ export default function Billing() {
                 onChange={(event) => setManagerPassword(event.target.value)}
                 placeholder="Enter manager password"
                 disabled={voiding}
+                required
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
@@ -1204,12 +1343,14 @@ export default function Billing() {
             }}>
               Reason for Removal
             </label>
+
             <textarea
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
               placeholder="Explain why this item is being removed..."
               rows={3}
               disabled={voiding}
+              required
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
